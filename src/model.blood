@@ -32,6 +32,7 @@ pub struct Desk {
     pub focused: u64 = 0
     pub zoomed: u64 = 0
     pub next_axis: u64 = 0
+    pub effective: u64 = 0
 }
 
 /// One internal binary split lives just before each non-leading tile.
@@ -54,6 +55,8 @@ pub struct Client {
     pub home: Rect = Rect {}
     pub floating: bool = false
     pub sleeping: bool = false
+    pub min_width: i32 = 0
+    pub min_height: i32 = 0
     pub weight: i64 = 100
     pub cut: Cut = Cut {}
 }
@@ -68,6 +71,8 @@ pub struct Observation {
     pub route: u64 = 0
     pub floating: bool = false
     pub sleeping: bool = false
+    pub min_width: i32 = 0
+    pub min_height: i32 = 0
 }
 
 pub struct Model {

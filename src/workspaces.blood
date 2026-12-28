@@ -121,7 +121,8 @@ pub fn Model.arrange(mut m: Model) {
         let tiles = [m.clients[i].clone() for i in ids]
         let margin = if m.session.smart && ids.len() <= 1 { 0i64 } else { m.session.margin }
         let box = screen.area.inset(margin)
-        let plan = frames(box, desk, tiles, m.session.gap)
+        let (plan, effective) = fit(box, desk, tiles, m.session.gap)
+        m.desks[screen.page - 1].effective = effective
         for i in 0..ids.len() {
             m.clients[ids[i]].frame = plan[i]
         }

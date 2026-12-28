@@ -14,7 +14,7 @@ struct WorkspaceMap: View {
             let tiles = model.visibleTiles
             let area = model.currentScreen?.area.rect ?? PreviewDesktop.display.usable
             let overlap =
-                model.arrangement == .accordion || model.workspace.zoomed != 0 || tiles.contains { $0.floating }
+                model.effective == .accordion || model.workspace.zoomed != 0 || tiles.contains { $0.floating }
             let foreground = tiles.firstIndex { $0.id == model.selected } ?? 0
             ZStack(alignment: .topLeading) {
                 Wallpaper()

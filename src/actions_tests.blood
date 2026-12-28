@@ -52,12 +52,13 @@ test "zoom, float and smart margins are reversible" {
     assert run_cmd(mut m, "zoom")
     assert m.clients[0].frame == initial
     assert run_cmd(mut m, "float")
-    assert m.clients[1].floating
-    assert m.clients[1].frame == m.clients[1].home
+    assert m.clients[0].floating
+    assert m.clients[0].frame == m.clients[0].home
     assert run_cmd(mut m, "smart on")
-    assert m.clients[0].frame == m.screens[0].area
+    assert m.clients[1].frame == m.screens[0].area
     assert run_cmd(mut m, "float")
-    assert !m.clients[1].floating
+    assert !m.clients[0].floating
+    assert m.clients[0].id == 1
     assert m.clients[0].frame == initial
 }
 
@@ -205,4 +206,18 @@ test "random action sequences keep window identity, focus and screens valid" (se
             }
         }
     }
+}
+
+
+test "retile restores the previous split and occupant" {
+    let m = fixture(5)
+    assert run_cmd(mut m, "split right")
+    assert run_cmd(mut m, "grow")
+    assert run_cmd(mut m, "raise 3")
+    assert run_cmd(mut m, "split down")
+    assert run_cmd(mut m, "shrink")
+    let before = m.clients.clone()
+    assert run_cmd(mut m, "float")
+    assert run_cmd(mut m, "float")
+    assert m.clients == before
 }

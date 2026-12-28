@@ -1,0 +1,106 @@
+namespace raktile
+
+test "a wide client borrows width from siblings without crossing their minimums" {
+    let clients = sample(3)
+    clients[1].min_width = 640
+    clients[2].min_width = 215
+    let area = Rect { x: -1200, y: -10, w: 1200, h: 800 }
+    let (plan, actual) = fit(area, Desk { layout: 2 }, clients, 10)
+    assert actual == 2
+    assert plan[1].w == 640
+    assert plan[2].w >= 215
+    assert plan[0].w + plan[1].w + plan[2].w == 1180
+    assert plan[2].x + plan[2].w == 0
+}
+
+test "the secondary stack adjusts both its height and the main split" {
+    let clients = sample(3)
+    clients[1].min_width = 600
+    clients[1].min_height = 520
+    let (plan, actual) = fit(Rect { w: 1200, h: 800 }, Desk { ratio: 70 }, clients, 10)
+    assert actual == 0
+    assert plan[0].w == 590
+    assert plan[1].w == 600
+    assert plan[1].h == 520
+    assert plan[2].h == 270
+}
+
+test "grid rows grow to accommodate the tallest window in a row" {
+    let clients = sample(4)
+    clients[1].min_height = 500
+    clients[2].min_width = 780
+    let (plan, actual) = fit(Rect { w: 1200, h: 800 }, Desk { layout: 4 }, clients, 10)
+    assert actual == 4
+    assert plan[0].h == 500
+    assert plan[2].y == 510
+    assert plan[2].w == 780
+    assert plan[3].w == 410
+}
+
+test "a deep minimum moves the nearest binary divider" {
+    let clients = sample(4)
+    clients[1].cut = Cut { order: 1, axis: 1 }
+    clients[2].cut = Cut { order: 2, axis: 2 }
+    clients[3].cut = Cut { order: 3, axis: 1 }
+    clients[3].min_width = 400
+    clients[2].min_width = 250
+    clients[1].min_height = 490
+    let (plan, actual) = fit(Rect { w: 1200, h: 800 }, Desk { layout: 5 }, clients, 12)
+    assert actual == 5
+    assert plan[1].h == 490
+    assert plan[2].w >= 250
+    assert plan[3].w == 400
+    assert plan[3].x + plan[3].w == 1200
+}
+
+test "spacing shrinks before a layout is abandoned" {
+    let clients = sample(2)
+    for c in mut clients { c.min_width = 498 }
+    let (plan, actual) = fit(Rect { w: 1000, h: 800 }, Desk { layout: 2 }, clients, 20)
+    assert actual == 2
+    assert plan[0].w == 498
+    assert plan[1].x == 502
+}
+
+test "a temporarily constrained workspace keeps its requested layout" {
+    let model = Model.new(Rect { w: 1200, h: 800 })
+    model.desks[0].layout = 2
+    let windows = [Observation { id: i + 1, frame: Rect { w: 600, h: 500 }, min_width: 500 } for i in 0..4]
+    model.observe(windows, 1)
+    assert model.desks[0].effective == 4
+    assert model.desks[0].layout == 2
+    for w in mut windows { w.min_height = 600 }
+    model.observe(windows, 1)
+    assert model.desks[0].effective == 6
+    assert model.desks[0].layout == 2
+    model.observe(windows[0..2], 1)
+    assert model.desks[0].effective == 2
+    assert model.clients[0].frame.w >= 500
+}
+
+test "minimums follow window identity through a swap" {
+    let model = Model.new(Rect { w: 1200, h: 800 })
+    model.observe([Observation { id: 1, frame: Rect {}, min_width: 660 }, Observation { id: 2, frame: Rect {} }], 1)
+    assert model.apply(.Move(.Right))
+    assert model.clients[1].id == 1
+    assert model.clients[1].min_width == 660
+    assert model.clients[1].frame.w >= 660
+}
+
+test "constrained frames remain inside the display for arbitrary minimums" (seed: u64) {
+    let area = Rect { x: -980, y: -132, w: 980, h: 700 }
+    let clients = sample(2 + seed % 9)
+    for c in mut clients {
+        c.min_width = ((seed % 1200 + c.id * 131) % 940).to_i32()
+        c.min_height = ((seed % 900 + c.id * 67) % 670).to_i32()
+    }
+    for style in 0..LAYOUT_COUNT {
+        let (plan, actual) = fit(area, Desk { layout: style }, clients, (seed % 40).to_i64())
+        assert fits(plan, clients)
+        for i in 0..plan.len() {
+            let r = plan[i]
+            assert r.intersection(area) == r.w * r.h
+            if actual != 6 { for j in 0..i { assert r.intersection(plan[j]) == 0 } }
+        }
+    }
+}

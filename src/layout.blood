@@ -98,11 +98,16 @@ priv fn pair(box: Rect, across: bool, gap: i64, ratio: i64) -> (Rect, Rect) {
     (axis.part(0, 0, ratio), axis.part(1, ratio, 100 - ratio))
 }
 
+priv fn grid_count(n: u64) -> u64 {
+    let columns = 1u64
+    while columns * columns < n { columns += 1 }
+    columns
+}
+
 priv fn grid(mut out: Vec<Rect>, box: Rect, gap: i64, clients: [Client]) {
     let n = clients.len()
     if n == 0 { return }
-    let columns = 1u64
-    while columns * columns < n { columns += 1 }
+    let columns = grid_count(n)
     let landscape = box.w >= box.h
     let rows = (n + columns - 1) / columns
     let axis = track(box, !landscape, rows, gap, rows.to_i64())
@@ -145,7 +150,8 @@ priv fn accordion(mut out: Vec<Rect>, box: Rect, clients: [Client]) {
     let across = box.w >= box.h
     let span = if across { box.w } else { box.h }
     let count = clients.len().to_i64()
-    let edge = std.num.min(36, (span / 2) / (count - 1))
+    let limit = std.num.max(0, span - max_lower(clients, across))
+    let edge = std.num.min(36, std.num.min(span / 2, limit) / (count - 1))
     let size = span - edge * (count - 1)
     for i in 0..clients.len() {
         let start = i.to_i64() * edge
@@ -158,8 +164,7 @@ priv fn accordion(mut out: Vec<Rect>, box: Rect, clients: [Client]) {
 }
 
 /// Return logical rectangles in stable client order. In accordion mode
-/// frames intentionally overlap, with
-/// the focused client raised by the platform adapter.
+/// frames overlap. The platform adapter raises the focused client.
 pub fn frames(box: Rect, desk: Desk, clients: [Client], gap: i64) -> Vec<Rect> {
     let n = clients.len()
     if n == 0 { return [] }

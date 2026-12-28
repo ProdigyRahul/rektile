@@ -186,7 +186,7 @@ final class Controller {
         }
         captureSettings()
         revision &+= 1
-        if isLive { apply(focus: activate || action == "zoom" || engine.arrangement == .accordion) }
+        if isLive { apply(focus: activate || action == "zoom" || engine.effective == .accordion) }
         onChange?()
     }
 

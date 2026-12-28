@@ -24,15 +24,20 @@ priv fn valid_state(m: Model) -> bool {
     for client in m.clients {
         if !valid_page(client.page) || client.id == 0 || !windows.insert(client.id) ||
             !client.frame.valid() || !client.home.valid() || client.weight < 20 || client.weight > 500 ||
-            client.cut.ratio < 15 || client.cut.ratio > 85 || client.cut.axis > 2 { return false }
+            !valid_minimum(client.min_width, client.min_height) || client.cut.ratio < 15 || client.cut.ratio > 85 || client.cut.axis > 2 { return false }
     }
     true
+}
+
+priv fn valid_minimum(w: i32, h: i32) -> bool {
+    w >= 0 && w <= 1000000 && h >= 0 && h <= 1000000
 }
 
 priv fn valid_observations(seen: [Observation]) -> bool {
     let ids: Set<u64> = Set.new()
     for obs in seen {
-        if obs.id == 0 || !ids.insert(obs.id) || !obs.frame.valid() || obs.route > WORKSPACES { return false }
+        if obs.id == 0 || !ids.insert(obs.id) || !obs.frame.valid() || obs.route > WORKSPACES ||
+            !valid_minimum(obs.min_width, obs.min_height) { return false }
     }
     true
 }

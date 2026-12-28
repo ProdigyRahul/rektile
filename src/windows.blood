@@ -58,13 +58,16 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
             m.clients[pos].home = obs.frame
         }
         m.clients[pos].sleeping = obs.sleeping
+        m.clients[pos].min_width = obs.min_width
+        m.clients[pos].min_height = obs.min_height
     }
     for obs in seen {
         if !known.contains(obs.id) || obs.sleeping { continue }
         let natural = m.screens[m.closest(obs.frame)].page
         let page = if valid_page(obs.route) { obs.route } else { natural }
         admit(mut m, Client {
-            id: obs.id, page, frame: obs.frame, home: obs.frame, floating: obs.floating
+            id: obs.id, page, frame: obs.frame, home: obs.frame, floating: obs.floating,
+            min_width: obs.min_width, min_height: obs.min_height
         })
     }
     // A rule that assigns a new app to another desk must not steal focus.
@@ -90,8 +93,12 @@ pub fn Model.transfer(mut m: Model, id: u64, page: u64, follow: bool) -> bool {
 
 pub fn Model.toggle_float(mut m: Model, id: u64) -> bool {
     let .Some(i) = m.index(id) else { return false }
-    let client = detach(mut m, i)
-    admit(mut m, Client { floating: !client.floating, ..client })
+    // Floating is a reversible visibility change in the tile tree. Keep
+    // the leaf, its weight and its split in place while it is floating.
+    let was_floating = m.clients[i].floating
+    let page = m.clients[i].page
+    m.clients[i].floating = !was_floating
+    m.desks[page - 1].zoomed = 0
     m.focus(id)
 }
 
@@ -104,8 +111,12 @@ pub fn Model.exchange(mut m: Model, source: u64, target: u64) -> bool {
     if a.page != b.page || a.floating || b.floating || a.sleeping || b.sleeping { return false }
     m.clients[i].id = b.id
     m.clients[i].home = b.home
+    m.clients[i].min_width = b.min_width
+    m.clients[i].min_height = b.min_height
     m.clients[j].id = a.id
     m.clients[j].home = a.home
+    m.clients[j].min_width = a.min_width
+    m.clients[j].min_height = a.min_height
     m.desks[a.page - 1].zoomed = 0
     m.focus(source)
 }

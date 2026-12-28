@@ -64,7 +64,7 @@ enum EngineError: LocalizedError, Equatable {
 struct Engine {
     var session = raktile_Session(current: 1, previous: 1, gap: 10, margin: 12, smart: false, serial: 0)
     var desks = Array(
-        repeating: Workspace(layout: 0, ratio: 56, focused: 0, zoomed: 0, next_axis: 0), count: 9)
+        repeating: Workspace(layout: 0, ratio: 56, focused: 0, zoomed: 0, next_axis: 0, effective: 0), count: 9)
     private(set) var screens: [WorkArea] = []
     private(set) var tiles: [Tile] = []
 
@@ -72,6 +72,7 @@ struct Engine {
     var workspace: Workspace { desks[Int(page) - 1] }
     var selected: UInt64 { workspace.focused }
     var arrangement: Arrangement { Arrangement(rawValue: workspace.layout) ?? .tall }
+    var effective: Arrangement { Arrangement(rawValue: workspace.effective) ?? arrangement }
     var currentScreen: WorkArea? { screens.first { $0.page == page } }
     var visibleTiles: [Tile] { tiles.filter { $0.page == page && !$0.sleeping } }
     var visiblePages: Set<UInt64> { Set(screens.map(\.page)) }

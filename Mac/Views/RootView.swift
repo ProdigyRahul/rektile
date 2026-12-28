@@ -81,6 +81,11 @@ private struct WorkspaceView: View {
             .padding(.top, 24)
             HStack(spacing: 6) {
                 Text("Layout").sectionTitle()
+                if model.effective != model.arrangement {
+                    Text("Using \(model.effective.title) to fit window sizes")
+                        .font(.system(size: 12)).foregroundStyle(Ink.muted)
+                        .help("Your chosen layout returns as soon as the windows fit.")
+                }
                 Spacer()
                 if let binding = controller.settings.shortcuts.first(where: { $0.command == "cycle" }),
                     binding.keys != "off"

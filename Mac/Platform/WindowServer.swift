@@ -13,6 +13,23 @@ actor WindowServer {
         var parked: ParkedFrame?
         var requested: CGRect?
         var adjusted: CGRect?
+        var lowerWidth: Int32 = 0
+        var lowerHeight: Int32 = 0
+
+        func learnLimits(requested: CGRect, actual: CGRect) -> Bool {
+            let previous = (lowerWidth, lowerHeight)
+            if actual.width > requested.width + 3 {
+                lowerWidth = Int32(actual.width.rounded(.up))
+            } else if actual.width < CGFloat(lowerWidth) {
+                lowerWidth = Int32(actual.width.rounded(.down))
+            }
+            if actual.height > requested.height + 3 {
+                lowerHeight = Int32(actual.height.rounded(.up))
+            } else if actual.height < CGFloat(lowerHeight) {
+                lowerHeight = Int32(actual.height.rounded(.down))
+            }
+            return previous != (lowerWidth, lowerHeight)
+        }
 
         init(id: UInt64, app: ApplicationInfo, element: AXUIElement, snapshot: WindowSnapshot) {
             self.id = id
@@ -83,7 +100,8 @@ actor WindowServer {
         inventory.seen.append(
             ObservedWindow(
                 id: entry.id, frame: Frame(rect), route: UInt64(clamping: rule?.workspace ?? 0),
-                floating: rule?.behavior == .float, sleeping: sleeping))
+                floating: rule?.behavior == .float, sleeping: sleeping,
+                min_width: entry.lowerWidth, min_height: entry.lowerHeight))
         inventory.labels[entry.id] = WindowLabel(
             id: entry.id, name: owner.name, bundleID: owner.bundleID, pid: owner.pid)
     }
@@ -206,6 +224,7 @@ actor WindowServer {
         var refused: Set<String> = []
         var recoveryError = false
         var focusPID: pid_t?
+        var limitsChanged = false
     }
 
     func apply(_ model: Engine, displays: [Display], focus: Bool) -> Report {
@@ -233,7 +252,11 @@ actor WindowServer {
         }
         for tile in active where visible.contains(tile.page) {
             guard let entry = entries[tile.id] else { continue }
-            if !show(entry, at: tile.frame.rect) { report.refused.insert(entry.owner.name) }
+            if !show(entry, at: tile.frame.rect) {
+                report.refused.insert(entry.owner.name)
+            } else if !tile.floating && entry.learnLimits(requested: tile.frame.rect, actual: entry.last.rect) {
+                report.limitsChanged = true
+            }
         }
         if !newMarkers.isEmpty || parkedBefore != entries.values.compactMap(\.parked) {
             do { try persist() } catch { report.recoveryError = true }

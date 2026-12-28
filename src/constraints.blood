@@ -1,0 +1,180 @@
+namespace raktile
+
+// A second pass is needed only after an app has reported a larger actual
+// size than requested. It operates on logical points, independent of AX.
+priv fn span(rect: Rect, across: bool) -> i64 {
+    if across { rect.w } else { rect.h }
+}
+
+priv fn minimum(client: Client, across: bool) -> i64 {
+    let value = if across { client.min_width } else { client.min_height }
+    std.num.max(1, value.to_i64())
+}
+
+priv fn subrect(box: Rect, across: bool, offset: i64, extent: i64) -> Rect {
+    if across { Rect { x: box.x + offset, w: extent, ..box } }
+    else { Rect { y: box.y + offset, h: extent, ..box } }
+}
+
+priv fn fits(plan: [Rect], clients: [Client]) -> bool {
+    for i in 0..clients.len() {
+        if plan[i].w < clients[i].min_width.to_i64() || plan[i].h < clients[i].min_height.to_i64() {
+            return false
+        }
+    }
+    true
+}
+
+@derive(Copy)
+priv struct Band {
+    priv start: u64
+    priv end: u64
+    priv lower: i64
+    priv ideal: i64
+    priv rect: Rect = Rect {}
+}
+
+// Satisfy minimums, then distribute remaining points in proportion to
+// each donor's spare space. Reduce the gutter only if necessary.
+priv fn distribute(mut bands: Vec<Band>, box: Rect, across: bool, gap: i64) -> bool {
+    let room = span(box, across)
+    let lower = 0i64
+    let spare = 0i64
+    for band in bands {
+        lower += band.lower
+        spare += std.num.max(0, band.ideal - band.lower)
+    }
+    if lower > room { return false }
+    let dividers = bands.len().to_i64() - 1
+    let spacing = if dividers > 0 { std.num.min(gap, (room - lower) / dividers) } else { 0i64 }
+    let extra = room - lower - dividers * spacing
+    let total = if spare == 0 { bands.len().to_i64() } else { spare }
+    let used = 0i64
+    let offset = 0i64
+    for band in mut bands {
+        let weight = if spare == 0 { 1i64 } else { std.num.max(0, band.ideal - band.lower) }
+        let size = band.lower + extra * (used + weight) / total - extra * used / total
+        band.rect = subrect(box, across, offset, size)
+        offset += size + spacing
+        used += weight
+    }
+    true
+}
+
+priv fn adjust_line(mut plan: Vec<Rect>, box: Rect, across: bool, gap: i64, clients: [Client], band: Band) -> bool {
+    let parts: Vec<Band> = Vec.with_capacity(band.end - band.start)
+    for i in band.start..band.end {
+        parts.push(Band { start: i, end: i + 1, lower: minimum(clients[i], across), ideal: span(plan[i], across) })
+    }
+    if !distribute(mut parts, box, across, gap) { return false }
+    for part in parts { plan[part.start] = part.rect }
+    true
+}
+
+priv fn max_lower(clients: [Client], across: bool) -> i64 {
+    let largest = 1i64
+    for client in clients { largest = std.num.max(largest, minimum(client, across)) }
+    largest
+}
+
+priv fn adjust_bands(mut plan: Vec<Rect>, box: Rect, layout: Layout, gap: i64, clients: [Client]) -> bool {
+    let n = clients.len()
+    let across = if layout is .Grid { box.h > box.w } else { layout is .Tall | .Rows }
+    let size = if layout is .Grid { grid_count(n) } else { n }
+    let offset = 0u64
+    let bands: Vec<Band> = []
+    while offset < n {
+        let primary = (layout is .Tall | .Wide) && offset == 0
+        let end = if primary { 1u64 } else { std.num.min(n, offset + size) }
+        let lower = max_lower(clients[offset..end], across)
+        bands.push(Band { start: offset, end, lower, ideal: span(plan[offset], across) })
+        offset = end
+    }
+    if !distribute(mut bands, box, across, gap) { return false }
+    for band in bands {
+        if !adjust_line(mut plan, band.rect, !across, gap, clients, band) { return false }
+    }
+    true
+}
+
+@derive(Copy)
+priv struct Extent { priv w: i64, priv h: i64 }
+
+// Infer the split axis from the first plan to avoid flipping adaptive
+// dividers when satisfying a minimum changes a branch's aspect ratio.
+priv fn axis_of(plan: [Rect], pivot: u64) -> bool {
+    let left = plan[pivot - 1]
+    let right = plan[pivot]
+    if left.x + left.w <= right.x && left.y + left.h <= right.y {
+        let max_x = left.x + left.w
+        for r in plan[0..pivot] { max_x = std.num.max(max_x, r.x + r.w) }
+        for r in plan[pivot..plan.len()] { if r.x < max_x { return false } }
+        return true
+    }
+    left.x + left.w <= right.x
+}
+
+priv fn required(plan: [Rect], clients: [Client], depth: u64) -> Extent {
+    if clients.len() == 1 { return Extent { w: minimum(clients[0], true), h: minimum(clients[0], false) } }
+    if depth >= 40 { return Extent { w: 1000001, h: 1000001 } }
+    let pivot = root(clients)
+    let a = required(plan[0..pivot], clients[0..pivot], depth + 1)
+    let b = required(plan[pivot..plan.len()], clients[pivot..clients.len()], depth + 1)
+    if axis_of(plan, pivot) {
+        Extent { w: a.w + b.w, h: std.num.max(a.h, b.h) }
+    } else {
+        Extent { w: std.num.max(a.w, b.w), h: a.h + b.h }
+    }
+}
+
+priv fn adjust_tree(mut plan: [Rect], box: Rect, gap: i64, clients: [Client], depth: u64) -> bool {
+    let n = clients.len()
+    if n == 1 {
+        plan[0] = box
+        return true
+    }
+    if depth >= 40 { return false }
+    let pivot = root(clients)
+    let across = axis_of(plan, pivot)
+    let a = required(plan[0..pivot], clients[0..pivot], depth + 1)
+    let b = required(plan[pivot..n], clients[pivot..n], depth + 1)
+    let lo = if across { a.w } else { a.h }
+    let hi = if across { b.w } else { b.h }
+    let room = span(box, across)
+    if lo + hi > room { return false }
+    let spacing = std.num.min(gap, room - lo - hi)
+    let available = room - spacing
+    let first = std.num.clamp(available * clients[pivot].cut.ratio / 100, lo, available - hi)
+    let left = subrect(box, across, 0, first)
+    let right = subrect(box, across, first + spacing, available - first)
+    if !adjust_tree(mut plan[0..pivot], left, gap, clients[0..pivot], depth + 1) { return false }
+    adjust_tree(mut plan[pivot..n], right, gap, clients[pivot..n], depth + 1)
+}
+
+priv fn adjust(mut plan: Vec<Rect>, box: Rect, style: Layout, gap: i64, clients: [Client]) -> bool {
+    if fits(plan, clients) { return true }
+    if style is .Accordion || clients.len() < 2 { return false }
+    if style is .Split {
+        let n = plan.len()
+        if !adjust_tree(mut plan.items.slice_mut(0, n), box, gap, clients, 0) { return false }
+    } else if !adjust_bands(mut plan, box, style, gap, clients) { return false }
+    fits(plan, clients)
+}
+
+/// Respect the selected layout first. If it cannot fit, temporarily fall
+/// back to a grid or an overlapping stack. Keep the original preference
+/// so closing a window or attaching a larger monitor restores it.
+pub fn fit(box: Rect, desk: Desk, clients: [Client], gap: i64) -> (Vec<Rect>, u64) {
+    let result = frames(box, desk, clients, gap)
+    let selected = Layout.from_code(desk.layout)
+    if clients.len() <= 1 || selected is .Accordion || adjust(mut result, box, selected, gap, clients) {
+        return (move result, desk.layout)
+    }
+    if selected != .Grid {
+        let grid_desk = Desk { layout: Layout.Grid.code(), ..desk }
+        let alternative = frames(box, grid_desk, clients, gap)
+        if adjust(mut alternative, box, .Grid, gap, clients) { return (move alternative, grid_desk.layout) }
+    }
+    let overlap = Desk { layout: Layout.Accordion.code(), ..desk }
+    (frames(box, overlap, clients, gap), overlap.layout)
+}

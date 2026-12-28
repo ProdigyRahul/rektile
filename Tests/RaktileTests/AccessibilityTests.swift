@@ -71,6 +71,29 @@ struct AccessibilityTests {
         }
         let repeated = await server.scan(apps: [info], frontmost: nil, rules: [])
         #expect(Set(repeated.labels.keys) == Set(scanned.labels.keys))
+        try model.execute("layout columns")
+        let constrained = await server.apply(model, displays: [layoutDisplay], focus: false)
+        #expect(constrained.limitsChanged)
+        let measured = await server.scan(apps: [info], frontmost: nil, rules: [])
+        #expect(measured.seen.contains { $0.min_width == 400 })
+        try model.observe(measured.seen, areas: [layoutDisplay.workArea])
+        let fitted = await server.apply(model, displays: [layoutDisplay], focus: false)
+        #expect(!fitted.limitsChanged)
+        #expect(model.effective == .columns)
+        for element in movable {
+            let frame = try #require(element.snapshot()?.rect)
+            #expect(model.tiles.contains { $0.frame.rect.approximatelyEquals(frame) })
+        }
+        try model.execute("layout tall")
+        var samples: [UInt64] = []
+        for i in 0..<17 {
+            let start = DispatchTime.now().uptimeNanoseconds
+            try model.execute("ratio \(i.isMultiple(of: 2) ? 43 : 54)")
+            let placed = await server.apply(model, displays: [layoutDisplay], focus: false)
+            samples.append(DispatchTime.now().uptimeNanoseconds - start)
+            #expect(placed.refused.isEmpty)
+        }
+        print("Median time to change a split across 3 AppKit windows: \(samples.sorted()[8] / 1000) µs")
         try model.execute("send 2")
         let sent = await server.apply(model, displays: [layoutDisplay], focus: false)
         #expect(sent.refused.isEmpty)

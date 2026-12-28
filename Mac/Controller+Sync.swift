@@ -55,7 +55,7 @@ extension Controller {
             }
             let refocus =
                 engine.page != prior.page
-                || (engine.arrangement == .accordion && prior.selected != engine.selected)
+                || (engine.effective == .accordion && prior.selected != engine.selected)
             apply(focus: refocus)
             onChange?()
         } catch { notify(error.localizedDescription) }
@@ -102,6 +102,7 @@ extension Controller {
                 self.notify("Tiling paused. Raktile couldn’t save window recovery data.")
                 return
             }
+            if report.limitsChanged { self.scheduleScan(.structure) }
             if !report.refused.isEmpty {
                 self.notify("Couldn’t arrange \(report.refused.sorted().joined(separator: ", ")).")
             }
@@ -198,6 +199,7 @@ extension Controller {
             data["mode"] = mode.rawValue
             data["workspace"] = engine.page
             data["layout"] = engine.arrangement.name
+            data["effectiveLayout"] = engine.effective.name
             data["focused"] = engine.selected
             data["displays"] = engine.screens.map { ["id": $0.id, "workspace": $0.page] }
             data["gap"] = config.gap
