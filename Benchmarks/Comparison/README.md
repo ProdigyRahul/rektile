@@ -1,6 +1,6 @@
 # Three-way Mac window benchmark
 
-[Recorded results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.20.3-Beta](https://github.com/nikitabobko/AeroSpace/tree/6dde91ba43f62b407b2faf3739b837318266e077) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
+[0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.20.3-Beta](https://github.com/nikitabobko/AeroSpace/tree/6dde91ba43f62b407b2faf3739b837318266e077) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
 
 ## What runs
 
@@ -28,7 +28,7 @@ python3 -B Benchmarks/Comparison/report.py .build/compare/results --out .build/c
 
 The build uses the pinned upstream revisions and their build dependencies. It builds everything in `.build/compare`. Each benchmark run starts a new host with an isolated home directory. The first build needs network access. For a partial build, select one or more of `aero rectangle rektile fixture` after `build.py`. Use `--resume` only when continuing the same run with unchanged code and machine settings. It preserves completed sessions. Use a fresh directory after a code change. If the display would sleep during the test, run the measurement command under `caffeinate -di`. A lost-focus session stops without writing results. Resume only when the Mac is available again.
 
-Compare installed package sizes separately with `python3 -B Benchmarks/Comparison/packages.py .build/compare/packages.json`. The command expects the recorded versions. Use `--aerospace` or `--rektile` to provide a different path. Sizes sum ordinary files, excluding symbolic links.
+Compare installed package sizes separately with `python3 -B Benchmarks/Comparison/packages.py .build/compare/packages.json`. The default expects Rektile 0.4.9. Pass `--rektile-version 0.4.10` for the newer release. Use `--aerospace` or `--rektile` to provide a different path. Sizes sum ordinary files, excluding symbolic links.
 
 ## Protocol
 
@@ -60,3 +60,37 @@ python3 -B -m unittest discover -s Benchmarks -p 'test_*.py'
 ```
 
 The CSV files contain aggregate distributions, individual sessions, per-action measurements and matched differences. In `pairs.csv`, a negative delta means the second product had a lower value. The runner samples sizes and times only for its own temporary test windows and process counters. No third-party source trees or binaries are included in this repository.
+
+## Paired release comparison
+
+Use the same CPU mode, screen and fixture for both builds. The following commands check out the earlier release in a temporary worktree. They run both isolated hosts through the same driver. The installed app stays in place.
+
+```sh
+make setup
+python3 -B Benchmarks/Comparison/build.py rektile fixture
+previous=$(mktemp -d)
+git worktree add --detach "$previous" dffe58dc93458f1427f621de8f6b479d471c457e
+(cd "$previous" && python3 -B Benchmarks/Comparison/build.py rektile)
+python3 -Bu Benchmarks/Comparison/crossover.py "$previous/.build/compare/Local.app" .build/compare/cross
+python3 -B Benchmarks/Comparison/changes.py .build/compare/cross --out .build/compare/tables
+git worktree remove "$previous"
+```
+
+Each pair contains one run of each release. The starting release alternates, giving old/new, new/old, old/new, new/old. By default the command records four pairs of 48 actions per release. It uses the same two untimed warm-up actions and six seconds of idle sampling per host as the standard 12-window workload. To check other operations, pass `--case workspace` or `--case snap` to both the crossover runner and the analysis script, with a separate results directory per workload. These run 56 or 72 measured actions per session, respectively. Incomplete runs stop at the first failed check. Use `--resume` only for the same unchanged build pair.
+
+To recompute the published analysis offline, supply the earlier and current raw datasets. The historical comparison spans two sessions with different system conditions. Use the crossover for attributing the 12-window changes to the release.
+
+```sh
+python3 -B Benchmarks/Comparison/changes.py docs/benchmarks/0.4.10/cross \
+  --earlier docs/benchmarks/three-way/raw --current docs/benchmarks/0.4.10/raw \
+  --out .build/compare/tables
+python3 -B Benchmarks/Comparison/report.py docs/benchmarks/0.4.10/raw --out .build/compare/tables
+for mode in workspace snap; do
+  python3 -B Benchmarks/Comparison/changes.py "docs/benchmarks/0.4.10/$mode" \
+    --case "$mode" --out .build/compare/tables
+done
+```
+
+### Installed process sample
+
+For a separate, read-only check of the menu bar app, close its control window and run `python3 -B Benchmarks/Comparison/installed.py .build/installed.json` while Rektile is already live. The script verifies the path and process, checks system load and collects 31 samples about one second apart. It records the app version, counters and managed window counts at the boundaries. It does not record window or document names. Compare samples only with similar desktop activity. Keep full-app memory figures separate from the isolated host tables.

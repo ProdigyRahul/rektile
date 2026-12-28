@@ -29,6 +29,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--aerospace", type=Path, default=Path("/Applications/AeroSpace.app"))
     parser.add_argument("--rektile", type=Path, default=Path.home() / "Applications/Rektile.app")
+    parser.add_argument("--rektile-version", default="0.4.9")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
@@ -40,7 +41,7 @@ def main():
         sp.run(["ditto", "-x", "-k", archive, folder], check=True)
         data = {"Rectangle": info(folder / "Rectangle.app", "2.0.7"),
                 "AeroSpace": info(args.aerospace, "0.20.3-Beta"),
-                "Rektile": info(args.rektile, "0.4.9")}
+                "Rektile": info(args.rektile, args.rektile_version)}
     args.output.write_text(json.dumps(data, indent=2) + "\n")
 
 

@@ -5,7 +5,9 @@ import json
 import unittest
 from pathlib import Path
 
-from Comparison import report
+from Comparison import changes, report
+
+BENCHMARKS = Path(__file__).resolve().parent.parent / "docs/benchmarks"
 
 
 def synthetic():
@@ -56,7 +58,45 @@ class ComparisonTests(unittest.TestCase):
                 report.validate(run, "split", 2, "Rectangle")
 
     def test_complete_report(self):
-        directory = Path(__file__).resolve().parent.parent / "docs/benchmarks/three-way"
+        for version in ("three-way", "0.4.10"):
+            with self.subTest(version=version):
+                self.verify_report(BENCHMARKS / version)
+
+    def test_crossover(self):
+        directory = BENCHMARKS / "0.4.10"
+        sessions, deltas = changes.crossover(directory / "cross")
+        self.assertEqual([s["build"] for s in sessions], ["previous", "current", "current", "previous"] * 2)
+        self.assertEqual(sum(s["attempts"] for s in sessions), 384)
+        self.assertEqual(len(deltas), len(changes.METRICS))
+        self.assertAlmostEqual(changes.percent(100, 75), -25)
+        self.assertIsNone(changes.percent(0, 1))
+        self.verify_tables(directory, {
+            "crossover": deltas, "crossover-sessions": sessions,
+            "historical": changes.historical(BENCHMARKS / "three-way/raw", directory / "raw"),
+        })
+
+    def test_snap_and_workspace_regression_checks(self):
+        directory = BENCHMARKS / "0.4.10"
+        for case, attempts in (("snap", 576), ("workspace", 448)):
+            with self.subTest(case=case):
+                sessions, deltas = changes.crossover(directory / case, case)
+                self.assertEqual(len(sessions), 8)
+                self.assertEqual(sum(s["attempts"] for s in sessions), attempts)
+                self.assertEqual(len(deltas), len(changes.METRICS))
+                self.verify_tables(directory, {case + "-sessions": sessions, case: deltas})
+
+    def test_exploratory_layout_checks(self):
+        folder = BENCHMARKS / "0.4.10/passes"
+        for stage in ("base", "p1", "p2b", "p3"):
+            with self.subTest(stage=stage):
+                run = json.loads((folder / (stage + ".json")).read_text())
+                self.assertEqual(run["product"], "Rektile")
+                self.assertEqual((run["mode"], run["windows"]), ("split", 12))
+                self.assertEqual(run["rounds"], 24)
+                self.assertEqual(len(run["trials"]), 48)
+                self.assertTrue(all(r["ok"] and r["error"] <= 1 for r in run["trials"]))
+
+    def verify_report(self, directory):
         results = report.report(report.load(directory / "raw"))
         self.assertEqual(len(results["sessions"]), 43)
         self.assertEqual(len(results["summary"]), 13)
@@ -77,6 +117,15 @@ class ComparisonTests(unittest.TestCase):
             self.assertEqual(row["attempts"], row["successes"] + row["failed"])
             self.assertLessEqual(row["p50_ms"], row["p95_ms"])
             self.assertLessEqual(row["p95_ms"], row["p99_ms"])
+        self.verify_tables(directory, results)
+        self.assertEqual((directory / "details.md").read_text(), report.markdown(results))
+        packages = json.loads((directory / "packages.json").read_text())
+        self.assertEqual(set(packages), set(report.PRODUCTS))
+        for item in packages.values():
+            self.assertIn("arm64", item["main_architectures"])
+            self.assertGreater(item["bundle_bytes"], item["main_bytes"])
+
+    def verify_tables(self, directory, results):
         for table, rows in results.items():
             with (directory / (table + ".csv")).open(newline="") as file:
                 saved = list(csv.DictReader(file))
@@ -88,9 +137,3 @@ class ComparisonTests(unittest.TestCase):
                         self.assertAlmostEqual(float(parsed[key]), value, delta=0.000001)
                     else:
                         self.assertEqual(parsed[key], "" if value is None else str(value))
-        self.assertEqual((directory / "details.md").read_text(), report.markdown(results))
-        packages = json.loads((directory / "packages.json").read_text())
-        self.assertEqual(set(packages), set(report.PRODUCTS))
-        for item in packages.values():
-            self.assertIn("arm64", item["main_architectures"])
-            self.assertGreater(item["bundle_bytes"], item["main_bytes"])

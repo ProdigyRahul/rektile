@@ -1,5 +1,7 @@
 # Window management on Apple M4 Pro
 
+The [0.4.10 report](0.4.10/README.md) includes an alternating 12-window comparison against 0.4.9, a fresh run of all three managers, and CPU and memory measurements.
+
 See [Rectangle, AeroSpace and Rektile 0.4.9](three-way/README.md) for the three-way layout comparison, single-window snaps and virtual workspace actions. That experiment uses identical command pipes instead of the URL route measured below.
 
 Historical reports use the current project name for consistency. The recorded timings and release numbers are unchanged.
