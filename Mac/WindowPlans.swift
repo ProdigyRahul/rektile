@@ -102,13 +102,9 @@ struct WindowPlan: Codable, Identifiable, Sendable, Equatable {
         let request = Request(
             plan: self, selected: model.selected, displays: model.screens.map(\.id), windows: available)
         let bytes = Array(try JSONEncoder().encode(request))
-        var output = [UInt8](repeating: 0, count: 65536)
-        let n = rt_window_plan(bytes, bytes.count, &output, 65536)
-        let trap = blood_last_trap_code()
-        guard trap == 0 else { throw EngineError.trap(trap) }
-        guard n != 0, n >= -65536, n <= 65536 else { throw EngineError.capacity }
-        if n < 0 { throw SettingsError(String(decoding: output.prefix(Int(-n)), as: UTF8.self)) }
-        return try JSONDecoder().decode([String].self, from: Data(output.prefix(Int(n))))
+        return try EngineReader.call(
+            capacity: 65_536, failure: EngineError.capacity,
+            { rt_window_plan(bytes, bytes.count, $0, $1) }, read: { try $0.strings() })
     }
 }
 

@@ -57,6 +57,20 @@ extension CGRect {
     }
 }
 
+extension Array where Element: BitwiseCopyable {
+    /// Compare raw records. A difference in padding only misses a chance
+    /// to share, and never makes two different tables look the same.
+    fileprivate mutating func share(_ other: Self) {
+        guard count == other.count else { return }
+        let same = withUnsafeBytes { left in
+            other.withUnsafeBytes { right in
+                left.isEmpty || memcmp(left.baseAddress!, right.baseAddress!, left.count) == 0
+            }
+        }
+        if same { self = other }
+    }
+}
+
 enum EngineError: LocalizedError, Equatable {
     case invalidState, invalidCommand, unavailable, capacity
     case trap(Int32)
@@ -226,7 +240,7 @@ struct Engine {
             return copy
         }
         try next.step(observations: observations, active: active, command: [])
-        self = next
+        commit(next)
     }
 
     mutating func execute(_ command: String) throws {
@@ -250,7 +264,18 @@ struct Engine {
             next.desks.append(Self.emptyDesk(layout: 2, automatic: true))
             try next.step(observations: [], active: 0, command: bytes)
         }
+        commit(next)
+    }
+
+    /// A step rewrites every table, but undo keeps up to 40 whole values.
+    /// Share the previous storage of any table that came back unchanged.
+    private mutating func commit(_ next: Engine) {
+        let prior = self
         self = next
+        desks.share(prior.desks)
+        screens.share(prior.screens)
+        tiles.share(prior.tiles)
+        groups.share(prior.groups)
     }
 
     private mutating func step(observations: [ObservedWindow], active: UInt64, command: [UInt8]) throws {

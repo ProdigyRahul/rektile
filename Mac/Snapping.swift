@@ -57,13 +57,9 @@ extension InputProfile {
     }
 }
 
-struct SnapLayer: Decodable, Equatable {
+struct SnapLayer: Equatable {
     private let resolved: [Shortcut]?
     let skipped: [String]
-    private enum CodingKeys: String, CodingKey {
-        case resolved = "items"
-        case skipped
-    }
 
     init(items: [Shortcut]?, skipped: [String]) {
         self.resolved = items
@@ -78,17 +74,25 @@ struct SnapLayer: Decodable, Equatable {
     var items: [Shortcut] { resolved ?? Self.unbound }
     var isDeferred: Bool { resolved == nil }
 
-    private static let catalog: [UInt8] = {
-        guard let url = try? AppResource.url("Rectangle", "json"), let data = try? Data(contentsOf: url)
-        else { return [] }
-        return Array(data)
-    }()
-
     private struct Request: Encodable {
         let preset: String
         let occupied: [String]
         let custom: [KeyOverride]
         let plans: [WindowPlan]
+    }
+
+    init(reading input: inout EngineReader) throws {
+        var items: [Shortcut] = []
+        var skipped: [String] = []
+        try input.object(2) { name, value in
+            switch name {
+            case "items": items = try value.array(expected: 152) { try Shortcut(reading: &$0) }
+            case "skipped": skipped = try value.strings()
+            default: return false
+            }
+            return true
+        }
+        self.init(items: items, skipped: skipped)
     }
 
     static func resolve(_ input: InputProfile, against base: [Shortcut]) throws -> Self {
@@ -105,16 +109,9 @@ struct SnapLayer: Decodable, Equatable {
         let request = Request(
             preset: input.snapPreset, occupied: occupied, custom: input.overrides, plans: input.plans ?? [])
         let bytes = Array(try JSONEncoder().encode(request))
-        var output = [UInt8](repeating: 0, count: 65_536)
-        let capacity = output.count
-        let n = rt_snap_bindings(bytes, bytes.count, catalog, catalog.count, &output, capacity)
-        let trap = blood_last_trap_code()
-        guard trap == 0 else { throw EngineError.trap(trap) }
-        guard n != 0, n >= -capacity, n <= capacity else {
-            throw SettingsError("Couldn’t load window actions.")
-        }
-        if n < 0 { throw SettingsError(String(decoding: output.prefix(Int(-n)), as: UTF8.self)) }
-        let layer = try JSONDecoder().decode(Self.self, from: Data(output.prefix(Int(n))))
+        let layer = try EngineReader.call(
+            capacity: 65_536, failure: SettingsError("Couldn’t load window actions."),
+            { rt_snap_bindings(bytes, bytes.count, $0, $1) }, read: { try Self(reading: &$0) })
         guard let bindings = layer.resolved, bindings.allSatisfy({ $0.keys == "off" || Chord($0.keys) != nil })
         else {
             throw SettingsError("This shortcut needs an unsupported key.")

@@ -31,6 +31,22 @@ private let example = (1...3).map {
     #expect(model.tiles.isEmpty)
 }
 
+@Test func unchangedTablesShareStorageWithHistory() throws {
+    func address<T>(_ table: [T]) -> Int { table.withUnsafeBytes { Int(bitPattern: $0.baseAddress) } }
+    var model = Engine()
+    try model.observe(example, areas: [display], active: 1)
+    let first = model
+    try model.execute("focus right")
+    #expect(model.selected != first.selected && first.selected == 1)
+    #expect(address(model.tiles) == address(first.tiles))
+    #expect(address(model.screens) == address(first.screens))
+    let frames = first.tiles.map(\.frame.rect)
+    try model.execute("move left")
+    #expect(address(model.tiles) != address(first.tiles))
+    #expect(model.tiles.map(\.id) != first.tiles.map(\.id))
+    #expect(first.tiles.map(\.frame.rect) == frames && first.tiles.map(\.id) == [1, 2, 3])
+}
+
 @Test func invalidTransactionLeavesStateAlone() throws {
     var model = Engine()
     try model.observe(example, areas: [display], active: 3)

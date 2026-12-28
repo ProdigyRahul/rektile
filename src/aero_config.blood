@@ -248,14 +248,7 @@ pub fn load_aero(input: [u8], mut output: [u8]) -> i64 {
     if input.len() > 262144 { return 0 }
     let text = std.text.from_utf8_slice(input) ?? ""
     let parsed = read_aero(text) catch {
-        ConfigError.Invalid(message) => {
-            if message.len() > output.len() { return 0 }
-            let _ = std.slice.copy_bytes(mut output, message)
-            return -message.len().to_i64()
-        }
+        ConfigError.Invalid(message) => return refuse(message, mut output)
     }
-    let data = std.json.encode(parsed)
-    if data.len() > output.len() { return 0 }
-    let _ = std.slice.copy_bytes(mut output, data)
-    data.len().to_i64()
+    reply(parsed, mut output)
 }

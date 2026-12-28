@@ -122,28 +122,21 @@ priv fn resolve_plan(request: LayoutRequest) -> Vec<str> fails { ConfigError } {
     commands
 }
 
-priv fn plan_json(text: str) -> str fails { ConfigError } {
+priv fn plan_commands(text: str) -> Vec<str> fails { ConfigError } {
     let request = std.json.decode<LayoutRequest>(text) catch {
         std.json.Bad { .. } => fail .Invalid("Invalid layout data.")
     }
-    let commands = resolve_plan(request)?
-    std.json.encode(commands)
+    resolve_plan(request)?
 }
 
 @export("rt_window_plan")
 pub fn placement_batch(input: [u8], mut output: [u8]) -> i64 {
     if input.len() > 1048576 { return 0 }
     let text = std.text.from_utf8_slice(input) ?? ""
-    let data = plan_json(text) catch {
-        ConfigError.Invalid(message) => {
-            if message.len() > output.len() { return 0 }
-            let _ = std.slice.copy_bytes(mut output, message)
-            return -message.len().to_i64()
-        }
+    let commands = plan_commands(text) catch {
+        ConfigError.Invalid(message) => return refuse(message, mut output)
     }
-    if data.len() > output.len() { return 0 }
-    let _ = std.slice.copy_bytes(mut output, data)
-    data.len().to_i64()
+    reply(commands, mut output)
 }
 
 @export("rt_duplicate_placement")

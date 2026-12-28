@@ -1,15 +1,6 @@
 namespace rektile
 
 @derive(std.Json)
-priv struct SnapEntry {
-    priv title: str
-    priv group: str
-    priv action: str
-    priv keys: str
-    priv spectacle: str
-}
-
-@derive(std.Json)
 @std.Json(deny_unknown_fields)
 priv struct SnapBindings {
     priv preset: str
@@ -26,26 +17,25 @@ priv struct SnapLayer {
 
 /// Resolve supplementary bindings against the active main mode. A profile
 /// always keeps its own shortcuts if a Rectangle default collides with it.
-priv fn snap_bindings(input: str, catalog: str) -> SnapLayer fails { ConfigError } {
+priv fn snap_bindings(input: str) -> SnapLayer fails { ConfigError } {
     let layer = std.json.decode<SnapBindings>(input) catch {
         std.json.Bad { .. } => fail .Invalid("Invalid snapping settings.")
     }
-    let entries = std.json.decode<Vec<SnapEntry>>(catalog) catch {
-        std.json.Bad { .. } => fail .Invalid("Invalid snapping catalog.")
-    }
-    if entries.len() != 144 { fail .Invalid("Incomplete snapping catalog.") }
     if layer.preset != "rectangle" && layer.preset != "spectacle" && layer.preset != "off" {
         fail .Invalid("Unknown snapping preset.")
     }
     let result = SnapLayer {}
     let taken: Set<str> = Set.new()
     for keys in layer.occupied { let _ = taken.insert(keys.clone()) }
-    for i in 0..entries.len() {
-        let entry = entries[i]
-        if entry.action != SNAP_NAMES[i] { fail .Invalid("Unexpected snapping action at index $i.") }
-        let primary = if layer.preset == "spectacle" { entry.spectacle } else { entry.keys }
-        let keys = if layer.preset == "off" { "off" } else { primary.clone() }
-        result.items.push(Shortcut { command: "snap ${entry.action}", title: entry.title.clone(),
+    result.items.reserve(152 + layer.plans.len())
+    for i in 0..144 {
+        let entry = SNAP_CATALOG[i]
+        let keys = match layer.preset {
+            "rectangle" => entry.keys.clone()
+            "spectacle" => entry.spectacle.clone()
+            _ => "off"
+        }
+        result.items.push(Shortcut { command: "snap ${SNAP_NAMES[i]}", title: entry.title.clone(),
             group: entry.group.clone(), keys: move keys })
     }
     result.items.push(Shortcut { command: "snap maximize-width", title: "Maximize width", group: "Size", keys: "off" })
@@ -82,17 +72,10 @@ priv fn snap_bindings(input: str, catalog: str) -> SnapLayer fails { ConfigError
 }
 
 @export("rt_snap_bindings")
-pub fn resolve_snaps(raw: [u8], catalog: [u8], mut output: [u8]) -> i64 {
-    if raw.len() > 1048576 || catalog.len() > 131072 { return 0 }
-    let layer = snap_bindings(std.text.from_utf8_slice(raw) ?? "", std.text.from_utf8_slice(catalog) ?? "") catch {
-        ConfigError.Invalid(message) => {
-            if message.len() > output.len() { return 0 }
-            let _ = std.slice.copy_bytes(mut output, message)
-            return -message.len().to_i64()
-        }
+pub fn resolve_snaps(raw: [u8], mut output: [u8]) -> i64 {
+    if raw.len() > 1048576 { return 0 }
+    let layer = snap_bindings(std.text.from_utf8_slice(raw) ?? "") catch {
+        ConfigError.Invalid(message) => return refuse(message, mut output)
     }
-    let data = std.json.encode(layer)
-    if data.len() > output.len() { return 0 }
-    let _ = std.slice.copy_bytes(mut output, data)
-    data.len().to_i64()
+    reply(layer, mut output)
 }

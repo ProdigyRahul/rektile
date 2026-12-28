@@ -175,11 +175,7 @@ pub fn query(input: [u8], action: [u8], mut output: [u8]) -> i64 {
     let command = std.text.from_utf8_slice(action) ?? ""
     let .Ok(rows) = try std.json.decode_bytes<Vec<Map<str, str>>>(input) else { return 0 }
     let data = format_rows(command, rows) catch {
-        ConfigError.Invalid(message) => {
-            if message.len() > output.len() { return 0 }
-            let _ = std.slice.copy_bytes(mut output, message)
-            return -message.len().to_i64()
-        }
+        ConfigError.Invalid(message) => return refuse(message, mut output)
     }
     if data.len() > output.len() { return 0 }
     let _ = std.slice.copy_bytes(mut output, data)

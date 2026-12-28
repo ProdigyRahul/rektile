@@ -1,11 +1,24 @@
 import Foundation
 import RektileBlood
 
-private struct Operation: Decodable {
-    let kind: String
-    let left: Int
-    let right: Int
-    let text: String
+private struct Operation {
+    var kind = ""
+    var left = 0
+    var right = 0
+    var text = ""
+
+    init(reading input: inout EngineReader) throws {
+        try input.object(4) { name, value in
+            switch name {
+            case "kind": kind = try value.string()
+            case "left": left = try value.integer()
+            case "right": right = try value.integer()
+            case "text": text = try value.string()
+            default: return false
+            }
+            return true
+        }
+    }
 }
 
 private struct PipedCommand: Decodable {
@@ -34,14 +47,10 @@ extension Controller {
         if text.hasPrefix("--stdin ") { text.removeFirst(8) }
         if text.hasPrefix("-- ") { text.removeFirst(3) }
         let bytes = Array(text.utf8)
-        let capacity = 65536
-        var result = [UInt8](repeating: 0, count: capacity)
-        let n = rt_expression(bytes, bytes.count, &result, capacity)
-        let trap = blood_last_trap_code()
-        guard trap == 0 else { throw EngineError.trap(trap) }
-        guard n != 0, n <= capacity, n >= -capacity else { throw EngineError.invalidCommand }
-        if n < 0 { throw SettingsError(String(decoding: result.prefix(Int(-n)), as: UTF8.self)) }
-        let plan = try JSONDecoder().decode([Operation].self, from: Data(result.prefix(Int(n))))
+        let plan = try EngineReader.call(
+            capacity: 65_536, failure: EngineError.invalidCommand,
+            { rt_expression(bytes, bytes.count, $0, $1) },
+            read: { try $0.array { try Operation(reading: &$0) } })
         func run(_ index: Int, input: String) throws -> String {
             guard plan.indices.contains(index) else { throw EngineError.invalidCommand }
             let op = plan[index]

@@ -1,7 +1,7 @@
 import Foundation
 import RektileBlood
 
-struct DeskSettings: Codable, Equatable, Sendable {
+struct DeskSettings: Encodable, Equatable, Sendable {
     var name: String
     var layout: String
     var ratio: Int64
@@ -16,7 +16,7 @@ struct KeyOverride: Codable, Equatable, Sendable {
     var keys: String
 }
 
-struct Shortcut: Decodable, Identifiable, Equatable, Sendable {
+struct Shortcut: Identifiable, Equatable, Sendable {
     let command: String
     let title: String
     let group: String
@@ -27,7 +27,31 @@ struct Shortcut: Decodable, Identifiable, Equatable, Sendable {
     var sequence: [String] { [command] + then }
 }
 
-struct Preferences: Codable, Equatable, Sendable {
+extension Shortcut {
+    init(reading input: inout EngineReader) throws {
+        var command = ""
+        var title = ""
+        var group = ""
+        var keys = ""
+        var mode = ""
+        var then: [String] = []
+        try input.object(6) { name, value in
+            switch name {
+            case "command": command = try value.string()
+            case "title": title = try value.string()
+            case "group": group = try value.string()
+            case "keys": keys = try value.string()
+            case "mode": mode = try value.string()
+            case "then": then = try value.strings()
+            default: return false
+            }
+            return true
+        }
+        self.init(command: command, title: title, group: group, keys: keys, mode: mode, then: then)
+    }
+}
+
+struct Preferences: Encodable, Equatable, Sendable {
     let version: Int
     var gap: Int64
     var margin: Int64
@@ -72,28 +96,115 @@ struct Preferences: Codable, Equatable, Sendable {
     }
 }
 
-struct ResolvedSettings: Decodable, Equatable, Sendable {
+extension DeskSettings {
+    init(reading input: inout EngineReader) throws {
+        self.init(name: "", layout: "", ratio: 0)
+        try input.object(3) { name, value in
+            switch name {
+            case "name": self.name = try value.string()
+            case "layout": layout = try value.string()
+            case "ratio": ratio = try value.integer()
+            default: return false
+            }
+            return true
+        }
+    }
+}
+
+extension KeyOverride {
+    init(reading input: inout EngineReader) throws {
+        self.init(command: "", keys: "")
+        try input.object(2) { name, value in
+            switch name {
+            case "command": command = try value.string()
+            case "keys": keys = try value.string()
+            default: return false
+            }
+            return true
+        }
+    }
+}
+
+extension AppRule {
+    init(reading input: inout EngineReader) throws {
+        self.init(bundleID: "", behavior: .tile, workspace: nil)
+        // The engine writes the workspace as null when a rule has none.
+        try input.object(3) { name, value in
+            switch name {
+            case "bundleID": bundleID = try value.string()
+            case "behavior":
+                guard let choice = Behavior(rawValue: try value.string()) else { throw value.malformed() }
+                behavior = choice
+            case "workspace": workspace = try value.optional { try $0.integer() }
+            default: return false
+            }
+            return true
+        }
+    }
+}
+
+extension Preferences {
+    init(reading input: inout EngineReader) throws {
+        var version = 0
+        var gap: Int64 = 0
+        var margin: Int64 = 0
+        var smart = false
+        var modifier = ""
+        var workspaces: [DeskSettings] = []
+        var rules: [AppRule] = []
+        var bindings: [KeyOverride] = []
+        try input.object(8) { name, value in
+            switch name {
+            case "version": version = try value.integer()
+            case "gap": gap = try value.integer()
+            case "margin": margin = try value.integer()
+            case "smart": smart = try value.bool()
+            case "modifier": modifier = try value.string()
+            case "workspaces": workspaces = try value.array { try DeskSettings(reading: &$0) }
+            case "rules": rules = try value.array { try AppRule(reading: &$0) }
+            case "bindings": bindings = try value.array { try KeyOverride(reading: &$0) }
+            default: return false
+            }
+            return true
+        }
+        self.init(
+            version: version, gap: gap, margin: margin, smart: smart, modifier: modifier,
+            workspaces: workspaces, rules: rules, bindings: bindings)
+    }
+}
+
+struct ResolvedSettings: Equatable, Sendable {
     let config: Preferences
     let shortcuts: [Shortcut]
 
     static func parse(_ data: Data) throws -> Self {
         guard data.count <= 131_072 else { throw SettingsError("Settings exceed 128 KiB.") }
-        let size = 262_144
-        let output = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: size)
-        defer { output.deallocate() }
-        let status = data.withUnsafeBytes {
-            rt_preferences($0.bindMemory(to: UInt8.self).baseAddress, $0.count, output.baseAddress, size)
+        return try data.withUnsafeBytes { input in
+            try EngineReader.call(
+                capacity: 262_144, failure: SettingsError("The settings could not be loaded."),
+                { rt_preferences(input.bindMemory(to: UInt8.self).baseAddress, input.count, $0, $1) },
+                read: { try Self(reading: &$0) })
         }
-        let trap = blood_last_trap_code()
-        guard trap == 0 else { throw EngineError.trap(trap) }
-        guard status != 0, status >= -size, status <= size else {
-            throw SettingsError("The settings could not be loaded.")
-        }
-        if status < 0 { throw SettingsError(String(decoding: output.prefix(Int(-status)), as: UTF8.self)) }
-        return try JSONDecoder().decode(Self.self, from: Data(output.prefix(Int(status))))
     }
 
     static func defaults() throws -> Self { try parse(Data("{}".utf8)) }
+}
+
+extension ResolvedSettings {
+    init(reading input: inout EngineReader) throws {
+        var config: Preferences?
+        var shortcuts: [Shortcut] = []
+        try input.object(2) { name, value in
+            switch name {
+            case "config": config = try Preferences(reading: &value)
+            case "shortcuts": shortcuts = try value.array(expected: 57) { try Shortcut(reading: &$0) }
+            default: return false
+            }
+            return true
+        }
+        guard let config else { throw SettingsError("The settings could not be loaded.") }
+        self.init(config: config, shortcuts: shortcuts)
+    }
 }
 
 struct SettingsError: LocalizedError {

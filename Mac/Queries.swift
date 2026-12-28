@@ -44,15 +44,18 @@ extension Controller {
         let bytes = [UInt8](try JSONEncoder().encode(rows))
         let action = Array(request.utf8)
         let capacity = 1_048_576
-        var buffer = [UInt8](repeating: 0, count: capacity)
-        let n = rt_query(bytes, bytes.count, action, action.count, &buffer, capacity)
+        // Most replies fit in a page. Leave the rest of the limit untouched.
+        let buffer = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: capacity)
+        defer { buffer.deallocate() }
+        let n = rt_query(bytes, bytes.count, action, action.count, buffer.baseAddress, capacity)
         let trap = blood_last_trap_code()
         guard trap == 0 else { throw EngineError.trap(trap) }
         guard n >= -capacity && n <= capacity + 1 && n != 0 else {
             throw SettingsError("Query exceeds the output limit. Narrow the filter.")
         }
-        if n < 0 { throw SettingsError(String(decoding: buffer.prefix(Int(-n)), as: UTF8.self)) }
-        return String(decoding: buffer.prefix(Int(n - 1)), as: UTF8.self)
+        let output = UnsafeBufferPointer(rebasing: buffer[..<Int(n < 0 ? -n : n - 1)])
+        if n < 0 { throw SettingsError(String(decoding: output, as: UTF8.self)) }
+        return String(decoding: output, as: UTF8.self)
     }
 
     private func screenRow(_ id: UInt64) -> Row {

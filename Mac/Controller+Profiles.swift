@@ -86,7 +86,7 @@ extension Controller {
         trackPointer()
         if isLive {
             apply(focus: false)
-            scheduleScan(.structure)
+            scheduleScan(.applications)
         }
         if let warning = imported?.warnings.first { notify(warning) }
         onChange?()

@@ -102,7 +102,7 @@ def rektile():
     (tree / "Mac/Comparison.swift").write_text(COMMON + (HERE / "Rektile.swift").read_text())
     run("./scripts/swift-native.sh", "release", "build", "-c", "release", "-j", "5", cwd=tree)
     folder = wrap("Local", tree / ".build/release/Rektile", "app.rektile.comparison.local")
-    for file in ("Rectangle.json", "AeroSpace-default.toml", "Omarchy.toml"):
+    for file in ("AeroSpace-default.toml", "Omarchy.toml"):
         shutil.copy2(ROOT / "Resources" / file, folder / "Resources")
     sign(folder.parent)
 

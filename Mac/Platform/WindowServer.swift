@@ -246,6 +246,9 @@ actor WindowServer {
         entry.adjusted = nil
         var marker = expected
         entry.movedByRektile = true
+        // This move is measured below, so its own echo carries no news.
+        writes.set(element)
+        defer { writes.set(nil) }
         let moved = element.position(expected.parked.origin)
         let snapshot = element.snapshot() ?? entry.last
         entry.last = snapshot
@@ -287,18 +290,28 @@ actor WindowServer {
             writes.set(element)
             defer { writes.set(nil) }
             entry.movedByRektile = true
-            let result: WindowSnapshot
+            var measured: WindowSnapshot?
+            var placed = false
             if tiled, entry.parked == nil, let visible, visible.contains(current), visible.contains(frame),
                 (current.width - frame.width) * (current.height - frame.height) < 0
             {
-                guard let measured = element.reshapeTile(frame, from: current, in: visible) else {
-                    return false
-                }
-                result = measured
+                measured = element.reshapeTile(frame, from: current, in: visible)
+                placed = measured != nil
             } else {
-                guard element.place(frame, from: current, visible: visible) else { return false }
-                result = element.snapshot() ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)
+                placed = element.place(frame, from: current, visible: visible)
             }
+            measured = measured ?? element.snapshot()
+            // A busy app can apply a request after its reply timed out. Trust
+            // the measured frame, and record it even if the request failed.
+            let arrived =
+                measured.map {
+                    !$0.minimized && !$0.fullscreen && $0.rect.approximatelyEquals(frame)
+                } ?? false
+            guard placed || arrived else {
+                entry.last = measured ?? entry.last
+                return false
+            }
+            let result = measured ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)
             entry.last = result
             if entry.parked != nil, let visible, !visible.intersects(result.rect) { return false }
             entry.requested = frame
@@ -421,7 +434,8 @@ actor WindowServer {
                 refused.insert(entry.owner.name)
             }
         }
-        try? persist()
+        let parked = !pendingRecovery.isEmpty || entries.values.contains { $0.parked != nil }
+        if parked { try? persist() } else { journal.remove() }
         if !keepIdentities {
             entries.removeAll()
             pendingRecovery = journal.read()

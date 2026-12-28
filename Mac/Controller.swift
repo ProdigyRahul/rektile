@@ -80,6 +80,11 @@ final class Controller {
     @ObservationIgnored var activatedPID: pid_t?
     @ObservationIgnored var wantsFocus = false
     @ObservationIgnored var refreshInventory = true
+    @ObservationIgnored var refreshApplications = true
+    @ObservationIgnored var refreshWindows = true
+    @ObservationIgnored var checkedRefusal = false
+    @ObservationIgnored var repairTicks = 0
+    @ObservationIgnored var unlistedPID: pid_t?
     @ObservationIgnored var knownApps: [ApplicationInfo] = []
     @ObservationIgnored var installedApps: [InstalledApplication] = []
     @ObservationIgnored var catalogTask: Task<Void, Never>?
@@ -380,6 +385,10 @@ final class Controller {
         wantsFocus = false
         activatedPID = nil
         refreshInventory = true
+        refreshApplications = true
+        refreshWindows = true
+        checkedRefusal = false
+        unlistedPID = nil
         knownApps = []
         catalogTask?.cancel()
         catalogTask = nil

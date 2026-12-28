@@ -2,18 +2,28 @@ import AppKit
 import RektileBlood
 
 extension AeroProfile {
-    struct Condition: Decodable, Sendable {
+    struct Condition: Sendable {
         let kind: String
         let field: String
         let value: String
         private let pattern: NSRegularExpression?
-        private enum CodingKeys: CodingKey { case kind, field, value }
 
-        init(from decoder: Decoder) throws {
-            let data = try decoder.container(keyedBy: CodingKeys.self)
-            kind = try data.decode(String.self, forKey: .kind)
-            field = try data.decode(String.self, forKey: .field)
-            value = try data.decode(String.self, forKey: .value)
+        init(reading input: inout EngineReader) throws {
+            var kind = ""
+            var field = ""
+            var value = ""
+            try input.object(3) { name, item in
+                switch name {
+                case "kind": kind = try item.string()
+                case "field": field = try item.string()
+                case "value": value = try item.string()
+                default: return false
+                }
+                return true
+            }
+            self.kind = kind
+            self.field = field
+            self.value = value
             pattern = kind == "~=" ? try NSRegularExpression(pattern: value, options: .caseInsensitive) : nil
         }
 

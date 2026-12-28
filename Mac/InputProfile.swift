@@ -26,63 +26,52 @@ struct InputProfile: Codable, Equatable {
     var plans: [WindowPlan]?
 }
 
-struct AeroProfile: Decodable, Sendable {
-    struct Pin: Decodable, Sendable {
-        let workspace: String
-        let patterns: [String]
+struct AeroProfile: Sendable {
+    struct Pin: Sendable {
+        private(set) var workspace = ""
+        private(set) var patterns: [String] = []
     }
-    struct GapOverride: Decodable, Sendable {
-        let monitor: String
-        let key: String
-        let value: Int16
+    struct GapOverride: Sendable {
+        private(set) var monitor = ""
+        private(set) var key = ""
+        private(set) var value: Int16 = 0
     }
-    let overrides: [GapOverride]
-    struct Route: Decodable, Sendable {
-        let bundle: String
-        let workspace: String
-        let floating: Bool
-        private enum CodingKeys: String, CodingKey {
-            case bundle, workspace, floating, more, conditions
-            case setLayout = "set_layout"
-        }
-        let setLayout: Bool
-        let more: Bool
-        let conditions: [Condition]
+    struct Route: Sendable {
+        private(set) var bundle = ""
+        private(set) var workspace = ""
+        private(set) var floating = false
+        private(set) var setLayout = false
+        private(set) var more = false
+        private(set) var conditions: [Condition] = []
     }
-    let names: [String]
-    let modes: [String]
-    let shortcuts: [Shortcut]
-    let pins: [Pin]
-    let routes: [Route]
-    let inner: Int64
-    let vertical: Int32
-    let left: Int64
-    let right: Int32
-    let top: Int32
-    let bottom: Int32
-    let padding: Int32
-    let orientation: String
-    let root: String
-    let preset: String
-    let mouse: String
-    let unhide: Bool
-    let flatten: Bool
-    let opposite: Bool
-    let watch: Bool
-    let warnings: [String]
-    let aliases: [String: String]
-    let focusMouse: Bool
-    let onFocus: [String]
-    let onMode: [String]
-    let onStart: [String]
-    private enum CodingKeys: String, CodingKey {
-        case overrides, names, modes, shortcuts, pins, routes, inner, vertical, left, right, top, bottom
-        case padding, orientation, root, preset, unhide, flatten, opposite, mouse, watch, warnings, aliases
-        case focusMouse = "focus_mouse"
-        case onFocus = "on_focus"
-        case onMode = "on_mode"
-        case onStart = "on_start"
-    }
+    // The reader requires every field, so these initial values are never used.
+    private(set) var overrides: [GapOverride] = []
+    private(set) var names: [String] = []
+    private(set) var modes: [String] = []
+    private(set) var shortcuts: [Shortcut] = []
+    private(set) var pins: [Pin] = []
+    private(set) var routes: [Route] = []
+    private(set) var inner: Int64 = 0
+    private(set) var vertical: Int32 = 0
+    private(set) var left: Int64 = 0
+    private(set) var right: Int32 = 0
+    private(set) var top: Int32 = 0
+    private(set) var bottom: Int32 = 0
+    private(set) var padding: Int32 = 0
+    private(set) var orientation = ""
+    private(set) var root = ""
+    private(set) var preset = ""
+    private(set) var mouse = ""
+    private(set) var unhide = false
+    private(set) var flatten = false
+    private(set) var opposite = false
+    private(set) var watch = false
+    private(set) var warnings: [String] = []
+    private(set) var aliases: [String: String] = [:]
+    private(set) var focusMouse = false
+    private(set) var onFocus: [String] = []
+    private(set) var onMode: [String] = []
+    private(set) var onStart: [String] = []
 
     var appRules: [AppRule] {
         var seen: Set<String> = []
@@ -102,22 +91,12 @@ struct AeroProfile: Decodable, Sendable {
 
     static func parse(_ data: Data) throws -> Self {
         guard data.count <= 262_144 else { throw SettingsError("AeroSpace file exceeds 256 KiB.") }
-        let capacity = 1_048_576
-        // Blood writes a prefix and returns its length. Avoid dirtying
-        // every page of the maximum output buffer for a small profile.
-        let buffer = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: capacity)
-        defer { buffer.deallocate() }
-        let n = data.withUnsafeBytes {
-            rt_aero_profile($0.bindMemory(to: UInt8.self).baseAddress, $0.count, buffer.baseAddress, capacity)
+        let profile = try data.withUnsafeBytes { input in
+            try EngineReader.call(
+                capacity: 1_048_576, failure: SettingsError("AeroSpace profile is too large to load."),
+                { rt_aero_profile(input.bindMemory(to: UInt8.self).baseAddress, input.count, $0, $1) },
+                read: { try Self(reading: &$0) })
         }
-        let trap = blood_last_trap_code()
-        guard trap == 0 else { throw EngineError.trap(trap) }
-        guard n != 0, n <= capacity, n >= -capacity else {
-            throw SettingsError("AeroSpace profile is too large to load.")
-        }
-        if n < 0 { throw SettingsError(String(decoding: buffer.prefix(Int(-n)), as: UTF8.self)) }
-        let decoder = JSONDecoder()
-        let profile = try decoder.decode(Self.self, from: Data(buffer.prefix(Int(n))))
         guard !profile.names.isEmpty, profile.names.count <= 128,
             profile.shortcuts.allSatisfy({ Chord($0.keys, modal: $0.mode != "main") != nil })
         else { throw SettingsError("Unsupported keyboard or workspace mapping.") }
@@ -152,6 +131,88 @@ struct AeroProfile: Decodable, Sendable {
         case .aerospace: try read(stockURL())
         case .omarchy: try read(AppResource.url("Omarchy", "toml"))
         case .personal: try read(personalURL())
+        }
+    }
+}
+
+extension AeroProfile {
+    init(reading input: inout EngineReader) throws {
+        try input.object(27) { name, value in
+            switch name {
+            case "overrides": overrides = try value.array { try GapOverride(reading: &$0) }
+            case "names": names = try value.strings()
+            case "modes": modes = try value.strings()
+            case "shortcuts": shortcuts = try value.array { try Shortcut(reading: &$0) }
+            case "pins": pins = try value.array { try Pin(reading: &$0) }
+            case "routes": routes = try value.array { try Route(reading: &$0) }
+            case "inner": inner = try value.integer()
+            case "vertical": vertical = try value.integer()
+            case "left": left = try value.integer()
+            case "right": right = try value.integer()
+            case "top": top = try value.integer()
+            case "bottom": bottom = try value.integer()
+            case "padding": padding = try value.integer()
+            case "orientation": orientation = try value.string()
+            case "root": root = try value.string()
+            case "preset": preset = try value.string()
+            case "mouse": mouse = try value.string()
+            case "unhide": unhide = try value.bool()
+            case "flatten": flatten = try value.bool()
+            case "opposite": opposite = try value.bool()
+            case "watch": watch = try value.bool()
+            case "warnings": warnings = try value.strings()
+            case "aliases": aliases = try value.dictionary()
+            case "focus_mouse": focusMouse = try value.bool()
+            case "on_focus": onFocus = try value.strings()
+            case "on_mode": onMode = try value.strings()
+            case "on_start": onStart = try value.strings()
+            default: return false
+            }
+            return true
+        }
+    }
+}
+
+extension AeroProfile.Pin {
+    init(reading input: inout EngineReader) throws {
+        try input.object(2) { name, value in
+            switch name {
+            case "workspace": workspace = try value.string()
+            case "patterns": patterns = try value.strings()
+            default: return false
+            }
+            return true
+        }
+    }
+}
+
+extension AeroProfile.GapOverride {
+    init(reading input: inout EngineReader) throws {
+        try input.object(3) { name, field in
+            switch name {
+            case "monitor": monitor = try field.string()
+            case "key": key = try field.string()
+            case "value": value = try field.integer()
+            default: return false
+            }
+            return true
+        }
+    }
+}
+
+extension AeroProfile.Route {
+    init(reading input: inout EngineReader) throws {
+        try input.object(6) { name, value in
+            switch name {
+            case "bundle": bundle = try value.string()
+            case "workspace": workspace = try value.string()
+            case "floating": floating = try value.bool()
+            case "set_layout": setLayout = try value.bool()
+            case "more": more = try value.bool()
+            case "conditions": conditions = try value.array { try AeroProfile.Condition(reading: &$0) }
+            default: return false
+            }
+            return true
         }
     }
 }

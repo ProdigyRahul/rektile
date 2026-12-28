@@ -94,6 +94,32 @@ struct AccessibilityTests {
         let restoredColumn = try #require(window.reshapeTile(column, from: bottomRow.rect, in: usable))
         #expect(restoredColumn.rect.approximatelyEquals(column))
         try #require(window.place(initial.rect, from: restoredColumn.rect))
+        // Go from every tile to every other one, plus a parked corner. The
+        // order of requests differs, but the final frame must not.
+        let (half, tall) = (floor(usable.width / 2), floor(usable.height / 2))
+        let stops = [
+            usable, CGRect(x: usable.minX, y: usable.minY, width: half, height: usable.height),
+            CGRect(x: usable.minX + half, y: usable.minY, width: half, height: usable.height),
+            CGRect(x: usable.minX, y: usable.minY, width: usable.width, height: tall),
+            CGRect(x: usable.minX, y: usable.maxY - tall, width: usable.width, height: tall),
+            CGRect(x: usable.minX, y: usable.minY, width: half, height: tall),
+            CGRect(x: usable.maxX - half, y: usable.maxY - tall, width: half, height: tall),
+            usable.insetBy(dx: 150, dy: 120),
+        ]
+        for start in stops {
+            for target in stops where target != start {
+                for parked in [false, true] {
+                    try #require(window.place(start, from: #require(window.snapshot()?.rect), visible: usable))
+                    if parked { window.position(CGPoint(x: display.bounds.maxX - 1, y: usable.maxY - 32)) }
+                    let actual = try #require(window.snapshot()?.rect)
+                    try #require(parked || actual.approximatelyEquals(start))
+                    #expect(window.place(target, from: actual, visible: usable))
+                    let placed = try #require(window.snapshot()?.rect)
+                    #expect(placed.approximatelyEquals(target), "\(start) → \(target), parked: \(parked)")
+                }
+            }
+        }
+        try #require(window.place(initial.rect, from: #require(window.snapshot()?.rect)))
         let layoutDisplay = Display(id: display.id, name: "Test", bounds: display.bounds, usable: area)
         // A failed preflight must leave outgoing windows visible and
         // untouched. A regular file cannot serve as a journal directory.
@@ -346,6 +372,23 @@ extension AccessibilityTests {
         await controller.refreshTask?.value
         await controller.writeTask?.value
         #expect(screenReads == counts.0 + 1 && appReads == counts.1 + 1)
+        // Window events and most repairs reuse the application list. The
+        // first repair after a change and every eighth one read it again.
+        func reads(_ reason: DesktopEvents.Reason) async -> [Int] {
+            let before = (screenReads, appReads)
+            controller.scheduleScan(reason)
+            await controller.refreshTask?.value
+            await controller.writeTask?.value
+            return [screenReads - before.0, appReads - before.1]
+        }
+        #expect(await reads(.structure) == [1, 0])
+        #expect(await reads(.applications) == [1, 1])
+        for tick in 1...9 {
+            #expect(await reads(.periodic) == [1, tick == 1 || tick == 8 ? 1 : 0])
+        }
+        // A pending application refresh survives a later event.
+        controller.scheduleScan(.applications)
+        #expect(await reads(.structure) == [1, 1])
         // A late placement cannot undo a pause or restore.
         for _ in 0..<12 {
             try controller.dispatch("workspace 1", activate: false)

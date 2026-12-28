@@ -6,10 +6,16 @@ final class DesktopEvents: NSObject {
     enum Reason: Equatable {
         case focus
         case activation(pid_t)
-        case structure, frame, screens, periodic
+        /// Windows opened, closed, minimized or came back.
+        case structure
+        /// The set of applications or their hidden state changed.
+        case applications
+        case frame, screens, periodic
     }
 
     private var observers: [pid_t: AXObserver] = [:]
+    /// Applications that did not accept every notification request.
+    private(set) var unobserved: Set<pid_t> = []
     private var timer: Timer?
     var writes: FrameWrites?
     var change: ((Reason) -> Void)?
@@ -29,7 +35,7 @@ final class DesktopEvents: NSObject {
             NSWorkspace.didUnhideApplicationNotification,
             NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didWakeNotification,
         ] {
-            workspace.addObserver(self, selector: #selector(structure), name: name, object: nil)
+            workspace.addObserver(self, selector: #selector(applications), name: name, object: nil)
         }
         NotificationCenter.default.addObserver(
             self, selector: #selector(screens), name: NSApplication.didChangeScreenParametersNotification,
@@ -49,6 +55,7 @@ final class DesktopEvents: NSObject {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
             observers[pid] = nil
         }
+        unobserved.formIntersection(live)
         for app in apps where observers[app.pid] == nil {
             var observer: AXObserver?
             let error = AXObserverCreate(
@@ -72,7 +79,11 @@ final class DesktopEvents: NSObject {
                         }
                     }
                 }, &observer)
-            guard error == .success, let observer else { continue }
+            guard error == .success, let observer else {
+                unobserved.insert(app.pid)
+                continue
+            }
+            unobserved.remove(app.pid)
             let element = AXUIElement.application(app.pid)
             let notifications = [
                 kAXWindowCreatedNotification, kAXUIElementDestroyedNotification,
@@ -83,6 +94,7 @@ final class DesktopEvents: NSObject {
             for name in notifications {
                 let status = AXObserverAddNotification(
                     observer, element, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+                if status != .success && status != .notificationAlreadyRegistered { unobserved.insert(app.pid) }
                 if status == .cannotComplete || status == .apiDisabled { break }
             }
             CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
@@ -102,7 +114,7 @@ final class DesktopEvents: NSObject {
         if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
             hide?(app)
         }
-        change?(.structure)
+        change?(.applications)
     }
 
     @objc private func activation(_ notification: Notification) {
@@ -113,7 +125,7 @@ final class DesktopEvents: NSObject {
         }
         change?(.activation(app.processIdentifier))
     }
-    @objc private func structure() { change?(.structure) }
+    @objc private func applications() { change?(.applications) }
     @objc private func screens() { change?(.screens) }
     @objc private func periodic() { change?(.periodic) }
 }

@@ -90,6 +90,21 @@ pub fn preferences(text: str) -> Preferences fails { ConfigError } {
     Preferences { config: move config, shortcuts: move shortcuts }
 }
 
+/// Encode directly into the caller's buffer. The writer keeps counting
+/// after the end, so an incomplete reply is never mistaken for a full one.
+priv fn reply<T: std.Json>(value: T, mut output: [u8]) -> i64 {
+    let used = 0u64
+    std.Json.to_json(value, mut output, mut used)
+    if used > output.len() { return 0 }
+    used.to_i64()
+}
+
+priv fn refuse(message: str, mut output: [u8]) -> i64 {
+    if message.len() > output.len() { return 0 }
+    let _ = std.slice.copy_bytes(mut output, message)
+    -message.len().to_i64()
+}
+
 /// Positive length means normalized JSON, negative means a UTF-8 error
 /// of the absolute length. Zero is reserved for traps or a short buffer.
 @export("rt_preferences")
@@ -97,14 +112,7 @@ pub fn load_preferences(input: [u8], mut output: [u8]) -> i64 {
     if input.len() > 131072 { return 0 }
     let text = std.text.from_utf8_slice(input) ?? ""
     let parsed = preferences(text) catch {
-        ConfigError.Invalid(message) => {
-            if message.len() > output.len() { return 0 }
-            let _ = std.slice.copy_bytes(mut output, message)
-            return -message.len().to_i64()
-        }
+        ConfigError.Invalid(message) => return refuse(message, mut output)
     }
-    let data = std.json.encode(parsed)
-    if data.len() > output.len() { return 0 }
-    let _ = std.slice.copy_bytes(mut output, data)
-    data.len().to_i64()
+    reply(parsed, mut output)
 }

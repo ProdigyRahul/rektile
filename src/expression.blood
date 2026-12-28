@@ -84,14 +84,7 @@ pub fn expression_plan(input: [u8], mut output: [u8]) -> i64 {
     if input.len() > 4096 { return 0 }
     let text = std.text.from_utf8_slice(input) ?? ""
     let operations = expression(text) catch {
-        ConfigError.Invalid(message) => {
-            if message.len() > output.len() { return 0 }
-            let _ = std.slice.copy_bytes(mut output, message)
-            return -message.len().to_i64()
-        }
+        ConfigError.Invalid(message) => return refuse(message, mut output)
     }
-    let encoded = std.json.encode(operations)
-    if encoded.len() > output.len() { return 0 }
-    let _ = std.slice.copy_bytes(mut output, encoded)
-    encoded.len().to_i64()
+    reply(operations, mut output)
 }

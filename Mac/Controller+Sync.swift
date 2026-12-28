@@ -4,14 +4,28 @@ extension Controller {
     func scheduleScan(_ reason: DesktopEvents.Reason, immediately: Bool = false) {
         guard isLive else { return }
         if reason == .periodic { refreshProfileIfNeeded() }
-        if immediately || reason == .structure || reason == .screens || reason == .periodic {
+        // macOS queries LaunchServices for every process on each listing,
+        // which blocks the main thread for about 10 ms. Notifications cover
+        // ordinary changes. Confirm once on the next repair, then every 32 s.
+        if immediately || reason == .applications || reason == .screens {
             refreshInventory = true
+            refreshApplications = true
+            repairTicks = 0
+        } else if reason == .structure {
+            refreshInventory = true
+        } else if reason == .periodic {
+            refreshInventory = true
+            repairTicks += 1
+            if repairTicks == 1 || repairTicks.isMultiple(of: 8) { refreshApplications = true }
         }
         if case .activation(let pid) = reason {
             activatedPID = pid
             wantsFocus = true
+            if unlistedPID == pid { unlistedPID = nil }
         } else if reason == .focus {
             wantsFocus = true
+        } else {
+            refreshWindows = true
         }
         if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 {
             isDragging = true
@@ -54,14 +68,35 @@ extension Controller {
         let screens = full ? desktop.displays() : displays
         guard !screens.isEmpty else { return }
         let frontmost = desktop.frontmost()
+        // An accessory app such as a launcher is never listed. Look it up
+        // once per activation, not again for each event while it is in front.
         let refreshApps =
-            full
+            refreshApplications || knownApps.isEmpty
             || (frontmost.map { pid in
-                pid != getpid() && !knownApps.contains(where: { $0.pid == pid })
+                pid != getpid() && pid != unlistedPID && !knownApps.contains(where: { $0.pid == pid })
             } ?? false)
-        let apps = refreshApps ? desktop.applications() : knownApps
+        // Most focus events only echo a window that Rektile just raised.
+        // Ask for that one window before reading every window again.
+        if !refreshWindows, !full, !refreshApps, fullscreen.isEmpty, let frontmost,
+            !events.unobserved.contains(frontmost),
+            activatedPID == nil || activatedPID == frontmost
+        {
+            let requested = revision
+            let focused = await server.visibleFocus(in: frontmost)
+            guard isLive, !Task.isCancelled else { return }
+            guard requested == revision else {
+                scheduleScan(.structure)
+                return
+            }
+            if let focused, focused == engine.selected {
+                wantsFocus = false
+                activatedPID = nil
+                return
+            }
+        }
         let currentRevision = revision
-        if refreshApps {
+        let apps = refreshApps ? desktop.applications() : knownApps
+        if refreshApps || full {
             let ignored = Set(config.rules.filter { $0.behavior == .ignore }.map(\.bundleID))
             events.watch(apps.filter { !ignored.contains($0.bundleID) })
         }
@@ -105,9 +140,18 @@ extension Controller {
             if labels != result.labels { labels = result.labels }
             if nativeFocus != result.nativeFocus { nativeFocus = result.nativeFocus }
             if fullscreen != result.fullscreen { fullscreen = result.fullscreen }
-            if refreshApps { knownApps = apps }
+            if refreshApps {
+                knownApps = apps
+                refreshApplications = false
+                unlistedPID = frontmost.flatMap { pid in
+                    pid == getpid() || apps.contains { $0.pid == pid } ? nil : pid
+                }
+                // It may still become a regular app. Look again on the next repair.
+                if unlistedPID != nil { repairTicks = 0 }
+            }
             if full { displays = screens }
             refreshInventory = false
+            refreshWindows = false
             history.invalidateIfNeeded(prior, engine)
             if isDragging {
                 isDragging = false
@@ -200,6 +244,11 @@ extension Controller {
             return
         }
         if report.limitsChanged { scheduleScan(.structure) }
+        // The app may still apply a request that timed out, and its events
+        // then look like echoes. Measure once more, but do not keep trying
+        // with an app that always refuses.
+        if !report.refused.isEmpty && !checkedRefusal { scheduleScan(.structure) }
+        checkedRefusal = !report.refused.isEmpty
         if !report.refused.isEmpty {
             notify("Couldn’t arrange \(report.refused.sorted().joined(separator: ", ")).")
         }
@@ -261,7 +310,7 @@ extension Controller {
             snapLayer = try SnapLayer.resolve(input, against: primaryShortcuts)
             registerShortcuts()
         }
-        if rescan { scheduleScan(.structure) }
+        if rescan { scheduleScan(.applications) }
         onChange?()
     }
 
@@ -330,7 +379,7 @@ extension Controller {
             trackPointer()
             if isLive {
                 apply(focus: false)
-                scheduleScan(.structure)
+                scheduleScan(.applications)
             }
         }
         saveTask?.cancel()

@@ -33,6 +33,7 @@ struct Fixture {
             switch byte {
             case 43: windows.append(makeWindow(windows.count))  // +
             case 45 where windows.count > 4: windows.removeLast().close()  // -
+            case 49...57: Thread.sleep(forTimeInterval: Double(byte - 48) / 10)  // 1–9: hang for 0.1–0.9 s
             case 109: windows[0].miniaturize(nil)  // m
             case 117: windows[0].deminiaturize(nil)  // u
             default: break

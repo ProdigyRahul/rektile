@@ -112,7 +112,11 @@ extension AXUIElement {
         // Dock. Shrink its height first, or move up before growth.
         let shrinkAtDock = target.height < current.height && target.maxY >= area.maxY - 1
         if shrinkAtDock {
-            if resize(target.size) && current.origin != target.origin { position(target.origin) }
+            if resizeOnce(target, from: current, in: area) == nil, resize(target.size),
+                current.origin != target.origin
+            {
+                position(target.origin)
+            }
         } else if current.origin == target.origin || position(target.origin) {
             resize(target.size)
         }
@@ -120,6 +124,34 @@ extension AXUIElement {
         if actual.rect.approximatelyEquals(target) { return actual }
         guard place(target, from: actual.rect, visible: area) else { return nil }
         return snapshot()
+    }
+
+    /// A move is cheap, but each resize makes the app lay out and draw its
+    /// window again. If the window can stay inside the usable area the whole
+    /// way, resize it only once: after the move, before it, or in between
+    /// after sliding to the target column. Returns nil without touching the
+    /// window if there is no such path.
+    private func resizeOnce(_ target: CGRect, from actual: CGRect, in area: CGRect) -> Bool? {
+        guard area.contains(target) else { return nil }
+        func fits(_ origin: CGPoint) -> Bool {
+            let grown = CGRect(origin: origin, size: target.size)
+            // Growth right at the Dock edge can be clamped by a point.
+            return area.contains(CGRect(origin: origin, size: actual.size)) && area.contains(grown)
+                && (target.height <= actual.height || origin == target.origin || grown.maxY <= area.maxY - 1)
+        }
+        let column = CGPoint(x: target.minX, y: actual.minY)
+        // Shrinking first leaves less to redraw during the move.
+        let shrinking = target.width <= actual.width && target.height <= actual.height
+        let choices =
+            shrinking ? [actual.origin, target.origin, column] : [target.origin, actual.origin, column]
+        guard let origin = choices.first(where: fits) else { return nil }
+        // Still move a window that refuses to change its size, then ask
+        // once more in case the app was only slow to answer.
+        let moved = origin == actual.origin || position(origin)
+        var sized = resize(target.size)
+        let aligned = origin == target.origin || position(target.origin)
+        if !sized { sized = resize(target.size) }
+        return moved && sized && aligned
     }
 
     /// Shrink before moving across a screen edge, then request the final
@@ -143,6 +175,9 @@ extension AXUIElement {
                 let moved = position(target.origin)
                 return sized && moved
             }
+        }
+        if let visible, changingSize, let placed = resizeOnce(target, from: actual, in: visible) {
+            return placed
         }
         var sized = !changingSize
         if changingSize && (actual.width > target.width || actual.height > target.height) {

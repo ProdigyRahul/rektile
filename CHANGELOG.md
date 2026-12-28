@@ -1,5 +1,14 @@
 # Changes
 
+## 0.4.11 · 28 December 2026
+
+- Resize each window once per action. Pick the order of moving and resizing that keeps the window inside the visible area, including when it returns from an inactive workspace.
+- Write the recovery record in place through an open file before parking windows. Earlier versions replaced the file, which held up workspace switches by about a millisecond.
+- After a focus event, ask only for the focused window. Read every window again when the answer differs or something else changed.
+- Trust the measured frame when a busy app applies a request after its reply timed out, instead of reporting that the window could not be arranged.
+- List running applications after a launch, exit, hide, wake or display change, and every 32 seconds, instead of every 4 seconds.
+- Read engine replies without a general JSON decoder, compile the snapping catalog into the engine and share unchanged tables between undo steps.
+
 ## 0.4.10 · 28 December 2026
 
 - Combine frame notifications and ignore echoes only for the specific window being positioned. Continue handling mouse drags, focus, display changes and other windows.

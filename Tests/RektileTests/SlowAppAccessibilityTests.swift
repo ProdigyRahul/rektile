@@ -1,0 +1,120 @@
+import AppKit
+import Testing
+
+@testable import Rektile
+
+/// Accessibility requests time out after 120 ms, but a busy app still
+/// applies them once it wakes up. The measured frame must win.
+extension AccessibilityTests {
+    @MainActor private struct Session {
+        let fixture = Process()
+        let input = Pipe()
+        let app: Controller
+        let windows: [AXUIElement]
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let bounds: CGRect
+
+        init() async throws {
+            try #require(Accessibility.trusted)
+            fixture.executableURL = URL(
+                fileURLWithPath: try #require(ProcessInfo.processInfo.environment["REKTILE_FIXTURE"]))
+            fixture.arguments = ["--select-first"]
+            fixture.standardInput = input
+            try fixture.run()
+            let pid = fixture.processIdentifier
+            let ax = AXUIElement.application(pid)
+            for _ in 0..<80 {
+                if ax.windows?.count == 4 { break }
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            windows = try #require(ax.windows).filter(\.movableWindow)
+            try #require(windows.count == 3)
+            let info = ApplicationInfo(
+                pid: pid, name: "Fixture", bundleID: "fixture", launched: 1, hidden: false)
+            let real = try #require(Display.connected().first)
+            bounds = real.bounds
+            let desk = Display(
+                id: real.id, name: "Test", bounds: real.bounds, usable: real.usable.insetBy(dx: 20, dy: 30))
+            let desktop = DesktopSource(
+                displays: { [desk] }, applications: { [info] }, frontmost: { pid }, activate: { _ in })
+            app = try Controller(store: SettingsStore(directory: folder), support: folder, desktop: desktop)
+            let profile = "persistent-workspaces = ['1', '2']\n[mode.main.binding]\nalt-1 = 'workspace 1'\n"
+            try app.useProfile(
+                InputProfile(keymap: .personal), imported: AeroProfile.parse(Data(profile.utf8)), save: false)
+            app.start()
+            for _ in 0..<120 {
+                if app.isLive && app.engine.tiles.count == 3 { break }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            try await Task.sleep(for: .milliseconds(400))
+            await app.writeTask?.value
+        }
+
+        func hang(_ tenths: Int) async throws {
+            try input.fileHandleForWriting.write(contentsOf: Data([UInt8(48 + tenths)]))
+            try await Task.sleep(for: .milliseconds(15))
+        }
+
+        func arranged() -> Bool {
+            let shown = windows.compactMap { $0.snapshot() }.filter {
+                let part = bounds.intersection($0.rect)
+                return !$0.minimized && !part.isNull && part.width > 8 && part.height > 8
+            }
+            let tiles = app.engine.visibleTiles
+            return shown.count == tiles.count
+                && tiles.allSatisfy { tile in
+                    shown.contains { $0.rect.approximatelyEquals(tile.frame.rect, tolerance: 2) }
+                }
+        }
+
+        func end() async {
+            await app.shutDown()
+            app.events.stop()
+            app.hotkeys.stop()
+            if fixture.isRunning { fixture.terminate() }
+            fixture.waitUntilExit()
+            try? FileManager.default.removeItem(at: folder)
+        }
+    }
+
+    @Test @MainActor func aShortHangIsNotReportedAsARefusal() async throws {
+        let session = try await Session()
+        let app = session.app
+        for (tenths, layout) in [(2, "layout v_tiles"), (3, "layout h_tiles"), (2, "layout v_tiles")] {
+            app.message = nil
+            try await session.hang(tenths)
+            try app.dispatch(layout, activate: false)
+            await app.writeTask?.value
+            #expect(app.message == nil, "\(tenths) \(layout)")
+            #expect(session.arranged(), "\(tenths) \(layout)")
+        }
+        await session.end()
+    }
+
+    @Test @MainActor func aLateReplyCannotStrandAWindowOnAnotherWorkspace() async throws {
+        let session = try await Session()
+        let app = session.app
+        for tenths in [3, 5, 7, 9] {
+            try app.dispatch("move-node-to-workspace 2", activate: false)
+            await app.writeTask?.value
+            try await Task.sleep(for: .milliseconds(150))
+            try await session.hang(tenths)
+            try app.dispatch("workspace 2", activate: true)
+            await app.writeTask?.value
+            try app.dispatch("workspace 1", activate: true)
+            await app.writeTask?.value
+            // Allow for the hang, but not for the periodic repair scan.
+            var settled = false
+            for _ in 0..<30 where !settled {
+                try await Task.sleep(for: .milliseconds(50))
+                settled = app.engine.page == 1 && session.arranged()
+            }
+            #expect(settled, "\(tenths)")
+            try app.dispatch("workspace 2", activate: true)
+            try app.dispatch("move-node-to-workspace --focus-follows-window 1", activate: true)
+            await app.writeTask?.value
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        await session.end()
+    }
+}

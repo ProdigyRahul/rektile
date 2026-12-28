@@ -18,7 +18,7 @@ pub struct Shortcut {
 }
 
 pub fn defaults(modifier: str) -> Vec<Shortcut> {
-    let result: Vec<Shortcut> = []
+    let result = Vec.with_capacity<Shortcut>(64)
     let keys = ["h", "j", "k", "l"]
     let directions = ["left", "down", "up", "right"]
     for i in 0..4 {
