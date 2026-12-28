@@ -37,69 +37,8 @@ struct WorkspaceMap: View {
                     .background(.black.opacity(0.32))
                 }
                 ForEach(tiles, id: \.id) { tile in
-                    let frame = mapFrame(tile.frame.rect, area: area, size: size)
-                    let selected = tile.id == model.selected
-                    MapTile(
-                        label: controller.labels[tile.id], size: frame.size, selected: selected,
-                        floating: tile.floating, isTarget: target == tile.id,
-                        zoomed: model.workspace.zoomed == tile.id
-                    )
-                    .frame(width: frame.width, height: frame.height)
-                    .background {
-                        if overlap {
-                            Wallpaper().frame(width: size.width, height: size.height)
-                                .offset(
-                                    x: (size.width - frame.width) / 2 - frame.minX,
-                                    y: (size.height - frame.height) / 2 - frame.minY
-                                )
-                                .frame(width: frame.width, height: frame.height)
-                                .clipShape(
-                                    RoundedRectangle(
-                                        cornerRadius: min(11, min(frame.width, frame.height) * 0.14),
-                                        style: .continuous))
-                        }
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) {
-                        controller.perform("raise \(tile.id)", activate: true)
-                    }
-                    .onTapGesture { controller.perform("raise \(tile.id)") }
-                    .draggable(String(tile.id)) {
-                        ApplicationIcon(label: controller.labels[tile.id], size: 52)
-                    }
-                    .dropDestination(for: String.self) { values, _ in
-                        guard let text = values.first, let source = UInt64(text), source != tile.id else {
-                            return false
-                        }
-                        return controller.perform("swap \(source) \(tile.id)")
-                    } isTargeted: { highlighted in
-                        if highlighted { target = tile.id } else if target == tile.id { target = nil }
-                    }
-                    .contextMenu {
-                        Button("Focus window") { controller.perform("raise \(tile.id)", activate: true) }
-                        Button(tile.floating ? "Tile window" : "Float window") {
-                            controller.perform("raise \(tile.id)")
-                            controller.perform("float")
-                        }
-                        Button(model.workspace.zoomed == tile.id ? "Restore size" : "Zoom window") {
-                            controller.perform("raise \(tile.id)")
-                            controller.perform("zoom")
-                        }
-                        WindowDestinations(controller: controller, id: tile.id)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(controller.labels[tile.id]?.name ?? "Window")
-                    .accessibilityAddTraits(selected ? [.isSelected, .isButton] : [.isButton])
-                    .accessibilityAction { controller.perform("raise \(tile.id)") }
-                    .help("Click to select, double-click to focus, or drag to swap")
-                    .offset(x: frame.minX, y: frame.minY)
-                    .zIndex(
-                        selected
-                            ? 2000
-                            : (tile.floating
-                                ? 1200
-                                : 1050 - Double(abs((tiles.firstIndex { $0.id == tile.id } ?? 0) - foreground)))
-                    )
+                    let index = tiles.firstIndex { $0.id == tile.id } ?? 0
+                    tileView(tile, area: area, size: size, overlap: overlap, distance: abs(index - foreground))
                 }
                 if !overlap && tiles.count > 1 && (model.effective == .tall || model.effective == .wide) {
                     let first = mapFrame(tiles[0].frame.rect, area: area, size: size)
@@ -127,6 +66,68 @@ struct WorkspaceMap: View {
         .overlay(
             RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(
                 .black.opacity(0.06), lineWidth: 0.5))
+    }
+
+    @ViewBuilder
+    private func tileView(_ tile: Tile, area: CGRect, size: CGSize, overlap: Bool, distance: Int) -> some View {
+        let frame = mapFrame(tile.frame.rect, area: area, size: size)
+        let selected = tile.id == model.selected
+        let depth: Double = selected ? 2000 : (tile.floating ? 1200 : 1050 - Double(distance))
+        MapTile(
+            label: controller.labels[tile.id], size: frame.size, selected: selected,
+            floating: tile.floating, isTarget: target == tile.id,
+            zoomed: model.workspace.zoomed == tile.id
+        )
+        .frame(width: frame.width, height: frame.height)
+        .background {
+            if overlap {
+                Wallpaper().frame(width: size.width, height: size.height)
+                    .offset(
+                        x: (size.width - frame.width) / 2 - frame.minX,
+                        y: (size.height - frame.height) / 2 - frame.minY
+                    )
+                    .frame(width: frame.width, height: frame.height)
+                    .clipShape(
+                        RoundedRectangle(
+                            cornerRadius: min(11, min(frame.width, frame.height) * 0.14),
+                            style: .continuous))
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) {
+            controller.perform("raise \(tile.id)", activate: true)
+        }
+        .onTapGesture { controller.perform("raise \(tile.id)") }
+        .draggable(String(tile.id)) {
+            ApplicationIcon(label: controller.labels[tile.id], size: 52)
+        }
+        .dropDestination(for: String.self) { values, _ in
+            guard let text = values.first, let source = UInt64(text), source != tile.id else {
+                return false
+            }
+            return controller.perform("swap \(source) \(tile.id)")
+        } isTargeted: { highlighted in
+            if highlighted { target = tile.id } else if target == tile.id { target = nil }
+        }
+        .contextMenu {
+            Button("Focus window") { controller.perform("raise \(tile.id)", activate: true) }
+            Button(tile.floating ? "Tile window" : "Float window") {
+                controller.perform("raise \(tile.id)")
+                controller.perform("float")
+            }
+            Button(model.workspace.zoomed == tile.id ? "Restore size" : "Zoom window") {
+                controller.perform("raise \(tile.id)")
+                controller.perform("zoom")
+            }
+            WindowDestinations(controller: controller, id: tile.id)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(controller.labels[tile.id]?.name ?? "Window")
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : [.isButton])
+        .accessibilityAction { controller.perform("raise \(tile.id)") }
+        .help("Click to select, double-click to focus, or drag to swap")
+        .offset(x: frame.minX, y: frame.minY)
+        .zIndex(depth)
     }
 
     private func mapFrame(_ rect: CGRect, area: CGRect, size: CGSize) -> CGRect {
