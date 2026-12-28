@@ -181,3 +181,16 @@ test "scratch restore between tab siblings never conceals the focused group in a
     let last = m.index(3) ?? 1000
     assert first == last + 1 || last == first + 1
 }
+
+test "initial dwindle admission matches opening identical windows one at a time" {
+    let batch = aero_fixture(0)
+    batch.policy.dwindle = true
+    batch.policy.opposite = false
+    let one = omarchy_fixture(3)
+    let all = [Observation { id: i + 1, frame: Rect { x: -1070, y: 75, w: 480, h: 320 } } for i in 0..3]
+    batch.observe(all, 3)
+    let serial = [t.frame for t in one.clients]
+    assert [t.frame for t in batch.clients] == serial
+    assert batch.clients[1].frame.x == batch.clients[2].frame.x
+    assert batch.clients[1].frame.y < batch.clients[2].frame.y
+}

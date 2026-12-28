@@ -98,7 +98,7 @@ private struct DeskRow: View {
         .help("\(name), \(countLabel)")
         .dropDestination(for: String.self) { values, _ in
             guard let text = values.first, let source = UInt64(text) else { return false }
-            return controller.perform("place \(source) \(controller.engine.key(page))")
+            return controller.perform("place \(source) -- \(controller.engine.key(page))")
         } isTargeted: {
             targeted = $0
         }

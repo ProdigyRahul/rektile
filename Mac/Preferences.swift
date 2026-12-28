@@ -38,6 +38,7 @@ struct Preferences: Codable, Equatable, Sendable {
     var bindings: [KeyOverride]
 
     func name(for page: UInt64) -> String {
+        guard page > 0 && page <= workspaces.count else { return "Workspace \(page)" }
         let text = workspaces[Int(page) - 1].name.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? "Workspace \(page)" : text
     }
@@ -58,7 +59,7 @@ struct Preferences: Codable, Equatable, Sendable {
         gap = model.session.gap
         margin = model.session.margin
         smart = model.session.smart
-        for (index, desk) in model.desks.enumerated() {
+        for (index, desk) in model.desks.prefix(workspaces.count).enumerated() {
             workspaces[index].layout = Arrangement(rawValue: desk.layout)?.name ?? "tall"
             workspaces[index].ratio = desk.ratio
         }

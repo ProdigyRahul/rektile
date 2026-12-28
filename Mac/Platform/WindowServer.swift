@@ -14,10 +14,20 @@ actor WindowServer {
         var suspended = false
         var last: WindowSnapshot
         var parked: ParkedFrame?
+        // A parked or paused window shows a temporary physical frame.
+        // Preserve the last managed frame in memory until it is visible
+        // again, even when an intermediate observer scan is cancelled.
+        var resumeFrame: CGRect?
         var requested: CGRect?
         var adjusted: CGRect?
         var lowerWidth: Int32 = 0
         var lowerHeight: Int32 = 0
+
+        var managedFrame: CGRect {
+            if let resumeFrame { return resumeFrame }
+            if let requested, let adjusted, adjusted.approximatelyEquals(last.rect) { return requested }
+            return last.rect
+        }
 
         func learnLimits(requested: CGRect, actual: CGRect) -> Bool {
             let previous = (lowerWidth, lowerHeight)
@@ -105,7 +115,7 @@ actor WindowServer {
     ) {
         let owner = entry.owner
         // Never feed a parked corner back as a floating window's home.
-        let rect = entry.parked == nil ? entry.last.rect : entry.original
+        let rect = entry.resumeFrame ?? (entry.parked == nil ? entry.last.rect : entry.original)
         inventory.seen.append(
             ObservedWindow(
                 id: entry.id, frame: Frame(rect), route: UInt64(clamping: rule?.workspace ?? 0),
@@ -156,6 +166,7 @@ actor WindowServer {
                     entry = previous
                     entry.last = state
                     if entry.suspended && !state.fullscreen && !state.minimized {
+                        if !state.rect.approximatelyEquals(entry.original) { entry.resumeFrame = nil }
                         entry.original = state.rect
                         entry.suspended = false
                     }
@@ -192,6 +203,7 @@ actor WindowServer {
                 return true
             }
         }
+        if entry.resumeFrame == nil { entry.resumeFrame = entry.managedFrame }
         entry.requested = nil
         entry.adjusted = nil
         var marker = entry.record(at: corner)
@@ -226,11 +238,13 @@ actor WindowServer {
         if entry.parked == nil, entry.requested == frame, let adjusted = entry.adjusted,
             adjusted.approximatelyEquals(current)
         {
+            entry.resumeFrame = nil
             return true
         }
         if !current.approximatelyEquals(frame) { entry.movedByRaktile = true }
         guard element.place(frame, from: current) else { return false }
         entry.parked = nil
+        entry.resumeFrame = nil
         if !current.approximatelyEquals(frame) {
             let result = element.snapshot() ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)
             entry.last = result
@@ -295,8 +309,10 @@ actor WindowServer {
     @discardableResult func restore(keepIdentities: Bool = false) -> Set<String> {
         var refused: Set<String> = []
         for entry in entries.values {
+            let frame = entry.managedFrame
             if entry.restore() {
                 entry.suspended = keepIdentities
+                entry.resumeFrame = keepIdentities ? frame : nil
             } else {
                 refused.insert(entry.owner.name)
             }

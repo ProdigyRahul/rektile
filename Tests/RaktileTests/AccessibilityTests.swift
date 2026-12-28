@@ -156,7 +156,20 @@ struct AccessibilityTests {
             let observed = try #require(element.snapshot()?.rect)
             #expect(frames.contains { $0.approximatelyEquals(observed) })
         }
+        #expect(await placements.restore(keepIdentities: true).isEmpty)
+        let restored = try #require(window.snapshot()?.rect)
+        let userMoved = restored.offsetBy(dx: 73, dy: 21)
+        let first = try #require(manual.seen.first { $0.frame.rect.approximatelyEquals(restored) })
+        #expect(window.place(userMoved, from: restored))
+        let rejoined = await placements.scan(apps: [info], frontmost: nil, rules: [])
+        let movedEntry = try #require(rejoined.seen.first { $0.id == first.id })
+        #expect(movedEntry.frame.rect.approximatelyEquals(userMoved))
+        for other in rejoined.seen where other.id != first.id {
+            let expected = try #require(grid.tiles.first { $0.id == other.id })
+            #expect(other.frame.rect.approximatelyEquals(expected.frame.rect))
+        }
         #expect(await placements.restore().isEmpty)
+        #expect(window.place(restored, from: userMoved))
     }
 }
 
@@ -376,6 +389,18 @@ extension AccessibilityTests {
         let right = try #require(manager.engine.selectedTile?.frame.rect)
         try await eventually { visible().contains { $0.approximatelyEquals(right) } }
         #expect(left.maxX + 8 == right.minX)
+        manager.pause()
+        try await eventually { !manager.busy }
+        #expect(visible().count == initial.count)
+        for frame in visible() { #expect(initial.contains { $0.approximatelyEquals(frame) }) }
+        manager.start()
+        await manager.refreshTask?.value
+        await manager.writeTask?.value
+        #expect(manager.engine.selected == id)
+        #expect(manager.engine.selectedTile?.frame.rect == right)
+        #expect(visible().contains { $0.approximatelyEquals(right) })
+        let resumed = await manager.server.scan(apps: [info], frontmost: nil, rules: [])
+        #expect(resumed.seen.first { $0.id == id }?.frame.rect.approximatelyEquals(right) == true)
         try await apply("snap restore")
         #expect(manager.engine.selectedTile?.floating == false)
         try await press("alt+tab")

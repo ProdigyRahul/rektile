@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.4 · 28 December 2026
+
+- Use the predicted tile dimensions when splitting windows discovered in the same scan. Keep their original frames for restoration.
+- Preserve a snap through parking and pause. Honor windows manually moved while paused.
+- Treat workspace names selected from the map and menus literally, including names like `next`. Handle temporary display slots beyond the original nine workspace preferences.
+
 ## 0.4.3 · 28 December 2026
 
 - Build Quick Actions from a single window inventory, cache normalized text, instantiate only visible rows and release dismissed panels.

@@ -188,7 +188,7 @@ final class Controller {
 
     func selectWorkspace(_ number: UInt64) {
         section = .workspace
-        perform("workspace \(engine.key(number))")
+        perform("workspace -- \(engine.key(number))")
     }
 
     func beginChange() {

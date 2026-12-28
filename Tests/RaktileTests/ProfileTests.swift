@@ -361,3 +361,40 @@ extension ProfileTests {
         #expect(app.engine.tiles.filter { $0.page == 2 && !$0.sleeping }.count == 2)
     }
 }
+
+extension ProfileTests {
+    @Test func sidebarAndDropRespectLiteralWorkspaceNames() throws {
+        let data = """
+            persistent-workspaces = ["1", "2", "next", "prev", "Work desk", "back", "--flag"]
+            [mode.main.binding]
+            alt-h = "focus left"
+            """
+        let app = try Controller(persistent: false)
+        try app.useProfile(
+            InputProfile(keymap: .personal), imported: AeroProfile.parse(Data(data.utf8)), save: false)
+        for page: UInt64 in [3, 4, 5, 6, 7] {
+            app.selectWorkspace(page)
+            #expect(app.engine.page == page)
+            let name = app.engine.key(page)
+            try app.dispatch("place 1 -- " + name, activate: false)
+            #expect(app.engine.tiles.first { $0.id == 1 }?.page == page)
+        }
+    }
+
+    @Test func extraDisplaysDoNotOverflowFixedPreferences() throws {
+        var preferences = try ResolvedSettings.defaults().config
+        var model = preferences.makeEngine()
+        let monitors = (1...11).map { i -> Display in
+            let box = CGRect(x: i * 1000, y: 0, width: 1000, height: 800)
+            return Display(id: UInt64(i), name: "Display", bounds: box, usable: box)
+        }
+        model.assign(monitors, pins: [])
+        try model.observe([], areas: monitors.map(\.workArea))
+        #expect(model.desks.count == 11)
+        preferences.capture(model)
+        #expect(preferences.workspaces.count == 9)
+        #expect(preferences.name(for: 11) == "Workspace 11")
+        try model.execute("workspace -- 11")
+        #expect(model.page == 11)
+    }
+}

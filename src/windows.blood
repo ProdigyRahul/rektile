@@ -32,10 +32,24 @@ priv fn admit(mut m: Model, move client: Client, at_root: bool) {
     let item = Client { weight: 100, parent: 0, size: 0, cut, ..client }
     if m.policy.dwindle && tree_style(desk.layout) && !item.floating {
         let existing = m.indices(item.page, false)
-        if !existing.is_empty() {
+        if existing.is_empty() {
+            let screen = m.screen(item.page) ?? m.closest(item.frame)
+            item.frame = work_box(m, m.screens[screen], true)
+        } else {
             let i = m.index(desk.focused) ?? existing[existing.len() - 1]
             if !m.clients[i].floating && !m.clients[i].sleeping {
                 item.parent = dwindle_parent(mut m, item.page, i)
+                // Preserve the predicted slot for the next admission in
+                // this same snapshot. The original frame stays in home.
+                let style = style_of(m, item.page, item.parent)
+                if style == TABS || desk.scrolling { item.frame = m.clients[i].frame }
+                else {
+                    let across = horizontal(style)
+                    let gap = gap_for(m, item.page, across)
+                    let (first, second) = pair(m.clients[i].frame, across, gap, 50)
+                    m.clients[i].frame = first
+                    item.frame = second
+                }
                 m.clients.insert(i + 1, move item) ?? ()
                 return
             }

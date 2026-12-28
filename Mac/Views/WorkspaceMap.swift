@@ -263,7 +263,7 @@ struct WindowDestinations: View {
                     let name = controller.displays.first { $0.id == screen.id }?.name ?? "Display"
                     Button(name) {
                         controller.perform(
-                            "move-node-to-workspace --window-id \(id) \(controller.engine.key(screen.page))")
+                            "move-node-to-workspace --window-id \(id) -- \(controller.engine.key(screen.page))")
                     }
                     .disabled(screen.page == controller.engine.page)
                 }
@@ -275,7 +275,7 @@ struct WindowDestinations: View {
         Menu(title) {
             ForEach(controller.engine.pages, id: \.self) { page in
                 Button(controller.workspaceTitle(page)) {
-                    controller.perform("\(command) --window-id \(id) \(controller.engine.key(page))")
+                    controller.perform("\(command) --window-id \(id) -- \(controller.engine.key(page))")
                 }.disabled(page == controller.engine.page && command != "move-app-to-workspace")
             }
         }

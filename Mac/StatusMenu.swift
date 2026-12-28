@@ -63,7 +63,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let desks = NSMenu()
         for page in manager.engine.pages {
             item(
-                manager.workspaceTitle(page), "workspace \(manager.engine.key(page))",
+                manager.workspaceTitle(page), "workspace -- \(manager.engine.key(page))",
                 checked: page == manager.engine.page,
                 in: desks)
         }
@@ -77,7 +77,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 let options = NSMenu()
                 for page in manager.engine.pages
                 where page != manager.engine.page || verb == "move-app-to-workspace" {
-                    item(manager.workspaceTitle(page), verb + " " + manager.engine.key(page), in: options)
+                    item(manager.workspaceTitle(page), verb + " -- " + manager.engine.key(page), in: options)
                 }
                 submenu(
                     title,

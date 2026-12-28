@@ -4,7 +4,7 @@ A keyboard-driven tiling window manager for Apple Silicon Macs running macOS 15 
 
 [![Raktile workspace preview](docs/previews/workspace.png)](docs/previews/workspace.png)
 
-[Dark appearance](docs/previews/workspace-dark.png) · [Quick Actions](docs/previews/quick-actions.png) · [Shortcuts](docs/previews/shortcuts.png) · [Groups](docs/previews/group.png) · [Snapping](docs/previews/snapping.png) · [Layout editor](docs/previews/layout-editor.png)
+[Dark appearance](docs/previews/workspace-dark.png) · [Quick Actions](docs/previews/quick-actions.png) · [Shortcuts](docs/previews/shortcuts.png) · [Omarchy](docs/previews/omarchy.png) · [Groups](docs/previews/group.png) · [Rectangle](docs/previews/rectangle.png) · [Snapping](docs/previews/snapping.png) · [Layout editor](docs/previews/layout-editor.png)
 
 ## Try it on a Mac
 

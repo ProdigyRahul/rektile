@@ -68,7 +68,7 @@ extension Controller {
         }
         let ordered = imported == nil ? activeDisplays : activeDisplays.sortedForTiling
         try next.observe(observed, areas: ordered.map(\.workArea), active: 0)
-        if next.names.contains(workspaceKey) { try next.execute("workspace " + workspaceKey) }
+        if next.names.contains(workspaceKey) { try next.execute("workspace -- " + workspaceKey) }
         if engine.selected != 0 && next.tiles.contains(where: { $0.id == engine.selected && !$0.sleeping }) {
             try next.execute("raise \(engine.selected)")
         }

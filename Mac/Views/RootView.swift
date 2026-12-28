@@ -146,7 +146,7 @@ private struct WorkspaceView: View {
     private var header: some View {
         HStack(spacing: 5) {
             Button {
-                if controller.aero != nil {
+                if controller.aero != nil || model.page > UInt64(controller.config.workspaces.count) {
                     controller.openSettings(.shortcuts)
                     return
                 }
@@ -265,7 +265,7 @@ private struct WorkspaceView: View {
     }
 
     private func rename() {
-        guard controller.aero == nil else { return }
+        guard controller.aero == nil, model.page <= UInt64(controller.config.workspaces.count) else { return }
         let index = Int(model.page) - 1
         do {
             try controller.editSettings {
