@@ -162,6 +162,16 @@ extension AccessibilityTests {
         // and stacked. Window moves are real, display geometry is simulated.
         app.events.stop()
         app.events.change = nil
+        // A second app switch can arrive while the first placement is
+        // still waiting on AX. The newer activation should win.
+        let previousPage = app.workspaceKey
+        try app.dispatch("raise \(resident)", activate: true)
+        foreground = firstPID
+        app.scheduleScan(.activation(firstPID), immediately: true)
+        await app.refreshTask?.value
+        await app.writeTask?.value
+        try #require(foreground == firstPID && app.workspaceKey == previousPage)
+        try #require(app.engine.selected == subject)
         if app.engine.selectedTile?.floating == true { try await press("alt+shift+space") }
         func refreshDisplays() async {
             app.scheduleScan(.screens, immediately: true)

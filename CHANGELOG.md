@@ -1,5 +1,9 @@
 # Changes
 
+## 0.4.9 · 28 December 2026
+
+- Keep a newer macOS application switch from being undone by a previous window placement.
+
 ## 0.4.8 · 28 December 2026
 
 - Prefer a visible menu bar slot on notched displays while respecting a position you have already saved.

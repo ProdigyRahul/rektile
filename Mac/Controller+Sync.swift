@@ -197,6 +197,10 @@ extension Controller {
         if !report.refused.isEmpty {
             notify("Couldn’t arrange \(report.refused.sorted().joined(separator: ", ")).")
         }
+        // An activation received after this write was submitted is a
+        // newer selection. Let its pending scan reveal the chosen window
+        // instead of reactivating the app from the preceding placement.
+        if let activatedPID, desktop.frontmost() == activatedPID { return }
         if let pid = report.focusPID, desktop.frontmost() != pid { desktop.activate(pid) }
         if let pid = report.parkedFocusPID, engine.selected == 0 && desktop.frontmost() == pid {
             desktop.focusEmptyWorkspace()

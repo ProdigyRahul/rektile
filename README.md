@@ -12,7 +12,7 @@ Open **Rektile.app**. The first launch shows an interactive desktop with sample 
 
 1. Pause any other automatic tiler, including AeroSpace. Two managers can compete for the same windows.
 2. Choose **Start tiling**. If macOS prompts, allow Rektile in **System Settings → Privacy & Security → Accessibility**. Rektile starts arranging eligible windows once access is available.
-3. Close the window to keep working. The tiled menu bar icon shows your current workspace number. Choose **Show Rektile** to reopen the controls.
+3. Close the window to keep working. The tiled menu bar icon shows your current workspace number. Choose **Show Rektile** to reopen the controls. Rektile runs as a menu bar app and stays out of the Dock and ⌘Tab. Switching apps with ⌘Tab can bring a window’s workspace forward. Hold ⌘ and drag the icon to reposition it on a crowded menu bar.
 4. **Pause tiling** restores original window positions and releases global shortcuts. Resume to reapply the session's workspaces. **Quit Rektile** restores managed windows and ends the session.
 
 To start from a terminal, run `rektile enable on`. If macOS still needs your decision, `rektile enable on --wait` waits silently in the current process. Check `rektile status` for `mode`, `accessibility` and `conflicts`. Cancel a pending start with `rektile enable off` or **Cancel**. A pending request ends when the app quits.
