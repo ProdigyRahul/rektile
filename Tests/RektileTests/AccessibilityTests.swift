@@ -352,7 +352,7 @@ extension AccessibilityTests {
         let pid = process.processIdentifier
         let application = AXUIElement.application(pid)
         try await eventually { application.windows?.count == 4 }
-        let windows = try #require(application.windows?.filter(\.movableWindow))
+        let windows = try #require(application.windows).filter(\.movableWindow)
         let initial = windows.compactMap { $0.snapshot()?.rect }
         try #require(initial.count == 3)
         let info = ApplicationInfo(pid: pid, name: "Fixture", bundleID: "fixture", launched: 1, hidden: false)

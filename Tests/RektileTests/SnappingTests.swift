@@ -168,10 +168,12 @@ extension SnappingTests {
 
     @Test func applicationFocusSkipsOtherAppsAndOtherWorkspaces() throws {
         var engine = Engine()
-        let windows = (1...5).map { i in
-            ObservedWindow(
+        let windows = (1...5).map { (i: Int) -> ObservedWindow in
+            let route: UInt64 = i == 4 ? 2 : 1
+            let owner: UInt32 = i == 2 ? 200 : 100
+            return ObservedWindow(
                 id: UInt64(i), frame: Frame(x: 50, y: 60, w: 570, h: 480),
-                route: i == 4 ? 2 : 1, app: i == 2 ? 200 : 100, floating: false, sleeping: false,
+                route: route, app: owner, floating: false, sleeping: false,
                 min_width: 0, min_height: 0)
         }
         try engine.observe(windows, areas: [PreviewDesktop.display.workArea], active: 1)

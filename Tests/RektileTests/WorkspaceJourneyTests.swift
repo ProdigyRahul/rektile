@@ -32,7 +32,7 @@ extension AccessibilityTests {
                 if application.windows?.count == 2 && application.focusedWindow != nil { break }
                 try await Task.sleep(for: .milliseconds(20))
             }
-            let windows = try #require(application.windows?.filter(\.movableWindow))
+            let windows = try #require(application.windows).filter(\.movableWindow)
             try #require(windows.count == 2)
             elements[pid] = windows
         }

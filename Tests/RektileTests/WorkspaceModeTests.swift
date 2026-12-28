@@ -25,7 +25,7 @@ extension AccessibilityTests {
             if ax.windows?.count == 4 && ax.focusedWindow != nil { break }
             try await Task.sleep(for: .milliseconds(20))
         }
-        let physical = try #require(ax.windows?.filter(\.movableWindow))
+        let physical = try #require(ax.windows).filter(\.movableWindow)
         try #require(physical.count == 3)
         let process = ApplicationInfo(
             pid: pid, name: "Fixture", bundleID: "fixture", launched: 1, hidden: false)
