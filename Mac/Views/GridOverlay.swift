@@ -130,7 +130,7 @@ struct GridOverlay: View {
                     Spacer()
                     HStack(spacing: 14) {
                         Text(selection.dimensions).monospacedDigit().fontWeight(.medium)
-                        Divider().frame(height: 18)
+                            .padding(.trailing, 8)
                         Stepper(
                             "Columns \(selection.columns)",
                             onIncrement: { selection.adjust(columns: 1, rows: 0) },

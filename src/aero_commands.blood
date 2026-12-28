@@ -171,8 +171,8 @@ priv fn send_application(mut m: Model, id: u64, target: u64, follow: bool) -> bo
     for window in ids {
         if !m.transfer(window, target, false) { return false }
     }
-    m.desks[target - 1].focused = id
     if follow { return m.focus(id) }
+    if m.session.current != target || m.focused() == 0 { m.desks[target - 1].focused = id }
     true
 }
 

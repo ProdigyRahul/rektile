@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.5 · 28 December 2026
+
+- Fix an AppKit one-point sizing error when growing a window against the bottom of the visible display.
+- Expose app-wide move-and-follow in the map and menu bar. Sending a different app into the current workspace preserves the selected window.
+- Keep known minimized windows on their workspace during profile changes. Fit long mode lists in the shortcut picker.
+
 ## 0.4.4 · 28 December 2026
 
 - Use the predicted tile dimensions when splitting windows discovered in the same scan. Keep their original frames for restoration.

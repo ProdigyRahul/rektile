@@ -103,7 +103,7 @@ private struct WorkspaceView: View {
                 if model.policy.dwindle {
                     if !model.groupMembers.isEmpty {
                         Button("Leave group") { controller.perform("group leave") }.buttonStyle(.borderless)
-                        Divider().frame(height: 14).padding(.horizontal, 6)
+                            .padding(.trailing, 12)
                     }
                     if model.selected != 0 {
                         Button(

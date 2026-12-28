@@ -257,6 +257,7 @@ struct WindowDestinations: View {
         destinations("Send window", "move-node-to-workspace")
         destinations("Move and follow", "move-node-to-workspace --focus-follows-window")
         destinations("Move all app windows", "move-app-to-workspace")
+        destinations("Move app and follow", "move-app-to-workspace --focus-follows-window")
         if controller.engine.screens.count > 1 {
             Menu("Move to display") {
                 ForEach(controller.engine.screens, id: \.id) { screen in
@@ -276,7 +277,7 @@ struct WindowDestinations: View {
             ForEach(controller.engine.pages, id: \.self) { page in
                 Button(controller.workspaceTitle(page)) {
                     controller.perform("\(command) --window-id \(id) -- \(controller.engine.key(page))")
-                }.disabled(page == controller.engine.page && command != "move-app-to-workspace")
+                }.disabled(page == controller.engine.page && !command.hasPrefix("move-app-to-workspace"))
             }
         }
     }

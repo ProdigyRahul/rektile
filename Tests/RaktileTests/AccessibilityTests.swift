@@ -56,6 +56,24 @@ struct AccessibilityTests {
         let area = CGRect(
             x: usable.minX + 20, y: usable.minY + 30, width: min(1000, usable.width - 40),
             height: min(660, usable.height - 60))
+        // Growing an existing window at the bottom must retain the full
+        // requested height. Exercise both the same-column and full-width
+        // placement paths on the real visible display.
+        let bottomHeight = floor(usable.height / 2)
+        for width in [floor(usable.width / 2), usable.width] {
+            let small = CGRect(
+                x: usable.minX + 41, y: usable.minY + 58, width: 461, height: min(285, bottomHeight - 20))
+            let lower = CGRect(
+                x: usable.minX, y: usable.maxY - bottomHeight, width: width, height: bottomHeight)
+            let actual = try #require(window.snapshot()?.rect)
+            try #require(window.place(small, from: actual))
+            let starting = try #require(window.snapshot()?.rect)
+            try #require(window.place(lower, from: starting, visible: usable))
+            try await Task.sleep(for: .milliseconds(35))
+            let end = try #require(window.snapshot()?.rect)
+            #expect(end == lower)
+            try #require(window.place(initial.rect, from: end))
+        }
         let layoutDisplay = Display(id: display.id, name: "Test", bounds: display.bounds, usable: area)
         let scanned = await server.scan(apps: [info], frontmost: nil, rules: [])
         try #require(scanned.seen.count == 3)

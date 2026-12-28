@@ -229,7 +229,7 @@ actor WindowServer {
         return true
     }
 
-    private func show(_ entry: Tracked, at frame: CGRect) -> Bool {
+    private func show(_ entry: Tracked, at frame: CGRect, visible: CGRect?) -> Bool {
         let element = entry.element
         if entry.parked?.minimized == true && element.flag(kAXMinimizedAttribute) {
             guard element.setFlag(kAXMinimizedAttribute, false) else { return false }
@@ -242,7 +242,7 @@ actor WindowServer {
             return true
         }
         if !current.approximatelyEquals(frame) { entry.movedByRaktile = true }
-        guard element.place(frame, from: current) else { return false }
+        guard element.place(frame, from: current, visible: visible) else { return false }
         entry.parked = nil
         entry.resumeFrame = nil
         if !current.approximatelyEquals(frame) {
@@ -288,7 +288,8 @@ actor WindowServer {
         }
         for tile in active where visible.contains(tile.page) && !tile.state.concealed {
             guard let entry = entries[tile.id] else { continue }
-            if !show(entry, at: tile.frame.rect) {
+            let usable = model.screens.first(where: { $0.page == tile.page })?.area.rect
+            if !show(entry, at: tile.frame.rect, visible: usable) {
                 report.refused.insert(entry.owner.name)
             } else if (!tile.floating || tile.snap.page != 0)
                 && entry.learnLimits(requested: tile.frame.rect, actual: entry.last.rect)

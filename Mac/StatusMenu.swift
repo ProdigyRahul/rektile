@@ -73,15 +73,17 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 ("Send window", "move-node-to-workspace"),
                 ("Move and follow", "move-node-to-workspace --focus-follows-window"),
                 ("Move all app windows", "move-app-to-workspace"),
+                ("Move app and follow", "move-app-to-workspace --focus-follows-window"),
             ] {
                 let options = NSMenu()
                 for page in manager.engine.pages
-                where page != manager.engine.page || verb == "move-app-to-workspace" {
+                where page != manager.engine.page || verb.hasPrefix("move-app-to-workspace") {
                     item(manager.workspaceTitle(page), verb + " -- " + manager.engine.key(page), in: options)
                 }
                 submenu(
                     title,
-                    symbol: verb == "move-app-to-workspace" ? "macwindow.on.rectangle" : "arrow.right.square",
+                    symbol: verb.hasPrefix("move-app-to-workspace")
+                        ? "macwindow.on.rectangle" : "arrow.right.square",
                     items: options, in: menu)
             }
         }

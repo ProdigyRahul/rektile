@@ -39,7 +39,9 @@ struct PlanEditor: View {
                 Text(draft.targets.count == 1 ? "Window placement" : "Window layout")
                     .font(.system(size: 20, weight: .semibold))
                 Spacer()
-                Text("\(draft.targets.count) of 128 windows").foregroundStyle(Ink.muted).font(.system(size: 12))
+                Text(draft.targets.count == 1 ? "1 window" : "\(draft.targets.count) windows").foregroundStyle(
+                    Ink.muted
+                ).font(.system(size: 12))
             }
             TextField("Name this placement or layout", text: $draft.name)
                 .focused($naming).textFieldStyle(.roundedBorder).controlSize(.large)

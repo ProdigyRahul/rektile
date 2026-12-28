@@ -425,3 +425,27 @@ test "focus repair preserves live selection, most recent fallback and maximum wo
     m.repair()
     assert m.desks[MAX_DESKS - 1].focused == 0
 }
+
+test "an explicit app-wide transfer into the current workspace only focuses when asked" {
+    let m = aero_fixture(4)
+    assert m.command("move-app-to-workspace --window-id 1 2")
+    let selected = m.focused()
+    assert selected == 3
+    assert m.command("move-app-to-workspace --window-id 1 1")
+    assert m.focused() == selected
+    assert m.indices(1, true).len() == 4
+    assert m.command("move-app-to-workspace --window-id 2 --focus-follows-window 2")
+    assert m.focused() == 2 && m.session.current == 2
+    assert m.indices(2, true).len() == 2
+}
+
+test "explicitly routed sleeping members retain their page through a profile change" {
+    let m = aero_fixture(0)
+    let item = Observation { id: 39, route: 10, sleeping: true, frame: m.screens[0].area }
+    m.observe([item], 0)
+    assert m.clients.len() == 1
+    assert m.clients[0].sleeping && m.clients[0].page == 10
+    assert m.desks[9].focused == 0
+    m.observe([Observation { sleeping: false, route: 0, ..item }], 0)
+    assert m.clients[0].page == 10 && m.desks[9].focused == 39
+}

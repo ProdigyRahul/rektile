@@ -32,11 +32,15 @@ struct ShortcutList: View {
                 Spacer()
                 if let profile = controller.aero {
                     if search.isEmpty {
-                        Picker("Mode", selection: $selectedMode) {
+                        let modes = Picker("Mode", selection: $selectedMode) {
                             ForEach(profile.modes, id: \.self) { name in
                                 Text(name.capitalized).tag(name)
                             }
-                        }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                        }.labelsHidden()
+                        ViewThatFits(in: .horizontal) {
+                            modes.pickerStyle(.segmented).fixedSize()
+                            modes.pickerStyle(.menu).frame(maxWidth: 180)
+                        }
                     }
                     if controller.input.keymap == .personal {
                         SymbolButton(symbol: "arrow.clockwise", title: "Reload AeroSpace config") {
@@ -94,6 +98,7 @@ struct ShortcutList: View {
             Hairline()
             ShortcutGroups(controller: controller, matches: matches)
         }
+        .onChange(of: controller.input.keymap) { _, _ in selectedMode = "main" }
         .onDisappear { if controller.recording != nil { controller.record(nil) } }
     }
 }

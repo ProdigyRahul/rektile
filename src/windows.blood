@@ -119,13 +119,15 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
         if update_seen(mut m, pos, obs) { refit = true }
     }
     for obs in seen {
-        if !known.contains(obs.id) || obs.sleeping { continue }
+        // A profile switch supplies an explicit route for known, sleeping
+        // members. Preserve those slots until their windows return.
+        if !known.contains(obs.id) || (obs.sleeping && !m.has_page(obs.route)) { continue }
         let natural = m.screens[m.closest(obs.frame)].page
         let page = if m.has_page(obs.route) { obs.route } else { natural }
         let floating = if m.session.pending == 0 { obs.floating || m.policy.manual } else { m.session.pending == 2 }
         m.session.pending = 0
         admit(mut m, Client {
-            id: obs.id, app: obs.app, page, frame: obs.frame, home: obs.frame, floating,
+            id: obs.id, app: obs.app, page, frame: obs.frame, home: obs.frame, floating, sleeping: obs.sleeping,
             min_width: obs.min_width, min_height: obs.min_height
         }, false)
     }

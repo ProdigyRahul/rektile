@@ -97,9 +97,26 @@ extension AXUIElement {
 
     /// Shrink before moving across a screen edge, then request the final
     /// size on the destination screen. Some apps clamp to their own minimum.
-    @discardableResult func place(_ target: CGRect, from actual: CGRect) -> Bool {
+    @discardableResult func place(_ target: CGRect, from actual: CGRect, visible: CGRect? = nil) -> Bool {
         if target.approximatelyEquals(actual) { return true }
         let changingSize = abs(actual.width - target.width) > 1 || abs(actual.height - target.height) > 1
+        // AppKit can clamp a growing frame one point short at the Dock
+        // edge. Grow above that edge first, then align the finished window.
+        // Do not nudge full-height frames into the menu bar.
+        if let visible, changingSize, target.height > actual.height, target.minY >= visible.minY + 1,
+            abs(target.maxY - visible.maxY) < 0.5
+        {
+            let candidate = CGRect(origin: actual.origin, size: target.size)
+            if visible.contains(candidate) && candidate.maxY <= visible.maxY - 1, resize(target.size) {
+                return position(target.origin)
+            }
+            let staging = CGPoint(x: target.minX, y: target.minY - 1)
+            if position(staging) {
+                let sized = resize(target.size)
+                let moved = position(target.origin)
+                return sized && moved
+            }
+        }
         var sized = !changingSize
         if changingSize && (actual.width > target.width || actual.height > target.height) {
             let intermediate = CGSize(
