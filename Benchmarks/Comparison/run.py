@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Each session runs one manager against the driver's own disposable windows."""
+import argparse
+import os
+from pathlib import Path
+import subprocess as sp
+import tempfile
+import time
+
+WORK = Path(__file__).resolve().parents[2] / ".build/compare"
+HOSTS = {"AeroSpace": WORK / "Aero.app/Contents/MacOS/Aero",
+         "Rectangle": WORK / "derived/Build/Products/Release/Rectangle.app/Contents/MacOS/Rectangle",
+         "Rektile": WORK / "Local.app/Contents/MacOS/Local"}
+DRIVER = WORK / "Fixture.app/Contents/MacOS/Fixture"
+TESTS = [("split", 2, 30), ("snap", 1, 6), ("workspace", 2, 8), ("split", 6, 24), ("split", 12, 24)]
+
+
+def session(out, product, test, count, rounds, idle):
+    out = out.resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        raise FileExistsError(out)
+    for attempt in range(8):
+        with tempfile.TemporaryDirectory(dir="/tmp", prefix="rektile-compare.") as tmp:
+            env = dict(os.environ, BENCH_CASE=test, BENCH_COUNT=str(count), BENCH_FILE=str(out),
+                       BENCH_HOST=str(HOSTS[product]), BENCH_PRODUCT=product, BENCH_ROUNDS=str(rounds),
+                       BENCH_IDLE=str(idle), BENCH_HOME=tmp)
+            r = sp.run([DRIVER], env=env, stdout=sp.PIPE, stderr=sp.STDOUT, text=True, timeout=180)
+        if "Fixture failed load" in r.stdout:
+            time.sleep(2)
+            continue
+        print(r.stdout[-1300:], flush=True)
+        if r.returncode or not out.exists():
+            raise RuntimeError(f"Stopped {product} {test} {count}")
+        return
+    raise RuntimeError("Load gate did not pass")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--blocks", type=int, default=3)
+    parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--only", choices=list(HOSTS))
+    parser.add_argument("--resume", action="store_true", help="Keep completed sessions in this directory")
+    args = parser.parse_args()
+    if args.blocks < 1:
+        parser.error("Need at least one block")
+    for block in range(1 if args.pilot else args.blocks + args.blocks % 2):
+        for case, count, rounds in TESTS:
+            hosts = [n for n in HOSTS if not (n == "Rectangle" and case == "workspace")
+                     and not (n == "AeroSpace" and case == "snap")]
+            if block >= args.blocks and len(hosts) != 2:
+                continue
+            offset = block % len(hosts)
+            for product in hosts[offset:] + hosts[:offset]:
+                if args.only and product != args.only:
+                    continue
+                path = args.directory / f"{block}-{case}-{count}-{product}.json"
+                if args.resume and path.exists():
+                    continue
+                print(path.name, flush=True)
+                session(path, product, case, count, 1 if args.pilot else rounds, 0 if args.pilot else 3)
+
+
+if __name__ == "__main__":
+    main()

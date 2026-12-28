@@ -7,7 +7,7 @@ HEADER := .build/native/Rektile.h
 DEBUG_LIBRARY := .build/native/debug/libRektileBlood.a
 DEBUG_CLI := .build/rektile-debug
 CLI := .build/rektile
-SWIFT_PATHS := Mac Tests Package.swift scripts/icon.swift Benchmarks/*.swift
+SWIFT_PATHS := Mac Tests Package.swift scripts/icon.swift Benchmarks/*.swift Benchmarks/Comparison/*.swift
 SWIFT_NATIVE := ./scripts/swift-native.sh
 
 .PHONY: bench-host bench-ax bench-ui bench-navigation setup check engine native cli app debug install run preview test test-ax test-navigation test-local test-ui test-install test-release stress bench lint format verify snapshots zip release clean
@@ -18,9 +18,8 @@ setup:
 
 .PHONY: fetch-locked
 fetch-locked:
-	$(BLOOD) pkg fetch
+	@before=$$(cksum package.lock) && $(BLOOD) pkg fetch && test "$$before" = "$$(cksum package.lock)"
 	$(BLOOD) pkg fetch --frozen
-	git diff --exit-code -- package.lock
 
 check:
 	$(BLOOD) check
@@ -99,6 +98,15 @@ test-navigation: native cli .build/fixture
 
 bench-navigation:
 	python3 -B Benchmarks/navigation.py
+
+.PHONY: bench-comparison test-benchmarks
+bench-comparison:
+	python3 -B Benchmarks/Comparison/build.py
+	python3 -Bu Benchmarks/Comparison/run.py .build/compare/results
+	python3 -B Benchmarks/Comparison/report.py .build/compare/results --out .build/compare/tables
+
+test-benchmarks:
+	python3 -B -m unittest discover -s Benchmarks -p 'test_*.py'
 
 # Explicit local verification. The AX suite can only enumerate its own fixture PID.
 LOCAL_TEST_ENV := REKTILE_UI_TEST=1 REKTILE_AX_TEST=1 REKTILE_FIXTURE="$(CURDIR)/.build/fixture" REKTILE_INTERACTION_BENCH=1

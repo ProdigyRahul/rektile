@@ -1,0 +1,62 @@
+# Three-way Mac window benchmark
+
+[Recorded results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.20.3-Beta](https://github.com/nikitabobko/AeroSpace/tree/6dde91ba43f62b407b2faf3739b837318266e077) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
+
+## What runs
+
+An AppKit process owns every test window. It launches one release-optimized host at a time and sends one byte through a pipe per operation. Each byte selects a fixed command. The host must be a direct child of this foreground accessory app. It checks the parent's identifier, PID and existing Accessibility trust before accepting requests. It exits when the pipe closes. The driver stops if focus leaves the fixture. It never sends a global shortcut, grants a permission, reads personal window titles or changes the installed managers.
+
+These are **controlled source builds**. Each product's normal app entry point is replaced. The comparison excludes global event delivery, menu bars, login items, updaters, welcome flows and arbitrary desktop discovery. Compare the cost of actions on known windows, including the actual macOS frame updates. Allow for additional work in a full installation. Cold starts, visible animation, display scanout and total system CPU would require separate experiments.
+
+- [AeroSpace adapter](Aero.swift) runs the upstream startup refresh and light sessions, including native AX operations and scheduled refreshes. Its two discovery paths accept only the fixture's PID. The [build script](build.py) shows the temporary source edits. It selects zero gaps and persistent workspaces 1 and 2 with no user hooks.
+- [Rectangle adapter](Rectangle.swift) calls the upstream WindowManager for individual snap actions and MultiWindowManager for tiling. It supplies only the child-visible AX windows and the matching Core Graphics records from the parent. Both band limits equal the tested window count, so each action requests one row or column of all windows.
+- [Rektile adapter](Rektile.swift) starts the ordinary Controller with a temporary settings store and the fixture as the only application. The automatic sessions use two persistent workspaces and zero gaps. The snap sessions select the manual Rectangle profile. The release Blood library, native observation, placement and recovery journal remain active.
+
+The installed versions of AeroSpace and Rektile and the checksum-verified official Rectangle ZIP are used separately for the [package comparison](packages.py). That step inspects file metadata and signatures only.
+
+## Reproduce
+
+Use an unlocked Apple Silicon Mac with one display, Xcode, Python 3.10+, Git and an already-authorized test runner. Keep the Mac available for the whole test. The fixture will repeatedly bring its blank windows forward. Use a clean checkout, leave background applications in the same state between sessions and avoid typing during the run. A 1,728 × 996 point usable area at 2× scale matches the recorded run.
+
+```sh
+make setup
+python3 -B Benchmarks/Comparison/build.py
+python3 -Bu Benchmarks/Comparison/run.py .build/compare/pilot --pilot
+python3 -Bu Benchmarks/Comparison/run.py .build/compare/results
+python3 -B Benchmarks/Comparison/report.py .build/compare/results --out .build/compare/tables
+```
+
+The build uses the pinned upstream revisions and their build dependencies. It builds everything in `.build/compare`. Each benchmark run starts a new host with an isolated home directory. The first build needs network access. For a partial build, select one or more of `aero rectangle rektile fixture` after `build.py`. Use `--resume` only when continuing the same run with unchanged code and machine settings. It preserves completed sessions. Use a fresh directory after a code change. If the display would sleep during the test, run the measurement command under `caffeinate -di`. A lost-focus session stops without writing results. Resume only when the Mac is available again.
+
+Compare installed package sizes separately with `python3 -B Benchmarks/Comparison/packages.py .build/compare/packages.json`. The command expects the recorded versions. Use `--aerospace` or `--rektile` to provide a different path. Sizes sum ordinary files, excluding symbolic links.
+
+## Protocol
+
+The full protocol has 43 sessions, each with a fresh manager process, an untimed action cycle, three seconds of idle sampling before and after the workload, and one measured block. Order rotates for the three-way test. In paired tests the first product alternates. Each product occupies every position equally often for a given workload.
+
+| Workload | Products | Sessions per product | Actions per session | Measured total |
+| --- | --- | ---: | ---: | ---: |
+| Two windows, rows and columns | All three | 3 | 60 | 540 |
+| Six windows, rows and columns | All three | 3 | 48 | 432 |
+| Twelve windows, rows and columns | All three | 3 | 48 | 432 |
+| One window, 12 snap actions | Rectangle, Rektile | 4 | 72 | 576 |
+| Two windows, 7 workspace actions | AeroSpace, Rektile | 4 | 56 | 448 |
+
+- **Split** starts with columns and alternates rows and columns. The driver checks every target slot on the same visible screen, ignoring which application-specific tree order filled it.
+- **Snap** cycles through left, right, top and bottom halves, the four corners, three thirds and maximize. These are manual frame requests. AeroSpace has different window-management semantics.
+- **Workspace** sends the selected window to 2, visits it, follows it to 1 and back to 2, alternates workspaces twice and follows the window home. The driver checks the identity of the key window, visible geometry and whether the other window is parked. Rectangle has no corresponding virtual workspace commands.
+
+Each host launches after one second at ≥75% system CPU idle with normal memory pressure and nominal or fair thermal state. Load failures can retry before measurement. The offline validator checks both endpoint pressure readings, both thermal readings, action order, session counts, counters and successful geometry. The load check is per session, not continuous. Repeated runs on one Mac are too few for a precise population confidence interval. Use the per-session range and the paired results to assess sensitivity to order.
+
+The timer starts immediately before writing to the command pipe. AppKit move/resize callbacks and polling of the fixture’s own frames detect the first match within one logical point on every coordinate and dimension. A valid observation must start off target, produce a frame event, match and still be correct at the final check. The minimum observation period is 150 ms. A missing match times out at about one second. Failed actions count against accuracy. Latency percentiles use successes and linear interpolation. CPU time includes follow-up work in the whole observation interval.
+
+[Shared counters](../Usage.c) use macOS process statistics. CPU milliseconds sum user and kernel time for the tested host. Idle CPU is normalized to one core. Footprint is the system's physical memory charge. Resident memory includes shared pages. Peak values are sample maxima. Wakeups and disk I/O are OS counters, not energy use or the number of API calls. Startup ends after host readiness and the initial tile layout, or after readiness for manual snaps. This is warm-cache host readiness, not first launch of the distributed application.
+
+## Check the committed data without opening any windows
+
+```sh
+python3 -B Benchmarks/Comparison/report.py docs/benchmarks/three-way/raw --out .build/compare/offline
+python3 -B -m unittest discover -s Benchmarks -p 'test_*.py'
+```
+
+The CSV files contain aggregate distributions, individual sessions, per-action measurements and matched differences. In `pairs.csv`, a negative delta means the second product had a lower value. The runner samples sizes and times only for its own temporary test windows and process counters. No third-party source trees or binaries are included in this repository.

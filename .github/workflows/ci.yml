@@ -19,6 +19,7 @@ jobs:
         env:
           BLOOD_CC: clang-18
       - run: .build/rektile check-config examples/config.json
+      - run: make test-benchmarks
   macos:
     runs-on: macos-15
     timeout-minutes: 20

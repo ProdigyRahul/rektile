@@ -1,0 +1,96 @@
+"""Offline regression tests for the Mac comparison protocol."""
+import copy
+import csv
+import json
+import unittest
+from pathlib import Path
+
+from Comparison import report
+
+
+def synthetic():
+    common = dict(cpuNs=500_000, rss=2**24, footprint=2**23, threads=4,
+                  wakeups=0, pageins=0, read=0, written=0, missing=0)
+    return dict(mode="split", windows=2, product="Rectangle", rounds=30,
+                pressure=1, endPressure=1, thermal=0, endThermal=0, cpuIdle=0.8,
+                startupNs=200_000_000, idle=[dict(common, ns=500_000_000) for _ in range(12)],
+                trials=[dict(common, round=i // 2, index=i % 2, ns=151_000_000, ok=True,
+                             matchNs=2_000_000, firstNs=1_000_000, lastNs=2_000_000,
+                             events=4, error=i % 2) for i in range(60)])
+
+
+class ComparisonTests(unittest.TestCase):
+    def test_counts_units_and_failed_attempts(self):
+        run = synthetic()
+        run["trials"][0].update(ok=False, matchNs=0, error=80, ns=1_000_000_000)
+        report.validate(run, "split", 2, "Rectangle")
+        summary = report.describe([run])
+        self.assertEqual(summary["p50_ms"], 2)
+        self.assertEqual(summary["successes"], 59)
+        self.assertEqual(summary["failed"], 1)
+        self.assertEqual(summary["exact"], 29)
+        self.assertEqual(summary["cpu_ms"], .5)
+        self.assertEqual(summary["footprint_mib"], 8)
+        self.assertEqual(summary["idle_cpu_pct"], .1)
+        self.assertAlmostEqual(report.quantile([1, 2, 7, 10], .95), 9.55)
+
+    def test_reject_invalid_inputs(self):
+        edits = [
+            lambda d: d.update(product="AeroSpace"),
+            lambda d: d.update(cpuIdle=0.72),
+            lambda d: d.update(endPressure=2),
+            lambda d: d.update(thermal=2),
+            lambda d: d["trials"].pop(),
+            lambda d: d["trials"][10].update(index=1),
+            lambda d: d["trials"][2].update(matchNs=0),
+            lambda d: d["trials"][5].update(error=2),
+            lambda d: d["trials"][5].update(error=float("nan")),
+            lambda d: d["idle"][0].update(missing=1),
+            lambda d: d["idle"].pop(),
+        ]
+        base = synthetic()
+        for edit in edits:
+            run = copy.deepcopy(base)
+            edit(run)
+            with self.assertRaises(ValueError):
+                report.validate(run, "split", 2, "Rectangle")
+
+    def test_complete_report(self):
+        directory = Path(__file__).resolve().parent.parent / "docs/benchmarks/three-way"
+        results = report.report(report.load(directory / "raw"))
+        self.assertEqual(len(results["sessions"]), 43)
+        self.assertEqual(len(results["summary"]), 13)
+        self.assertEqual(len(results["actions"]), 56)
+        self.assertEqual(len(results["pairs"]), 55)
+        for row in results["pairs"]:
+            self.assertEqual(row["blocks"], 3 if row["case"] == "split" else 4)
+            self.assertLessEqual(row["second_lower"], row["valid"])
+        for case in ("split", "snap", "workspace"):
+            for product in report.hosts(case):
+                subset = [s for s in results["sessions"] if s["case"] == case and s["product"] == product]
+                for window_count in {s["windows"] for s in subset}:
+                    positions = [s["position"] for s in subset if s["windows"] == window_count]
+                    self.assertEqual(sorted(positions), [1, 2, 3] if case == "split" else [1, 1, 2, 2])
+        self.assertEqual(sum(row["attempts"] for row in results["summary"]), 2428)
+        self.assertEqual(sum(row["attempts"] for row in results["actions"]), 2428)
+        for row in results["summary"]:
+            self.assertEqual(row["attempts"], row["successes"] + row["failed"])
+            self.assertLessEqual(row["p50_ms"], row["p95_ms"])
+            self.assertLessEqual(row["p95_ms"], row["p99_ms"])
+        for table, rows in results.items():
+            with (directory / (table + ".csv")).open(newline="") as file:
+                saved = list(csv.DictReader(file))
+            self.assertEqual(len(saved), len(rows))
+            for parsed, calculated in zip(saved, rows):
+                self.assertEqual(parsed.keys(), calculated.keys())
+                for key, value in calculated.items():
+                    if isinstance(value, float):
+                        self.assertAlmostEqual(float(parsed[key]), value, delta=0.000001)
+                    else:
+                        self.assertEqual(parsed[key], "" if value is None else str(value))
+        self.assertEqual((directory / "details.md").read_text(), report.markdown(results))
+        packages = json.loads((directory / "packages.json").read_text())
+        self.assertEqual(set(packages), set(report.PRODUCTS))
+        for item in packages.values():
+            self.assertIn("arm64", item["main_architectures"])
+            self.assertGreater(item["bundle_bytes"], item["main_bytes"])

@@ -1,5 +1,7 @@
 # Window management on Apple M4 Pro
 
+See [Rectangle, AeroSpace and Rektile 0.4.9](three-way/README.md) for the three-way layout comparison, single-window snaps and virtual workspace actions. That experiment uses identical command pipes instead of the URL route measured below.
+
 Historical reports use the current project name for consistency. The recorded timings and release numbers are unchanged.
 
 The [0.4.6 report](0.4.6/README.md) covers keyboard transfers, real window focus, recovery checks and a new paired Raycast comparison. The original 0.4.0–0.4.5 series follows below.

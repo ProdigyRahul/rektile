@@ -55,6 +55,8 @@ The default modifier is **Control–Option** (⌃⌥). Change the preset or clic
 
 Shortcuts work locally in the workspace preview. Global shortcuts are registered only during live tiling. If a key is already taken, the app flags it in Shortcuts. The Option-only preset can interfere with typing accented characters.
 
+The [Rectangle, AeroSpace and Rektile benchmark](docs/benchmarks/three-way/README.md) compares real AppKit layouts at two, six and twelve windows, individual snaps and workspace navigation. Run `make test-benchmarks` for offline validation or follow the [reproduction guide](Benchmarks/Comparison/README.md) to run a fresh comparison.
+
 ## Layout behavior
 
 Tall and Wide split off a primary pane. Drag its divider in the map to resize or double-click for a 50–50 split. Columns and Rows support weighted sizes. Grid fills the final row and follows the long axis of the display. Split keeps a binary divider tree. Use **Join** in Quick Actions to group the selection with a neighbor, then rotate or resize the pair independently. Accordion stacks windows with exposed edges.
