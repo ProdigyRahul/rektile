@@ -3,7 +3,9 @@ import RaktileBlood
 
 extension Controller {
     var shortcuts: [Shortcut] {
-        input.includesSnapKeys ? primaryShortcuts + snapLayer.items : primaryShortcuts
+        guard input.includesSnapKeys else { return primaryShortcuts }
+        let existing = Set(primaryShortcuts.map(\.command))
+        return primaryShortcuts + snapLayer.items.filter { !existing.contains($0.command) }
     }
     var currentShortcuts: [Shortcut] { shortcuts.filter { $0.mode == bindingMode } }
     var workspaceKey: String { engine.key(engine.page) }
@@ -25,7 +27,7 @@ extension Controller {
     func makeEngine() -> Engine {
         var value = config.makeEngine()
         if let aero { value.configure(aero) }
-        input.applySnapping(to: &value)
+        input.applyProfileOptions(to: &value)
         return value
     }
 
@@ -51,7 +53,7 @@ extension Controller {
         let layer = try SnapLayer.resolve(choice, against: imported?.shortcuts ?? settings.shortcuts)
         var next = config.makeEngine()
         if let imported { next.configure(imported) }
-        choice.applySnapping(to: &next)
+        choice.applyProfileOptions(to: &next)
         let activeDisplays = displays.isEmpty ? [PreviewDesktop.display] : displays
         next.assign(activeDisplays, pins: imported?.pins ?? [])
         let observed = engine.tiles.map { tile in

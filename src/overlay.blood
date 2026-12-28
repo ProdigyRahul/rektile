@@ -1,0 +1,120 @@
+namespace raktile
+
+/// Pins travel with their display. Scratch windows are kept out of every
+/// ordinary layout and can be summoned together over the active workspace.
+/// Neither operation adds a fake workspace to next/previous navigation.
+pub const STICKY: u8 = 1
+pub const STASHED: u8 = 2
+pub const OVERLAY: u8 = 3
+
+@derive(Copy, Show, Eq)
+@repr(C)
+pub struct WindowState {
+    pub layer: u8 = 0
+    pub floating_before: bool = false
+    pub pseudo: bool = false
+    pub concealed: bool = false
+}
+
+priv fn dismiss_scratch(mut m: Model) {
+    for client in mut m.clients {
+        if client.state.layer == OVERLAY {
+            client.state.layer = STASHED
+            client.state.concealed = true
+        }
+    }
+}
+
+priv fn summon_scratch(mut m: Model, selected: u64) -> bool {
+    let page = m.session.current
+    let screen = m.screen(page) ?? 0
+    let area = work_box(m, m.screens[screen], true)
+    let id = 0u64
+    let latest = 0u64
+    for client in mut m.clients {
+        if client.state.layer < STASHED || client.sleeping { continue }
+        client.page = page
+        client.parent = 0
+        client.state.layer = OVERLAY
+        client.state.concealed = false
+        client.home = centered(area, client.home.w, client.home.h, false)
+        if id == 0 || client.id == selected || (id != selected && client.recency > latest) {
+            id = client.id
+            latest = client.recency
+        }
+    }
+    if id == 0 { return false }
+    m.focus(id)
+}
+
+priv fn clear_layer(mut client: Client) {
+    if client.state.layer == 0 { return }
+    client.floating = client.state.floating_before
+    client.state = WindowState { pseudo: client.state.pseudo }
+    client.snap = SnapState {}
+}
+
+priv fn overlay_run(mut m: Model, req: Request, id: u64) -> bool {
+    if req.verb == "scratchpad" && req.args.len() == 1 && req.args[0] == "toggle" {
+        for client in m.clients {
+            if client.state.layer == OVERLAY {
+                dismiss_scratch(mut m)
+                return true
+            }
+        }
+        return summon_scratch(mut m, 0)
+    }
+    let .Some(i) = m.index(id) else { return false }
+    if m.clients[i].sleeping { return false }
+    let state = m.clients[i].state
+    let page = m.clients[i].page
+    if req.verb == "pseudo" {
+        if !req.args.is_empty() || m.clients[i].floating { return false }
+        m.clients[i].state.pseudo = !state.pseudo
+        return true
+    }
+    if req.verb == "pin" {
+        if !req.args.is_empty() { return false }
+        if state.layer == STICKY {
+            clear_layer(mut m.clients[i])
+            return true
+        }
+    } else {
+        if req.args.len() != 1 { return false }
+        if req.args[0] == "restore" || (req.args[0] == "move" && state.layer >= STASHED) {
+            if state.layer < STASHED { return false }
+            clear_layer(mut m.clients[i])
+            m.clients[i].page = m.session.current
+            return m.focus(id)
+        }
+        if req.args[0] != "move" { return false }
+    }
+    let old = if state.layer == 0 { m.clients[i].floating } else { state.floating_before }
+    let layer = if req.verb == "pin" { STICKY } else { STASHED }
+    m.clients[i].parent = 0
+    m.clients[i].size = 0
+    m.clients[i].floating = true
+    m.clients[i].snap = SnapState {}
+    m.clients[i].state = WindowState { layer, floating_before: old, concealed: layer == STASHED, ..state }
+    if layer == STASHED {
+        let screen = m.screen(page) ?? 0
+        let area = work_box(m, m.screens[screen], true)
+        m.clients[i].home = centered(area, area.w * 4 / 5, area.h * 4 / 5, false)
+    }
+    // Scratch and pinned windows may change pages while their old
+    // siblings are grouped. Leave the original subtree contiguously.
+    let last = m.clients.len()
+    insert_leaf(mut m, i, 0, last)
+    m.desks[page - 1].zoomed = 0
+    true
+}
+
+priv fn move_pins(mut m: Model, before: u64, after: u64) {
+    if before == 0 || before == after { return }
+    for client in mut m.clients {
+        if client.page == before && client.state.layer == STICKY {
+            client.page = after
+            client.parent = 0
+        }
+    }
+}

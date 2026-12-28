@@ -2,7 +2,7 @@ import Foundation
 import RaktileBlood
 
 enum Keymap: String, CaseIterable, Codable, Identifiable {
-    case raktile, personal, aerospace, rectangle, spectacle
+    case raktile, personal, aerospace, omarchy, rectangle, spectacle
     var manual: Bool { self == .rectangle || self == .spectacle }
     var id: String { rawValue }
     var title: String {
@@ -10,6 +10,7 @@ enum Keymap: String, CaseIterable, Codable, Identifiable {
         case .raktile: "Raktile"
         case .personal: "My AeroSpace config"
         case .aerospace: "AeroSpace defaults"
+        case .omarchy: "Omarchy for Mac"
         case .rectangle: "Rectangle"
         case .spectacle: "Spectacle"
         }
@@ -21,6 +22,7 @@ struct InputProfile: Codable, Equatable {
     var rectangle = false
     var snapEdges = false
     var snap: SnapPreferences?
+    var gestures: Bool?
 }
 
 struct AeroProfile: Decodable, Sendable {
@@ -132,6 +134,7 @@ struct AeroProfile: Decodable, Sendable {
         switch source {
         case .raktile, .rectangle, .spectacle: nil
         case .aerospace: try read(stockURL())
+        case .omarchy: try read(AppResource.url("Omarchy", "toml"))
         case .personal: try read(personalURL())
         }
     }

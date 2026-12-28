@@ -119,6 +119,7 @@ priv fn change_layout(mut m: Model, req: Request, page: u64, id: u64) -> bool {
         parent = m.clients[i].parent
         floating = m.clients[i].floating
     }
+    if style_of(m, page, parent) == TABS { parent = parent_of(m, parent) }
     let style = style_of(m, page, parent)
     for option in req.args {
         if matches_style(style, floating, option) { continue }
@@ -226,6 +227,12 @@ priv fn navigation(mut m: Model, req: Request, page: u64, id: u64) -> bool {
         dest = next_in_order(m, i, arg == "dfs-next", req.wrap, req.ignore_floating || verb == "swap")
     } else {
         let .Some(dir) = direction(arg) else { return false }
+        if m.desks[page - 1].scrolling && !m.clients[i].floating && verb != "join-with" {
+            let .Some(j) = scroll_neighbor(m, page, i, dir, req.wrap) else { return req.boundary != "fail" && verb != "swap" }
+            let to = m.clients[j].id
+            if verb == "focus" { return m.focus(to) }
+            return swap_occupants(mut m, id, to, if req.swap_focus { to } else { id })
+        }
         if verb == "join-with" { return join_neighbor(mut m, i, dir) }
         if verb == "move" && tree_move(mut m, i, dir, false) { return true }
         if verb != "move" {
@@ -283,6 +290,10 @@ priv fn aero_run(mut m: Model, req: Request) -> bool {
     }
     let index = m.index(id)
     match verb {
+        "pin" | "pseudo" | "scratchpad" => overlay_run(mut m, req, id)
+        "grab" => pointer_drag(mut m, req, id)
+        "group" => group_run(mut m, req, id)
+        "scrolling" => strip_action(mut m, page, req.args)
         "snap" | "place-frame" => snap_run(mut m, req, id)
         "workspace" | "send" | "follow" | "move-node-to-workspace" | "move-app-to-workspace" | "summon-workspace" =>
             workspace_action(mut m, req, page, id)
@@ -331,6 +342,10 @@ priv fn aero_run(mut m: Model, req: Request) -> bool {
             let n = std.num.parse_i64(raw) ?? std.i64.MAX
             if n < -1000000 || n > 1000000 { return false }
             let absolute = !str_value.starts_with("+") && !str_value.starts_with("-")
+            if m.desks[page - 1].scrolling && dim != "height" && !absolute && n != 0 {
+                let request: Vec<str> = [if n > 0 { "wider" } else { "narrower" }]
+                return strip_action(mut m, page, request)
+            }
             resize_branch(mut m, i, dim, n, absolute)
         }
         "balance-sizes" => {
@@ -377,7 +392,7 @@ pub fn Model.command(mut m: Model, text: str) -> bool {
 priv fn aero_verb(text: str) -> bool {
     let .Some(r) = request_of(text) else { return false }
     match r.verb {
-        "snap" | "place-frame" => true
+        "pin" | "pseudo" | "scratchpad" | "group" | "scrolling" | "snap" | "place-frame" => true
         "workspace" | "move-node-to-workspace" | "move-app-to-workspace" | "summon-workspace" |
         "workspace-back-and-forth" | "focus-back-and-forth" | "focus-monitor" | "move-node-to-monitor" |
         "move-workspace-to-monitor" | "fullscreen" | "focus" | "move" | "swap" | "join-with" |

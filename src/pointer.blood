@@ -1,0 +1,95 @@
+namespace raktile
+
+priv fn Rect.hit(r: Rect, x: i64, y: i64) -> bool {
+    x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
+}
+
+priv fn hit_window(clients: [Client], page: u64, selected: u64, x: i64, y: i64, tiled_only: bool) -> u64 {
+    let best = 0u64
+    let level = 0u64
+    let recent = 0u64
+    for item in clients {
+        if item.page != page || item.sleeping || item.state.concealed || (tiled_only && item.floating) { continue }
+        if !item.frame.hit(x, y) { continue }
+        let priority = if item.id == selected { 4u64 } else if item.state.layer != 0 { 3u64 }
+            else if item.floating { 2u64 } else { 1u64 }
+        if priority > level || (priority == level && item.recency > recent) {
+            best = item.id
+            level = priority
+            recent = item.recency
+        }
+    }
+    best
+}
+
+@export("rt_pointer_window")
+pub fn pointer_window(screens: [Screen], clients: [Client], selected: u64, x: i64, y: i64) -> u64 {
+    if clients.len() > MAX_WINDOWS || screens.len() > MAX_DESKS { return 0 }
+    for screen in screens {
+        if screen.area.valid() && screen.area.hit(x, y) { return hit_window(clients, screen.page, selected, x, y, false) }
+    }
+    0
+}
+
+priv fn edge_extent(start: i64, length: i64, drag_from: i64, delta: i64, min_size: i64, maximum: i64) -> (i64, i64) {
+    let near = drag_from < start + length / 2
+    let extent = std.num.clamp(length + (if near { -delta } else { delta }), std.num.min(min_size, maximum), maximum)
+    (if near { start + length - extent } else { start }, extent)
+}
+
+priv fn pointer_drag(mut m: Model, req: Request, id: u64) -> bool {
+    if req.args.len() != 5 { return false }
+    let resize = req.args[0] == "resize"
+    if !resize && req.args[0] != "move" { return false }
+    let .Some(i) = m.index(id) else { return false }
+    if m.clients[i].state.concealed || m.clients[i].sleeping { return false }
+    let current = m.clients[i].frame
+    let page = m.clients[i].page
+    let .Some(source) = m.screen(page) else { return false }
+    let points: Vec<i64> = []
+    for j in 1..5 {
+        let n = std.num.parse_i64(req.args[j]) ?? std.i64.MAX
+        if n < -2000000 || n > 2000000 { return false }
+        points.push(n)
+    }
+    let x = points[0]; let y = points[1]
+    let to_x = points[2]; let to_y = points[3]
+    if !current.hit(x, y) { return false }
+    let dx = to_x - x
+    let dy = to_y - y
+    let destination = source
+    if !resize {
+        for j in 0..m.screens.len() {
+            if m.screens[j].area.hit(to_x, to_y) { destination = j; break }
+        }
+    }
+    let screen = m.screens[destination]
+    if m.clients[i].floating {
+        let box = screen.area
+        let target = if resize {
+            let (left, w) = edge_extent(current.x, current.w, x, dx, std.num.max(80, minimum(m.clients[i], true)), box.w)
+            let (top, h) = edge_extent(current.y, current.h, y, dy, std.num.max(60, minimum(m.clients[i], false)), box.h)
+            Rect { x: left, y: top, w, h }
+        } else { Rect { x: current.x + dx, y: current.y + dy, ..current } }
+        m.clients[i].home = target.inside(box)
+        if m.clients[i].snap.page != 0 { m.clients[i].snap.code = 146 }
+        if source != destination && !m.transfer(id, screen.page, true) { return false }
+        return m.focus(id)
+    }
+    if destination != source { return m.transfer(id, screen.page, true) }
+    if resize {
+        let width = if x < current.x + current.w / 2 { -dx } else { dx }
+        let height = if y < current.y + current.h / 2 { -dy } else { dy }
+        if m.desks[page - 1].scrolling && distance(dx, 0) > 30 {
+            let args: Vec<str> = [if width > 0 { "wider" } else { "narrower" }]
+            return strip_action(mut m, page, args)
+        }
+        let changed_width = dx != 0 && resize_branch(mut m, i, "width", width, false)
+        let changed_height = dy != 0 && resize_branch(mut m, i, "height", height, false)
+        if !changed_width && !changed_height { return false }
+        return m.focus(id)
+    }
+    let target = hit_window(m.clients, page, id, to_x, to_y, true)
+    if target == id || target == 0 { return m.focus(id) }
+    m.exchange(id, target)
+}

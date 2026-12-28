@@ -35,6 +35,7 @@ extension Controller {
     }
 
     func trackPointer() {
+        gestures.configure(self)
         guard isLive && aero?.focusMouse == true && desktop.controlsPointer else {
             pointerTask?.cancel()
             pointerTask = nil
@@ -54,7 +55,8 @@ extension Controller {
                     continue
                 }
                 let visible = self.engine.tiles.filter {
-                    $0.page == display.page && !$0.sleeping && $0.frame.rect.contains(point)
+                    $0.page == display.page && !$0.sleeping && !$0.state.concealed
+                        && $0.frame.rect.contains(point)
                 }
                 if visible.contains(where: { $0.id == self.engine.selected }) { continue }
                 if let top = visible.max(by: { $0.recency < $1.recency }) {

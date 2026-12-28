@@ -1,0 +1,116 @@
+namespace raktile
+
+pub const TABS: u64 = 8
+
+priv fn tab_group(m: Model, index: u64) -> u64 {
+    let parent = m.clients[index].parent
+    if parent != 0 && style_of(m, m.clients[index].page, parent) == TABS { parent } else { 0 }
+}
+
+priv fn tab_members(m: Model, group: u64) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    if group == 0 { return ids }
+    for i in 0..m.clients.len() {
+        if m.clients[i].parent == group && !m.clients[i].sleeping && !m.clients[i].floating { ids.push(i) }
+    }
+    ids
+}
+
+priv fn tab_front(m: Model, members: [u64]) -> u64 {
+    let best = members[0]
+    for i in members {
+        if m.clients[i].id == m.desks[m.clients[i].page - 1].focused { return i }
+        if m.clients[i].recency > m.clients[best].recency { best = i }
+    }
+    best
+}
+
+priv fn group_slot(mut m: Model, index: u64) -> u64 {
+    let previous = tab_group(m, index)
+    if previous != 0 { return previous }
+    let client = m.clients[index].clone()
+    let id = branch(mut m, client.page, client.parent, TABS)
+    m.groups[m.groups.len() - 1].size = client.size
+    m.clients[index].parent = id
+    m.clients[index].size = 0
+    id
+}
+
+priv fn dissolve(mut m: Model, group: u64) {
+    let parent = parent_of(m, group)
+    for item in mut m.clients {
+        if item.parent == group {
+            item.parent = parent
+            item.size = 0
+            item.state.concealed = false
+        }
+    }
+}
+
+priv fn group_run(mut m: Model, req: Request, id: u64) -> bool {
+    let .Some(i) = m.index(id) else { return false }
+    let page = m.clients[i].page
+    if m.clients[i].floating || m.clients[i].sleeping || req.args.is_empty() { return false }
+    if !m.policy.aero || !tree_style(m.desks[page - 1].layout) { return false }
+    let group = tab_group(m, i)
+    let members = tab_members(m, group)
+    let arg = req.args[0]
+    if arg == "toggle" && req.args.len() == 1 {
+        if group == 0 {
+            if m.groups.len() >= MAX_WINDOWS { return false }
+            let _ = group_slot(mut m, i)
+        } else { dissolve(mut m, group) }
+        return true
+    }
+    if arg == "leave" && group != 0 && req.args.len() == 1 {
+        if members.len() <= 2 { dissolve(mut m, group); return true }
+        let parent = parent_of(m, group)
+        let at = members[members.len() - 1] + 1
+        insert_leaf(mut m, i, parent, at)
+        return true
+    }
+    if req.args.len() != 2 { return false }
+    let value = req.args[1]
+    if arg == "focus" && !members.is_empty() {
+        let n = members.len()
+        let at = members.index_of(i) ?? 0
+        let pos = match value {
+            "next" | "right" | "down" => cycle_index(at, n, true)
+            "prev" | "left" | "up" => cycle_index(at, n, false)
+            _ => {
+                let number = std.num.parse_u64(value) ?? 0
+                if number == 0 || number > n { return false }
+                number - 1
+            }
+        }
+        let target = m.clients[members[pos]].id
+        return m.focus(target)
+    }
+    if arg != "join" { return false }
+    let .Some(dir) = direction(value) else { return false }
+    let target = if m.desks[page - 1].scrolling {
+        let .Some(j) = scroll_neighbor(m, page, i, dir, false) else { return false }
+        j
+    } else {
+        let .Some(other) = adjacent(m, i, dir, false) else { return false }
+        other.item.leader
+    }
+    if m.groups.len() >= MAX_WINDOWS || i == target { return false }
+    let destination = group_slot(mut m, target)
+    if destination == group { return false }
+    let end = tab_members(m, destination)
+    let at = end[end.len() - 1] + 1
+    insert_leaf(mut m, i, destination, at)
+    if group != 0 && members.len() <= 2 { dissolve(mut m, group) }
+    m.focus(id)
+}
+
+priv fn place_tabs(mut m: Model, group: u64, area: Rect, visible: bool) {
+    let ids = tab_members(m, group)
+    if ids.is_empty() { return }
+    let active = tab_front(m, ids)
+    for i in ids {
+        m.clients[i].frame = area
+        m.clients[i].state.concealed = !visible || i != active
+    }
+}

@@ -99,6 +99,7 @@ extension Controller {
         case 3: "v_tiles"
         case 6: "h_accordion"
         case 7: "v_accordion"
+        case 8: "group"
         default: Arrangement(rawValue: code)?.name ?? "tiles"
         }
     }
@@ -110,6 +111,12 @@ extension Controller {
         fields.merge(applicationRow(tile)) { _, value in value }
         fields["window-id"] = String(tile.id)
         fields["window-title"] = ""
+        fields["window-is-pinned"] = String(tile.state.layer == 1)
+        fields["window-is-scratchpad"] = String(tile.state.layer >= 2)
+        fields["window-is-pseudo"] = String(tile.state.pseudo)
+        fields["window-is-visible"] = String(
+            engine.visiblePages.contains(tile.page) && !tile.state.concealed && !tile.sleeping)
+        fields["window-group"] = style == 8 ? String(tile.parent) : ""
         fields["window-is-fullscreen"] = String(desk.zoomed == tile.id)
         fields["window-layout"] = tile.floating ? "floating" : layoutName(style)
         fields["window-parent-container-layout"] = fields["window-layout"]
@@ -126,6 +133,7 @@ extension Controller {
         if words.contains("--config-path") {
             switch input.keymap {
             case .personal: return try AeroProfile.personalURL().path + "\n"
+            case .omarchy: return try AppResource.url("Omarchy", "toml").path + "\n"
             case .aerospace: return try AeroProfile.stockURL().path + "\n"
             case .raktile: return configURL.path + "\n"
             case .rectangle, .spectacle: return store.profileURL.path + "\n"

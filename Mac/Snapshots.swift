@@ -94,6 +94,17 @@
             try render("grid", dark: true, width: 1024, height: 576)
             controller.perform("layout accordion")
             try render("accordion")
+            controller.resetPreview()
+            try controller.selectProfile(.omarchy)
+            try render("omarchy")
+            controller.perform("group join right")
+            try render("group", dark: true, width: 1024, height: 576)
+            controller.perform("scratchpad move")
+            controller.perform("scratchpad toggle")
+            try render("scratchpad")
+            try controller.selectProfile(.rectangle)
+            controller.perform("snap tile-all")
+            try render("rectangle", width: 1024, height: 576)
         }
     }
 #endif

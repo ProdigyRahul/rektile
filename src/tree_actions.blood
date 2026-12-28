@@ -11,7 +11,7 @@ priv fn adjacent(m: Model, index: u64, dir: Direction, wrap: bool) -> Option<Nei
     let parent = m.clients[index].parent
     let wrapped: Option<Neighbor> = .None
     for _ in 0..=m.groups.len() {
-        if horizontal(style_of(m, page, parent)) == axis(dir) {
+        if style_of(m, page, parent) != TABS && horizontal(style_of(m, page, parent)) == axis(dir) {
             let slots = siblings(m, page, parent)
             let .Some(at) = slot_for(slots, index) else { return .None }
             if slots.len() > 1 {
@@ -139,7 +139,7 @@ priv fn set_style(mut m: Model, page: u64, parent: u64, style: u64) {
             let n = m.groups.len()
             for i in 0..n {
                 let group = m.groups[i]
-                if group.page == page && group.id != parent && belongs(m, group.id, parent) {
+                if group.page == page && group.style != TABS && group.id != parent && belongs(m, group.id, parent) {
                     m.groups[i].style = reversed(group.style)
                 }
             }

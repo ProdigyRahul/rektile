@@ -1,0 +1,27 @@
+namespace raktile
+
+test "modifier dragging swaps tiled occupants and proportionally resizes the local split" {
+    let m = aero_fixture(2)
+    assert pointer_window(m.screens, m.clients, m.focused(), -900, 100) == 1
+    assert pointer_window(m.screens, m.clients, m.focused(), 500, 100) == 0
+    assert m.command("grab move -900 100 -220 100 --window-id 1")
+    assert m.clients[1].id == 1
+    let old = m.clients[1].frame.w
+    assert m.command("grab resize -590 100 -650 100 --window-id 1")
+    assert m.clients[1].frame.w == old + 60
+    assert !m.command("grab move 999999999 0 -100 270 --window-id 1")
+    assert !m.command("grab move -900 100 -100 270 --window-id 1")
+}
+
+test "floating drag clamps to visible area, observes resize anchors and ignores stashed windows" {
+    let m = snap_fixture(false)
+    assert m.command("grab move -1050 150 -850 200 --window-id 1")
+    assert m.clients[0].frame == Rect { x: -958, y: 78, w: 600, h: 400 }
+    assert m.command("grab resize -880 90 -850 110 --window-id 1")
+    assert m.clients[0].frame == Rect { x: -928, y: 98, w: 570, h: 380 }
+    assert m.command("grab move -900 130 80 200 --window-id 1")
+    assert m.session.current == 2
+    assert m.focused() == 1
+    assert m.command("scratchpad move")
+    assert pointer_window(m.screens, m.clients, 0, 180, 200) == 0
+}

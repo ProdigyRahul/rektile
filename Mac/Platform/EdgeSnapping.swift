@@ -33,7 +33,7 @@ struct EdgeTarget: Equatable {
 
 @MainActor
 final class EdgeSnapping {
-    private var panel: NSPanel?
+    private let footprint = WindowFootprint()
     private var task: Task<Void, Never>?
     private(set) var target: EdgeTarget?
 
@@ -50,7 +50,7 @@ final class EdgeSnapping {
                 try? await Task.sleep(for: .milliseconds(20))
             }
             if !Task.isCancelled {
-                self?.panel?.orderOut(nil)
+                self?.footprint.hide()
                 self?.task = nil
             }
         }
@@ -59,7 +59,7 @@ final class EdgeSnapping {
     func stop() {
         task?.cancel()
         task = nil
-        panel?.orderOut(nil)
+        footprint.hide()
         target = nil
     }
 
@@ -68,14 +68,26 @@ final class EdgeSnapping {
         let next = EdgeTarget.at(point, displays: controller.displays, prior: target)
         guard next != target else { return }
         target = next
-        guard let next, let top = NSScreen.screens.first?.frame.maxY,
+        guard let next,
             let planned = try? next.plan(
                 controller.engine, for: controller.engine.selected, catalog: controller.snapLayer.items),
             let rect = planned.selectedTile?.frame.rect
         else {
-            panel?.orderOut(nil)
+            footprint.hide()
             return
         }
+        footprint.show(rect)
+    }
+}
+
+@MainActor
+final class WindowFootprint {
+    private var panel: NSPanel?
+
+    func hide() { panel?.orderOut(nil) }
+
+    func show(_ rect: CGRect) {
+        guard let top = NSScreen.screens.first?.frame.maxY else { return }
         if panel == nil {
             let view = NSPanel(
                 contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],

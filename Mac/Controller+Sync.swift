@@ -260,6 +260,8 @@ extension Controller {
                         "id": tile.id, "app": labels[tile.id]?.name ?? "Window",
                         "workspace": aero == nil ? (tile.page as Any) : engine.key(tile.page),
                         "floating": tile.floating, "sleeping": tile.sleeping,
+                        "concealed": tile.state.concealed, "pinned": tile.state.layer == 1,
+                        "scratchpad": tile.state.layer >= 2, "pseudo": tile.state.pseudo,
                         "frame": [tile.frame.x, tile.frame.y, tile.frame.w, tile.frame.h],
                     ]
                 }
@@ -276,7 +278,7 @@ extension Controller {
             data["bindings"] = currentShortcuts.filter { $0.keys != "off" }.count
             data["snapEdges"] = input.snapEdges
             data["skippedSnapKeys"] = snapLayer.skipped
-            data["layout"] = engine.arrangement.name
+            data["layout"] = engine.workspace.scrolling ? "scrolling" : engine.arrangement.name
             data["effectiveLayout"] = engine.effective.name
             data["focused"] = engine.selected
             data["displays"] = engine.screens.map {

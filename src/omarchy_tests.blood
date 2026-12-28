@@ -1,0 +1,183 @@
+namespace raktile
+
+priv fn omarchy_fixture(n: u64) -> Model {
+    let m = aero_fixture(0)
+    m.policy.dwindle = true
+    m.policy.opposite = false
+    for j in 0..n {
+        let all = [Observation { id: i + 1, frame: Rect { x: -1070, y: 75, w: 480, h: 320 } } for i in 0..=j]
+        m.observe(all, j + 1)
+    }
+    m
+}
+
+priv fn visible_ids(m: Model) -> Vec<u64> {
+    [c.id for c in m.clients if c.page == m.session.current && !c.sleeping && !c.state.concealed]
+}
+
+test "focused-leaf splitting keeps earlier sibling extents and pseudo uses natural size" {
+    let m = omarchy_fixture(2)
+    let first = m.clients[0].frame
+    let all = [Observation { id: i + 1, frame: Rect { x: -1070, y: 75, w: 480, h: 320 } } for i in 0..3]
+    m.observe(all, 3)
+    assert m.clients[0].frame == first
+    assert m.clients[1].parent == m.clients[2].parent && m.clients[1].parent != 0
+    assert m.clients[1].frame.y < m.clients[2].frame.y
+    assert m.command("focus --window-id 1")
+    assert m.command("pseudo")
+    assert m.clients[0].frame.w == 480 && m.clients[0].frame.h == 320
+    assert m.command("fullscreen --no-outer-gaps")
+    assert m.clients[0].frame == m.screens[0].area
+    assert m.command("fullscreen off")
+    assert m.command("pseudo")
+    assert m.clients[0].frame == first
+}
+
+test "scratchpad hides every member without changing the ordinary workspace cycle" {
+    let m = omarchy_fixture(3)
+    assert m.command("scratchpad move")
+    assert m.focused() != 3 && visible_ids(m).len() == 2
+    assert m.clients[m.index(3) ?? 100].state.concealed
+    assert m.command("scratchpad move")
+    assert visible_ids(m).len() == 1
+    assert m.command("workspace 2")
+    assert m.command("scratchpad toggle")
+    assert visible_ids(m).len() == 2
+    assert m.session.current == 2
+    let chosen = m.focused()
+    assert m.command("scratchpad toggle")
+    assert visible_ids(m).is_empty()
+    assert m.focused() == 0
+    assert m.command("workspace 1")
+    assert m.command("scratchpad toggle")
+    assert m.focused() == chosen && visible_ids(m).len() == 3
+    assert m.command("scratchpad restore")
+    assert m.command("scratchpad toggle")
+    assert visible_ids(m).len() == 2
+    assert !m.clients[m.index(chosen) ?? 100].floating
+    assert m.command("workspace 0")
+    assert m.command("scratchpad toggle")
+    assert visible_ids(m).len() == 1
+    assert m.command("workspace-back-and-forth")
+    assert visible_ids(m).len() == 2
+    assert valid_state(m)
+}
+
+test "pin travels with its display and unpins into tiling at the destination" {
+    let m = omarchy_fixture(2)
+    assert m.command("pin")
+    assert m.command("workspace 2")
+    assert m.focused() == 2
+    assert m.clients[m.index(2) ?? 100].floating
+    assert m.command("workspace 3")
+    assert visible_ids(m) == [2]
+    assert m.command("pin")
+    assert !m.clients[m.index(2) ?? 100].floating
+    assert m.command("workspace 1")
+    assert visible_ids(m) == [1]
+    assert m.command("workspace 3")
+    assert visible_ids(m) == [2]
+    assert valid_state(m)
+}
+
+test "tab groups show one member and support keyboard selection and ungrouping" {
+    let m = aero_fixture(3)
+    assert m.command("group join right")
+    assert visible_ids(m) == [1,3]
+    assert m.command("group focus 1")
+    assert m.focused() == 2 && visible_ids(m) == [2,3]
+    assert m.command("group focus next")
+    assert m.focused() == 1
+    assert !m.command("group focus 4")
+    assert m.command("focus right")
+    assert m.focused() == 3
+    assert m.command("group join left")
+    assert visible_ids(m) == [3]
+    assert m.command("group leave")
+    assert visible_ids(m).len() == 2
+    assert m.command("focus left")
+    assert m.command("group toggle")
+    assert visible_ids(m).len() == 3
+    assert m.command("group toggle")
+    let all = [Observation { id: i + 1, frame: Rect { x: -1100, w: 520, h: 400 } } for i in 0..4]
+    m.observe(all, 4)
+    assert visible_ids(m).len() == 3
+    assert m.command("group focus prev")
+    assert m.focused() != 4
+    assert valid_state(m)
+}
+
+test "scrolling follows selection, respects grouping and returns to the split tree" {
+    let m = aero_fixture(5)
+    assert m.command("scrolling on")
+    assert visible_ids(m) == [1,2]
+    assert m.command("focus right")
+    assert m.command("focus right")
+    assert visible_ids(m) == [2,3]
+    assert m.command("resize width +50")
+    assert visible_ids(m) == [3]
+    assert m.command("scrolling narrower")
+    assert m.command("focus --window-id 5")
+    assert visible_ids(m) == [4,5]
+    assert m.command("focus --wrap-around right")
+    assert visible_ids(m) == [1,2]
+    assert m.command("group join right")
+    assert visible_ids(m) == [1,3]
+    assert m.command("focus right")
+    assert m.focused() == 3
+    assert m.command("scrolling off")
+    assert visible_ids(m) == [1,3,4,5]
+    assert m.command("focus left")
+    assert m.focused() == 1
+    assert m.command("group toggle")
+    assert visible_ids(m).len() == 5
+    assert valid_state(m)
+}
+
+test "mixed grouping, scratchpad, focus and scrolling never strand the selection" (seed: u64) {
+    let m = omarchy_fixture(7)
+    let choices = ["focus next", "focus prev", "focus right", "focus down", "focus left", "focus up",
+        "group toggle", "group focus next", "group focus prev", "group leave", "group join down", "group join right",
+        "group join up", "group join left", "pin", "pseudo", "scratchpad move", "scratchpad toggle",
+        "scrolling toggle", "resize width +50", "resize height -50", "fullscreen", "layout horizontal vertical",
+        "swap left", "swap right", "workspace 2", "workspace 1", "workspace-back-and-forth",
+        "move-node-to-workspace --focus-follows-window 1", "move-node-to-workspace 2", "layout floating tiling",
+        "snap restore", "snap center", "snap left-half", "balance-sizes", "focus --window-id 3",
+        "move-app-to-workspace --focus-follows-window 2", "focus-back-and-forth", "scratchpad restore"]
+    let state = seed % 2147483646 + 1
+    for _ in 0..80 {
+        state = state * 48271 % 2147483647
+        let action = choices[state % choices.len()]
+        let _ = m.command(action)
+        assert valid_state(m)
+        assert m.clients.len() == 7
+        let shown = visible_ids(m)
+        if m.focused() != 0 {
+            assert shown.contains(m.focused())
+        } else { assert shown.is_empty() }
+        for c in m.clients {
+            if c.state.layer == STASHED { assert c.state.concealed }
+            if !c.state.concealed && c.page == m.session.current {
+                assert c.frame == c.frame.inside(m.screens[0].area)
+            }
+        }
+    }
+}
+
+test "scratch restore between tab siblings never conceals the focused group in a strip" {
+    let m = aero_fixture(3)
+    assert m.command("scrolling on")
+    assert m.command("focus --window-id 2")
+    assert m.command("scratchpad move")
+    assert m.command("focus --window-id 1")
+    assert m.command("group join right")
+    assert m.command("scratchpad toggle")
+    assert m.command("scratchpad restore")
+    assert m.command("focus left")
+    assert visible_ids(m).contains(m.focused())
+    assert visible_ids(m).len() == 2
+    assert scroll_slots(m, 1).len() == 2
+    let first = m.index(1) ?? 1000
+    let last = m.index(3) ?? 1000
+    assert first == last + 1 || last == first + 1
+}

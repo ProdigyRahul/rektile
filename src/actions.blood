@@ -17,6 +17,7 @@ priv fn resolve(m: Model, dest: Destination) -> u64 {
 priv fn set_layout(mut m: Model, code: u64) {
     let page = m.session.current - 1
     m.desks[page].automatic = false
+    m.desks[page].scrolling = false
     m.desks[page].layout = code
     m.desks[page].zoomed = 0
 }

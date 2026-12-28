@@ -54,6 +54,9 @@ pub struct Desk {
     pub pinned: bool = false
     pub automatic: bool = false
     pub no_outer: bool = false
+    pub scrolling: bool = false
+    pub columns: u8 = 2
+    pub start: u16 = 0
 }
 
 /// One internal binary split lives just before each non-leading tile.
@@ -85,6 +88,7 @@ pub struct Client {
     pub weight: i64 = 100
     pub cut: Cut = Cut {}
     pub snap: SnapState = SnapState {}
+    pub state: WindowState = WindowState {}
 }
 
 /// The host reports a stable identity and current physical rectangle.
@@ -107,6 +111,7 @@ pub struct Observation {
 pub struct Policy {
     pub aero: bool = false
     pub manual: bool = false
+    pub dwindle: bool = false
     pub snap: SnapOptions = SnapOptions {}
     pub normalize: bool = true
     pub opposite: bool = true

@@ -140,6 +140,9 @@ extension Controller {
         let words = command.split(separator: " ").map(String.init)
         guard let verb = words.first else { throw EngineError.invalidCommand }
         switch verb {
+        case "launch":
+            guard words.count == 2, input.keymap == .omarchy else { throw EngineError.invalidCommand }
+            try openApplication(words[1])
         case "trigger-binding": try triggerBinding(words, activate: activate)
         case "run-callback": try runCallback(words)
         case "reload-config":

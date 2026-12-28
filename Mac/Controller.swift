@@ -55,6 +55,7 @@ final class Controller {
     @ObservationIgnored let hotkeys = Hotkeys()
     @ObservationIgnored let events = DesktopEvents()
     @ObservationIgnored let edges = EdgeSnapping()
+    @ObservationIgnored let gestures = PointerGestures()
     @ObservationIgnored let persistent: Bool
     @ObservationIgnored var preview = PreviewDesktop()
     @ObservationIgnored var refreshTask: Task<Void, Never>?
@@ -150,7 +151,7 @@ final class Controller {
     func changePreviewCount(_ delta: Int) {
         guard isPreview else { return }
         if delta > 0 {
-            guard engine.visibleTiles.count < 12 else { return }
+            guard engine.tiles.filter({ $0.page == engine.page && !$0.sleeping }).count < 12 else { return }
             preview.add(to: engine.page)
         } else {
             guard engine.selected > 0 else { return }
@@ -224,6 +225,10 @@ final class Controller {
             return
         }
         switch action {
+        case "shortcuts":
+            openSettings(.shortcuts)
+            onShow?()
+            return
         case "palette":
             onPalette?()
             return
@@ -310,6 +315,7 @@ final class Controller {
         revision &+= 1
         events.stop()
         edges.stop()
+        gestures.stop()
         isDragging = false
         pointerTask?.cancel()
         pointerTask = nil

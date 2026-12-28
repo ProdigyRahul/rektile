@@ -130,7 +130,7 @@ priv fn normalize_tree(mut m: Model) {
         let count = 0u64
         for other in m.groups { if other.parent == group.id { count += 1 } }
         for window in m.clients { if window.parent == group.id { count += 1 } }
-        if count == 0 || (m.policy.normalize && count == 1) {
+        if count == 0 || (m.policy.normalize && count == 1 && group.style != TABS) {
             for other in mut m.groups {
                 if other.parent == group.id {
                     other.parent = group.parent
@@ -206,6 +206,10 @@ priv fn plan_group(mut m: Model, page: u64, parent: u64, box: Rect, depth: u64) 
     let n = parts.len()
     if n == 0 { return true }
     let style = style_of(m, page, parent)
+    if style == TABS {
+        place_tabs(mut m, parent, box, true)
+        return true
+    }
     let across = horizontal(style)
     let gap = gap_for(m, page, across)
     let bands: Vec<Band> = Vec.with_capacity(n)

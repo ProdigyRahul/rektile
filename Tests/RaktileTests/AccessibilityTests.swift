@@ -324,6 +324,46 @@ extension AccessibilityTests {
         try await eventually { visible().isEmpty }
         try await press("alt+tab")
         try await eventually { visible().count == 3 }
+        // The same disposable process exercises the hidden-window path for
+        // tabs, scrolling columns, pins and the scratch overlay. This
+        // DesktopSource cannot register global keys or pointer handlers.
+        try manager.selectProfile(.omarchy)
+        await manager.writeTask?.value
+        try await apply("layout columns")
+        try await apply("focus --dfs-index 0")
+        try await apply("group join right")
+        try await eventually { visible().count == 2 }
+        #expect(manager.engine.groupMembers.count == 2)
+        let groupSelection = manager.engine.selected
+        try await apply("group focus next")
+        try await eventually { visible().count == 2 }
+        #expect(manager.engine.selected != groupSelection)
+        try await apply("group leave")
+        try await eventually { visible().count == 3 }
+        try await apply("scrolling on")
+        try await eventually { visible().count == 2 }
+        try await apply("scrolling wider")
+        try await eventually { visible().count == 1 }
+        try await apply("scrolling off")
+        try await eventually { visible().count == 3 }
+        try await apply("scratchpad move")
+        try await eventually { visible().count == 2 }
+        try await apply("workspace 5")
+        try await apply("scratchpad toggle")
+        try await eventually { visible().count == 1 }
+        try await apply("scratchpad restore")
+        try await apply("pin")
+        try await apply("workspace 6")
+        try await eventually { visible().count == 1 }
+        #expect(manager.engine.selectedTile?.state.layer == 1)
+        try await apply("pin")
+        let target = manager.engine.selected
+        try await apply("macos-native-minimize --window-id \(target)")
+        try await eventually { windows.contains { $0.snapshot()?.minimized == true } }
+        for window in windows where window.snapshot()?.minimized == true {
+            #expect(window.setFlag(kAXMinimizedAttribute, false))
+        }
+        try await eventually { !windows.contains { $0.snapshot()?.minimized == true } }
         manager.pause()
         try await eventually { !manager.busy }
         await manager.shutDown()

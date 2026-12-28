@@ -76,19 +76,41 @@ private struct WorkspaceView: View {
                     previewToolbar
                     WorkspaceMap(controller: controller)
                 }
-                Inspector(controller: controller, compact: compact).frame(width: 206).padding(.top, 4)
+                Group {
+                    if controller.input.keymap.manual {
+                        ManualInspector(controller: controller)
+                    } else {
+                        Inspector(controller: controller, compact: compact)
+                    }
+                }.frame(width: 206).padding(.top, 4)
             }
             .frame(maxHeight: .infinity)
             .padding(.top, compact ? 12 : 24)
             HStack(spacing: 6) {
-                Text("Layout").sectionTitle()
-                if model.effective != model.arrangement {
+                Text(
+                    controller.input.keymap.manual
+                        ? "Snap windows" : (model.policy.dwindle ? "Window controls" : "Layout")
+                ).sectionTitle()
+                if model.effective != model.arrangement && !model.workspace.scrolling && !model.policy.manual {
                     Text("Using \(model.effective.title) to fit window sizes")
                         .font(.system(size: 12)).foregroundStyle(Ink.muted)
                         .help("Your chosen layout returns as soon as the windows fit.")
                 }
                 Spacer()
-                if let binding = controller.currentShortcuts.first(where: { $0.command == "cycle" }),
+                if model.policy.dwindle {
+                    if !model.groupMembers.isEmpty {
+                        Button("Leave group") { controller.perform("group leave") }.buttonStyle(.borderless)
+                        Divider().frame(height: 14).padding(.horizontal, 6)
+                    }
+                    if model.selected != 0 {
+                        Button(
+                            model.selectedTile?.state.layer == 3
+                                ? "Return from scratchpad" : "Send to scratchpad"
+                        ) {
+                            controller.perform("scratchpad move", activate: true)
+                        }.buttonStyle(.borderless)
+                    }
+                } else if let binding = controller.currentShortcuts.first(where: { $0.command == "cycle" }),
                     binding.keys != "off"
                 {
                     Button {
@@ -104,7 +126,11 @@ private struct WorkspaceView: View {
                 }
             }
             .padding(.top, compact ? 14 : 25).padding(.bottom, 11)
-            LayoutChooser(controller: controller)
+            if model.policy.dwindle || model.policy.manual {
+                WindowTools(controller: controller)
+            } else {
+                LayoutChooser(controller: controller)
+            }
         }
         .alert("Another tiling app is running", isPresented: $showConflict) {
             Button("Cancel", role: .cancel) {}
@@ -210,6 +236,15 @@ private struct WorkspaceView: View {
                 .sectionTitle()
             }
             Spacer()
+            if !model.groupMembers.isEmpty { GroupNavigator(controller: controller) }
+            if model.workspace.scrolling {
+                SymbolButton(symbol: "chevron.left", title: "Previous column", size: 22) {
+                    controller.perform("focus --wrap-around left", activate: true)
+                }
+                SymbolButton(symbol: "chevron.right", title: "Next column", size: 22) {
+                    controller.perform("focus --wrap-around right", activate: true)
+                }
+            }
             if controller.isPreview {
                 SymbolButton(symbol: "minus", title: "Remove selected preview window", size: 24) {
                     controller.changePreviewCount(-1)
@@ -220,7 +255,7 @@ private struct WorkspaceView: View {
             if controller.isPreview {
                 SymbolButton(symbol: "plus", title: "Add preview window", size: 24) {
                     controller.changePreviewCount(1)
-                }.disabled(model.visibleTiles.count >= 12)
+                }.disabled(model.tiles.filter { $0.page == model.page && !$0.sleeping }.count >= 12)
             }
         }
         .frame(height: 24)

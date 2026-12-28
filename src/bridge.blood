@@ -22,13 +22,13 @@ priv fn valid_state(m: Model) -> bool {
         if !screen.area.valid() || screen.id == 0 || !ids.insert(screen.id) { return false }
     }
     for desk in m.desks {
-        if desk.layout > LAYOUT_COUNT || desk.ratio < 20 || desk.ratio > 80 || desk.next_axis > 2 { return false }
+        if desk.columns < 1 || desk.columns > 4 || desk.layout > LAYOUT_COUNT || desk.ratio < 20 || desk.ratio > 80 || desk.next_axis > 2 { return false }
     }
     if !m.names.is_empty() && m.names.len() != m.desks.len() { return false }
     if m.policy.padding < 0 || m.policy.padding > 4096 { return false }
     let known: Set<u64> = Set.new()
     for group in m.groups {
-        if !m.has_page(group.page) || !tree_style(group.style) || group.id == 0 || !known.insert(group.id) { return false }
+        if !m.has_page(group.page) || (!tree_style(group.style) && group.style != TABS) || group.id == 0 || !known.insert(group.id) { return false }
         if group.size < 0 || group.size > 2000000 || group.id > s.serial { return false }
         let parent = group.parent
         let depth = 0u64
@@ -45,6 +45,7 @@ priv fn valid_state(m: Model) -> bool {
             let .Some(i) = branch_index(m, client.parent) else { return false }
             if m.groups[i].page != client.page { return false }
         }
+        if client.state.layer > OVERLAY || (client.state.layer > 0 && (!client.floating || client.parent != 0)) { return false }
         if client.snap.page != 0 && (!m.has_page(client.snap.page) || !client.snap.saved.valid() || !client.floating) { return false }
         if client.size < 0 || client.size > 2000000 { return false }
         if !m.has_page(client.page) || client.id == 0 || !windows.insert(client.id) ||

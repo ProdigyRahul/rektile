@@ -1,0 +1,96 @@
+namespace raktile
+
+/// Split the focused leaf along its long dimension. Existing neighbors
+/// keep their space. The depth cap also covers bulk initial admissions.
+priv fn dwindle_parent(mut m: Model, page: u64, index: u64) -> u64 {
+    let parent = m.clients[index].parent
+    if tab_group(m, index) != 0 || m.desks[page - 1].scrolling { return parent }
+    let parts = siblings(m, page, parent)
+    if parts.len() <= 1 { return parent }
+    let cursor = parent
+    let depth = 0u64
+    while cursor != 0 && depth < 48 { cursor = parent_of(m, cursor); depth += 1 }
+    if cursor != 0 || depth >= 48 || m.groups.len() >= MAX_WINDOWS { return parent }
+    let frame = m.clients[index].frame
+    let orientation = if frame.w >= frame.h { 2u64 } else { 3u64 }
+    let group = branch(mut m, page, parent, orientation)
+    let size = m.clients[index].size
+    m.groups[m.groups.len() - 1].size = size
+    m.clients[index].parent = group
+    m.clients[index].size = 0
+    group
+}
+
+priv fn scroll_slots(m: Model, page: u64) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    let seen: Set<u64> = Set.new()
+    for i in m.indices(page, false) {
+        let group = tab_group(m, i)
+        if group == 0 { ids.push(i) }
+        else if seen.insert(group) {
+            let members = tab_members(m, group)
+            ids.push(tab_front(m, members))
+        }
+    }
+    ids
+}
+
+priv fn scroll_index(m: Model, columns: Vec<u64>, i: u64) -> Option<u64> {
+    let group = tab_group(m, i)
+    for pos in 0..columns.len() {
+        if columns[pos] == i || (group != 0 && tab_group(m, columns[pos]) == group) { return .Some(pos) }
+    }
+    .None
+}
+
+priv fn scroll_neighbor(m: Model, page: u64, i: u64, dir: Direction, wrap: bool) -> Option<u64> {
+    if !axis(dir) { return .None }
+    let ids = scroll_slots(m, page)
+    let .Some(pos) = scroll_index(m, ids, i) else { return .None }
+    if !wrap && ((!positive(dir) && pos == 0) || (positive(dir) && pos + 1 == ids.len())) { return .None }
+    .Some(ids[cycle_index(pos, ids.len(), positive(dir))])
+}
+
+/// macOS has no public API for clipping a third-party window at a virtual
+/// desktop's edge. Page the strip by whole columns and park its other
+/// members using the same recovery path as an inactive workspace.
+priv fn plan_strip(mut m: Model, page: u64, box: Rect) {
+    let ids = scroll_slots(m, page)
+    if ids.is_empty() { return }
+    let desk = m.desks[page - 1]
+    let configured = std.num.clamp(desk.columns.to_u64(), 1, 4)
+    let count = std.num.min(configured, ids.len())
+    let start = std.num.min(desk.start.to_u64(), ids.len() - count)
+    if m.index(desk.focused) is .Some(i) && scroll_index(m, ids, i) is .Some(pos) {
+        if pos < start { start = pos }
+        if pos >= start + count { start = pos + 1 - count }
+    }
+    m.desks[page - 1].start = start.to_u16()
+    let strip = Canvas { area: box, across: gap_for(m, page, true) }
+    for pos in 0..ids.len() {
+        let i = ids[pos]
+        let visible = pos >= start && pos < start + count
+        let frame = if visible { strip.strip(true, pos - start, 1, count) } else { box }
+        let group = tab_group(m, i)
+        if group != 0 { place_tabs(mut m, group, frame, visible) }
+        else {
+            m.clients[i].frame = frame
+            m.clients[i].state.concealed = !visible
+        }
+    }
+}
+
+priv fn strip_action(mut m: Model, page: u64, args: Vec<str>) -> bool {
+    if !m.policy.aero || args.len() != 1 { return false }
+    let desk = m.desks[page - 1]
+    match args[0] {
+        "toggle" => m.desks[page - 1].scrolling = !desk.scrolling
+        "on" => m.desks[page - 1].scrolling = true
+        "off" => m.desks[page - 1].scrolling = false
+        "wider" if desk.scrolling => m.desks[page - 1].columns = std.num.max(1, desk.columns - 1)
+        "narrower" if desk.scrolling => m.desks[page - 1].columns = std.num.min(4, desk.columns + 1)
+        _ => return false
+    }
+    m.desks[page - 1].zoomed = 0
+    true
+}

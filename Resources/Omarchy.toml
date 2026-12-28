@@ -1,0 +1,146 @@
+# Omarchy navigation adapted for macOS. Super = Control + Command.
+# The Linux Super + Control layer uses Option + Command here.
+config-version = 2
+persistent-workspaces = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+enable-normalization-flatten-containers = true
+enable-normalization-opposite-orientation-for-nested-containers = false
+default-root-container-orientation = "auto"
+gaps.inner.horizontal = 8
+gaps.inner.vertical = 8
+gaps.outer.left = 8
+gaps.outer.right = 8
+gaps.outer.top = 8
+gaps.outer.bottom = 8
+
+[mode.main.binding]
+ctrl-cmd-space = "palette"
+ctrl-alt-cmd-space = "show"
+ctrl-cmd-k = "shortcuts"
+ctrl-cmd-w = "close"
+ctrl-cmd-t = "layout floating tiling"
+ctrl-cmd-j = "layout horizontal vertical"
+ctrl-cmd-o = "pin"
+ctrl-cmd-l = "scrolling toggle"
+ctrl-cmd-p = "pseudo"
+ctrl-cmd-f = "fullscreen --no-outer-gaps"
+ctrl-alt-cmd-f = "snap maximize-width"
+alt-cmd-f = "macos-native-fullscreen"
+ctrl-cmd-tab = "workspace --wrap-around next"
+ctrl-shift-cmd-tab = "workspace --wrap-around prev"
+alt-cmd-tab = "workspace-back-and-forth"
+alt-tab = "focus next"
+alt-shift-tab = "focus prev"
+ctrl-alt-tab = "focus-monitor --wrap-around next"
+ctrl-alt-shift-tab = "focus-monitor --wrap-around prev"
+ctrl-cmd-equal = "resize width +50"
+ctrl-cmd-minus = "resize width -50"
+ctrl-shift-cmd-equal = "resize height +50"
+ctrl-shift-cmd-minus = "resize height -50"
+ctrl-cmd-g = "group toggle"
+ctrl-alt-cmd-g = "group leave"
+ctrl-alt-cmd-tab = "group focus next"
+ctrl-cmd-s = "scratchpad toggle"
+ctrl-alt-cmd-s = "scratchpad move"
+ctrl-cmd-enter = "launch terminal"
+ctrl-shift-cmd-enter = "launch browser"
+ctrl-shift-cmd-f = "launch finder"
+ctrl-shift-cmd-m = "launch music"
+ctrl-shift-cmd-c = "launch calendar"
+ctrl-shift-cmd-e = "launch mail"
+ctrl-shift-cmd-g = "launch messages"
+ctrl-shift-cmd-p = "launch photos"
+ctrl-shift-cmd-n = "launch editor"
+ctrl-cmd-b = "mode application"
+
+ctrl-cmd-left = "focus left"
+ctrl-cmd-down = "focus down"
+ctrl-cmd-up = "focus up"
+ctrl-cmd-right = "focus right"
+
+ctrl-shift-cmd-left = "swap left"
+ctrl-shift-cmd-down = "swap down"
+ctrl-shift-cmd-up = "swap up"
+ctrl-shift-cmd-right = "swap right"
+
+ctrl-alt-shift-cmd-left = "move-workspace-to-monitor left"
+ctrl-alt-shift-cmd-down = "move-workspace-to-monitor down"
+ctrl-alt-shift-cmd-up = "move-workspace-to-monitor up"
+ctrl-alt-shift-cmd-right = "move-workspace-to-monitor right"
+
+ctrl-alt-cmd-left = "group join left"
+ctrl-alt-cmd-down = "group join down"
+ctrl-alt-cmd-up = "group join up"
+ctrl-alt-cmd-right = "group join right"
+
+alt-cmd-left = "group focus left"
+alt-cmd-down = "group focus down"
+alt-cmd-up = "group focus up"
+alt-cmd-right = "group focus right"
+
+ctrl-cmd-1 = "workspace 1"
+ctrl-cmd-2 = "workspace 2"
+ctrl-cmd-3 = "workspace 3"
+ctrl-cmd-4 = "workspace 4"
+ctrl-cmd-5 = "workspace 5"
+ctrl-cmd-6 = "workspace 6"
+ctrl-cmd-7 = "workspace 7"
+ctrl-cmd-8 = "workspace 8"
+ctrl-cmd-9 = "workspace 9"
+ctrl-cmd-0 = "workspace 0"
+
+ctrl-shift-cmd-1 = "move-node-to-workspace --focus-follows-window 1"
+ctrl-shift-cmd-2 = "move-node-to-workspace --focus-follows-window 2"
+ctrl-shift-cmd-3 = "move-node-to-workspace --focus-follows-window 3"
+ctrl-shift-cmd-4 = "move-node-to-workspace --focus-follows-window 4"
+ctrl-shift-cmd-5 = "move-node-to-workspace --focus-follows-window 5"
+ctrl-shift-cmd-6 = "move-node-to-workspace --focus-follows-window 6"
+ctrl-shift-cmd-7 = "move-node-to-workspace --focus-follows-window 7"
+ctrl-shift-cmd-8 = "move-node-to-workspace --focus-follows-window 8"
+ctrl-shift-cmd-9 = "move-node-to-workspace --focus-follows-window 9"
+ctrl-shift-cmd-0 = "move-node-to-workspace --focus-follows-window 0"
+
+ctrl-alt-shift-cmd-1 = "move-node-to-workspace 1"
+ctrl-alt-shift-cmd-2 = "move-node-to-workspace 2"
+ctrl-alt-shift-cmd-3 = "move-node-to-workspace 3"
+ctrl-alt-shift-cmd-4 = "move-node-to-workspace 4"
+ctrl-alt-shift-cmd-5 = "move-node-to-workspace 5"
+ctrl-alt-shift-cmd-6 = "move-node-to-workspace 6"
+ctrl-alt-shift-cmd-7 = "move-node-to-workspace 7"
+ctrl-alt-shift-cmd-8 = "move-node-to-workspace 8"
+ctrl-alt-shift-cmd-9 = "move-node-to-workspace 9"
+ctrl-alt-shift-cmd-0 = "move-node-to-workspace 0"
+
+ctrl-alt-cmd-1 = "group focus 1"
+ctrl-alt-cmd-2 = "group focus 2"
+ctrl-alt-cmd-3 = "group focus 3"
+ctrl-alt-cmd-4 = "group focus 4"
+ctrl-alt-cmd-5 = "group focus 5"
+ctrl-alt-cmd-6 = "group focus 6"
+ctrl-alt-cmd-7 = "group focus 7"
+ctrl-alt-cmd-8 = "group focus 8"
+ctrl-alt-cmd-9 = "group focus 9"
+ctrl-alt-cmd-0 = "group focus 10"
+
+# Move every window of an app. Escape returns without moving anything.
+[mode.application.binding]
+esc = "mode main"
+1 = ["move-app-to-workspace 1", "mode main"]
+alt-1 = ["move-app-to-workspace --focus-follows-window 1", "mode main"]
+2 = ["move-app-to-workspace 2", "mode main"]
+alt-2 = ["move-app-to-workspace --focus-follows-window 2", "mode main"]
+3 = ["move-app-to-workspace 3", "mode main"]
+alt-3 = ["move-app-to-workspace --focus-follows-window 3", "mode main"]
+4 = ["move-app-to-workspace 4", "mode main"]
+alt-4 = ["move-app-to-workspace --focus-follows-window 4", "mode main"]
+5 = ["move-app-to-workspace 5", "mode main"]
+alt-5 = ["move-app-to-workspace --focus-follows-window 5", "mode main"]
+6 = ["move-app-to-workspace 6", "mode main"]
+alt-6 = ["move-app-to-workspace --focus-follows-window 6", "mode main"]
+7 = ["move-app-to-workspace 7", "mode main"]
+alt-7 = ["move-app-to-workspace --focus-follows-window 7", "mode main"]
+8 = ["move-app-to-workspace 8", "mode main"]
+alt-8 = ["move-app-to-workspace --focus-follows-window 8", "mode main"]
+9 = ["move-app-to-workspace 9", "mode main"]
+alt-9 = ["move-app-to-workspace --focus-follows-window 9", "mode main"]
+0 = ["move-app-to-workspace 0", "mode main"]
+alt-0 = ["move-app-to-workspace --focus-follows-window 0", "mode main"]

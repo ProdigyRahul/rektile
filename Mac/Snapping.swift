@@ -32,8 +32,9 @@ extension InputProfile {
     var overrides: [KeyOverride] { snapping.bindings[snapPreset] ?? [] }
     var includesSnapKeys: Bool { keymap.manual || rectangle || !overrides.isEmpty }
 
-    func applySnapping(to value: inout Engine) {
+    func applyProfileOptions(to value: inout Engine) {
         value.policy.manual = keymap.manual
+        value.policy.dwindle = keymap == .omarchy
         value.policy.snap = snapping.options
         if keymap.manual {
             value.session.gap = Int64(snapping.gap)
@@ -92,9 +93,11 @@ extension Controller {
         change(&choice)
         let layer = try SnapLayer.resolve(choice, against: primaryShortcuts)
         if persistent { try store.saveProfile(choice) }
+        let needsPointerUpdate = input.gestures != choice.gestures
         input = choice
+        if needsPointerUpdate { gestures.configure(self) }
         snapLayer = layer
-        choice.applySnapping(to: &engine)
+        choice.applyProfileOptions(to: &engine)
         registerShortcuts()
         onChange?()
     }

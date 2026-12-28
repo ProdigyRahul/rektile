@@ -79,7 +79,8 @@ struct Engine {
         current: 1, previous: 1, gap: 10, margin: 12, smart: false, pending: 0, branches: 0,
         serial: 0, last_window: 0, last_page: 0)
     var policy = raktile_Policy(
-        aero: false, manual: false, snap: .init(), normalize: true, opposite: true, padding: 30, vertical: -1,
+        aero: false, manual: false, dwindle: false, snap: .init(), normalize: true, opposite: true, padding: 30,
+        vertical: -1,
         top: -1, right: -1, bottom: -1, primary: 0, builtin: 0)
     private(set) var names = (1...9).map(String.init)
     private var gapRules: [AeroProfile.GapOverride] = []
@@ -95,7 +96,8 @@ struct Engine {
     static func emptyDesk(layout: UInt64 = 0, automatic: Bool = false) -> Workspace {
         Workspace(
             layout: layout, ratio: 56, focused: 0, zoomed: 0, next_axis: 0, effective: layout,
-            owner: 0, pinned: false, automatic: automatic, no_outer: false)
+            owner: 0, pinned: false, automatic: automatic, no_outer: false, scrolling: false, columns: 2,
+            start: 0)
     }
     mutating func configure(_ profile: AeroProfile) {
         names = profile.names
@@ -104,9 +106,13 @@ struct Engine {
         session.margin = profile.left
         session.smart = false
         policy = raktile_Policy(
-            aero: true, manual: false, snap: .init(), normalize: profile.flatten, opposite: profile.opposite,
-            padding: profile.padding, vertical: profile.vertical, top: profile.top,
-            right: profile.right, bottom: profile.bottom, primary: 0, builtin: 0)
+            aero: true, manual: false, dwindle: false, snap: .init(), normalize: profile.flatten,
+            opposite: profile.opposite,
+            padding: profile.padding,
+            vertical: Int64(profile.vertical) == profile.inner ? -1 : profile.vertical,
+            top: Int64(profile.top) == profile.left ? -1 : profile.top,
+            right: Int64(profile.right) == profile.left ? -1 : profile.right,
+            bottom: Int64(profile.bottom) == profile.left ? -1 : profile.bottom, primary: 0, builtin: 0)
         let layout: UInt64 = (profile.root == "accordion" ? 6 : 2) + (profile.orientation == "vertical" ? 1 : 0)
         desks = Array(
             repeating: Self.emptyDesk(layout: layout, automatic: profile.orientation == "auto"),
@@ -180,7 +186,7 @@ struct Engine {
     }
 
     var currentScreen: WorkArea? { screens.first { $0.page == page } }
-    var visibleTiles: [Tile] { tiles.filter { $0.page == page && !$0.sleeping } }
+    var visibleTiles: [Tile] { tiles.filter { $0.page == page && !$0.sleeping && !$0.state.concealed } }
     var visiblePages: Set<UInt64> { Set(screens.map(\.page)) }
     var selectedTile: Tile? { tiles.first { $0.id == selected } }
 
@@ -233,8 +239,10 @@ struct Engine {
         tiles.append(contentsOf: repeatElement(Tile(), count: capacity - count))
         let screenCount = screens.count
         let workspaceCount = desks.count
-        let groupCapacity = groups.count + 1
-        groups.append(raktile_Branch())
+        let isBulk =
+            policy.dwindle && (!observations.isEmpty || command.starts(with: "move-app-to-workspace".utf8))
+        let groupCapacity = min(1024, groups.count + (isBulk ? max(1, capacity) : 1))
+        groups.append(contentsOf: repeatElement(raktile_Branch(), count: groupCapacity - groups.count))
         let pageLabels = Array(names.joined(separator: "\n").utf8)
         let monitorLabels = Array(screenNames.joined(separator: "\n").utf8)
         let status = rt_step(

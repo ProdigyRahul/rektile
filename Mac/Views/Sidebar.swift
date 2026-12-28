@@ -64,7 +64,9 @@ private struct DeskRow: View {
     private var selected: Bool { controller.section == .workspace && controller.engine.page == page }
     private var name: String { controller.workspaceTitle(page) }
     private var countLabel: String { windows.count == 1 ? "1 window" : "\(windows.count) windows" }
-    private var windows: [Tile] { controller.engine.tiles.filter { $0.page == page && !$0.sleeping } }
+    private var windows: [Tile] {
+        controller.engine.tiles.filter { $0.page == page && !$0.sleeping && $0.state.layer != 2 }
+    }
 
     var body: some View {
         Button {

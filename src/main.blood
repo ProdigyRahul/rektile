@@ -9,7 +9,9 @@ Usage
   raktile preview LAYOUT COUNT [WIDTH HEIGHT]
   raktile check-config PATH | default-config | check-aerospace PATH
   raktile status | windows | show | palette | reload | pause | resume | undo | redo
-  raktile profile raktile|aerospace|personal|rectangle|spectacle
+  raktile profile raktile|aerospace|personal|omarchy|rectangle|spectacle
+  raktile group toggle|leave|join DIRECTION|focus next|prev|NUMBER
+  raktile scratchpad move|toggle|restore | pin | pseudo | scrolling toggle|on|off|wider|narrower
   raktile snap ACTION [--window-id ID] | snap grid X Y W H COLUMNS ROWS
   raktile snap size W H | snap position X Y | snap rect X Y W H | snap restore-all
   raktile list-{apps,monitors,windows,workspaces,modes,bindings} [--all|--focused] [--json|--count|--format FORMAT]
@@ -56,7 +58,7 @@ priv fn preview(args: Vec<str>) -> Option<str> {
 
 priv fn is_remote(command: str) -> bool {
     match command {
-        "status" | "windows" | "palette" | "reload" | "show" | "pause" | "resume" | "undo" | "redo" => true
+        "status" | "windows" | "shortcuts" | "palette" | "reload" | "show" | "pause" | "resume" | "undo" | "redo" => true
         _ => {
             let words = command.split(" ")
             if words.is_empty() || command.len() > 4096 || command.contains("\n") || command.contains("\r") { return false }

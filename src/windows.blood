@@ -30,6 +30,17 @@ priv fn admit(mut m: Model, move client: Client, at_root: bool) {
     let is_tree = Layout.from_code(desk.layout) is .Split
     let cut = next_cut(mut m, if is_tree { desk.next_axis } else { 0 })
     let item = Client { weight: 100, parent: 0, size: 0, cut, ..client }
+    if m.policy.dwindle && tree_style(desk.layout) && !item.floating {
+        let existing = m.indices(item.page, false)
+        if !existing.is_empty() {
+            let i = m.index(desk.focused) ?? existing[existing.len() - 1]
+            if !m.clients[i].floating && !m.clients[i].sleeping {
+                item.parent = dwindle_parent(mut m, item.page, i)
+                m.clients.insert(i + 1, move item) ?? ()
+                return
+            }
+        }
+    }
     if !at_root && m.policy.aero && tree_style(desk.layout) && !item.floating {
         if m.index(desk.focused) is .Some(i) && !m.clients[i].floating {
             item.parent = m.clients[i].parent
@@ -60,7 +71,7 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
             continue
         }
         let obs = seen[index]
-        if item.floating && !item.sleeping && !obs.sleeping &&
+        if item.floating && !item.state.concealed && !item.sleeping && !obs.sleeping &&
             m.screen(item.page).is_some() && m.desks[item.page - 1].zoomed != item.id {
             m.clients[pos].home = obs.frame
         }
@@ -92,6 +103,7 @@ pub fn Model.transfer(mut m: Model, id: u64, page: u64, follow: bool) -> bool {
     let .Some(i) = m.index(id) else { return false }
     if !m.has_page(page) || m.clients[i].sleeping { return false }
     if m.clients[i].page == page { return true }
+    if m.clients[i].state.layer >= STASHED { clear_layer(mut m.clients[i]) }
     let client = detach(mut m, i)
     admit(mut m, Client { page, ..client }, true)
     if follow || !m.policy.aero || page != m.session.current || m.focused() == 0 {
@@ -109,6 +121,7 @@ pub fn Model.toggle_float(mut m: Model, id: u64) -> bool {
     // the leaf, its weight and its split in place while it is floating.
     let was_floating = m.clients[i].floating
     let page = m.clients[i].page
+    m.clients[i].state.layer = 0
     m.clients[i].floating = !was_floating
     m.clients[i].snap = SnapState {}
     if m.desks[page - 1].zoomed == id { m.desks[page - 1].zoomed = 0 }
@@ -126,12 +139,14 @@ priv fn swap_occupants(mut m: Model, source: u64, target: u64, focused: u64) -> 
     let a = m.clients[i].clone()
     let b = m.clients[j].clone()
     if a.page != b.page || a.floating || b.floating || a.sleeping || b.sleeping { return false }
+    m.clients[i].state = b.state
     m.clients[i].id = b.id
     m.clients[i].app = b.app
     m.clients[i].recency = b.recency
     m.clients[i].home = b.home
     m.clients[i].min_width = b.min_width
     m.clients[i].min_height = b.min_height
+    m.clients[j].state = a.state
     m.clients[j].id = a.id
     m.clients[j].app = a.app
     m.clients[j].recency = a.recency
@@ -149,7 +164,7 @@ pub fn Model.neighbor(m: Model, direction: Direction, tiled_only: bool) -> Optio
     let best: Option<u64> = .None
     let score = std.i64.MAX
     for client in m.clients {
-        if client.page != origin.page || client.id == origin.id || client.sleeping { continue }
+        if client.page != origin.page || client.id == origin.id || client.sleeping || client.state.concealed { continue }
         if tiled_only && client.floating { continue }
         if origin.frame.score(client.frame, direction) is .Some(value) && value < score {
             score = value

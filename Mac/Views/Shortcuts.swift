@@ -72,6 +72,18 @@ struct ShortcutList: View {
                     }
                 }
             }
+            if controller.input.keymap == .omarchy {
+                Toggle(
+                    "Hold ⌃⌘ to drag, right-drag to resize, or scroll through workspaces",
+                    isOn: Binding(
+                        get: { controller.input.gestures != false },
+                        set: { enabled in
+                            do { try controller.changeSnapping { $0.gestures = enabled } } catch {
+                                controller.notify(error.localizedDescription)
+                            }
+                        })
+                ).toggleStyle(.switch).controlSize(.small)
+            }
             if let message = controller.aero?.warnings.first {
                 Label(message, systemImage: "exclamationmark.circle").foregroundStyle(Ink.muted).lineLimit(1)
             }
@@ -127,7 +139,9 @@ private struct ShortcutRow: View {
     let controller: Controller
     let binding: Shortcut
     @State private var hovered = false
-    private var snap: Bool { binding.command.hasPrefix("snap ") }
+    private var snap: Bool {
+        binding.command.hasPrefix("snap ") && !controller.primaryShortcuts.contains(binding)
+    }
     private var isRecording: Bool { controller.recording == binding.command }
 
     var body: some View {

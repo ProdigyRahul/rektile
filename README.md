@@ -21,6 +21,8 @@ The local builds are ad hoc signed. They have no notarization ticket. For a buil
 
 Choose a profile under **Shortcuts → Keymap**. Raktile uses nine workspaces by default. The [AeroSpace reference](docs/reference/AeroSpace.md) covers all 85 stock bindings, named workspaces, import limits and the CLI. Use your own TOML file with **My AeroSpace config**. Changes to Raktile never rewrite that file.
 
+The optional [Omarchy for Mac profile](docs/reference/Omarchy.md) maps Super to Control–Command and adds groups, a scratchpad, pinning, a scrolling layout and modifier drags.
+
 **Settings → Snapping** offers a searchable [Rectangle and Spectacle catalog](docs/reference/Rectangle.md). Keep the active keymap, add compatible Rectangle keys or switch to manual placement. The first snap preserves the old window state. Dragging to screen edges is opt-in.
 
 ## Keyboard controls

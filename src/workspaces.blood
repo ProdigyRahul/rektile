@@ -51,6 +51,7 @@ pub fn Model.closest(m: Model, frame: Rect) -> u64 {
 pub fn Model.focus(mut m: Model, id: u64) -> bool {
     let .Some(i) = m.index(id) else { return false }
     if m.clients[i].sleeping { return false }
+    if m.clients[i].state.layer == STASHED { return summon_scratch(mut m, id) }
     let page = m.clients[i].page
     if m.session.current == page && m.focused() != id { remember(mut m) }
     m.activate(page)
@@ -71,7 +72,7 @@ pub fn Model.repair(mut m: Model) {
         let first = 0u64
         let last = 0u64
         let found = for client in m.clients {
-            if client.page != page || client.sleeping { continue }
+            if client.page != page || client.sleeping || client.state.layer == STASHED { continue }
             if first == 0 || client.recency > last { first = client.id; last = client.recency }
             if client.id == focused { break true }
         } else { false }
@@ -86,7 +87,7 @@ pub fn Model.indices(m: Model, page: u64, include_floating: bool) -> Vec<u64> {
     let result: Vec<u64> = []
     for i in 0..m.clients.len() {
         let client = m.clients[i]
-        if client.page == page && !client.sleeping && (include_floating || !client.floating) {
+        if client.page == page && !client.sleeping && client.state.layer != STASHED && (include_floating || !client.floating) {
             result.push(i)
         }
     }
@@ -95,6 +96,7 @@ pub fn Model.indices(m: Model, page: u64, include_floating: bool) -> Vec<u64> {
 
 pub fn Model.arrange(mut m: Model) {
     normalize_tree(mut m)
+    for client in mut m.clients { client.state.concealed = client.state.layer == STASHED }
     m.repair()
     for si in 0..m.screens.len() {
         let screen = m.screens[si]
@@ -103,20 +105,29 @@ pub fn Model.arrange(mut m: Model) {
         let ids = m.indices(screen.page, false)
         let box = reserved(m, screen.page, canvas(m, screen, ids.len() <= 1), 0).area
         let tree = m.policy.aero && tree_style(desk.layout)
-        if tree && plan_group(mut m, screen.page, 0, box, 0) {
+        if desk.scrolling {
+            plan_strip(mut m, screen.page, box)
+            m.desks[screen.page - 1].effective = 2
+        } else if tree && plan_group(mut m, screen.page, 0, box, 0) {
             m.desks[screen.page - 1].effective = desk.layout
         } else {
             let tiles = [m.clients[i].clone() for i in ids]
             let fallback = if tree { Desk { layout: 4, ..desk } } else { desk }
             let (plan, effective) = fit(box, fallback, tiles, m.session.gap)
             m.desks[screen.page - 1].effective = effective
-            for i in 0..ids.len() { m.clients[ids[i]].frame = plan[i] }
+            for i in 0..ids.len() {
+                m.clients[ids[i]].frame = plan[i]
+                m.clients[ids[i]].state.concealed = false
+            }
         }
         for client in mut m.clients {
             if client.page != screen.page || client.sleeping { continue }
             if client.floating {
                 let untouched = m.policy.manual && client.snap.page == 0 && client.home.intersection(screen.area) > 0
                 client.frame = if untouched { client.home } else { client.home.inside(screen.area) }
+            }
+            if client.state.pseudo && !client.floating {
+                client.frame = centered(client.frame, client.home.w, client.home.h, false)
             }
             if client.id == desk.zoomed { client.frame = if desk.no_outer { screen.area } else { box } }
         }

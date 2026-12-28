@@ -255,7 +255,7 @@ actor WindowServer {
         let corner = CGPoint(x: edge.bounds.maxX - 1, y: edge.bounds.maxY - 1)
         let visible = model.visiblePages
         let active = model.tiles.filter { !$0.sleeping }
-        let hidden = active.filter { !visible.contains($0.page) }
+        let hidden = active.filter { !visible.contains($0.page) || $0.state.concealed }
         let parkedBefore = entries.values.compactMap(\.parked)
         let newMarkers = hidden.compactMap { tile -> ParkedFrame? in
             guard let entry = entries[tile.id], entry.parked == nil else { return nil }
@@ -272,7 +272,7 @@ actor WindowServer {
             guard let entry = entries[tile.id] else { continue }
             if !hide(entry, corner: corner, displays: displays) { report.refused.insert(entry.owner.name) }
         }
-        for tile in active where visible.contains(tile.page) {
+        for tile in active where visible.contains(tile.page) && !tile.state.concealed {
             guard let entry = entries[tile.id] else { continue }
             if !show(entry, at: tile.frame.rect) {
                 report.refused.insert(entry.owner.name)
