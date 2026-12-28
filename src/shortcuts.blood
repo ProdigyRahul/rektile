@@ -31,6 +31,14 @@ pub fn defaults(modifier: str) -> Vec<Shortcut> {
     }
     result.push(Shortcut { group: "Move", title: "Float or tile", command: "float", keys: "$modifier+space" })
     result.push(Shortcut { group: "Move", title: "Zoom or restore", command: "zoom", keys: "$modifier+f" })
+    result.push(Shortcut { group: "Move", title: "Make main window", command: "promote", keys: "$modifier+shift+return" })
+    for dir in directions {
+        result.push(Shortcut { group: "Move", title: "Join $dir", command: "join $dir", keys: "off" })
+    }
+    for code in 0..LAYOUT_COUNT {
+        let layout = Layout.from_code(code).name()
+        result.push(Shortcut { group: "Layout", title: "Use $layout layout", command: "layout $layout", keys: "off" })
+    }
     result.push(Shortcut { group: "Layout", title: "Cycle layouts", command: "cycle", keys: "$modifier+slash" })
     result.push(Shortcut { group: "Layout", title: "Rotate layout", command: "rotate", keys: "$modifier+r" })
     result.push(Shortcut { group: "Layout", title: "Split to the right", command: "split right", keys: "$modifier+backslash" })
@@ -47,6 +55,7 @@ pub fn defaults(modifier: str) -> Vec<Shortcut> {
         result.push(Shortcut { group: "Workspaces", title: "Workspace $n", command: "workspace $n", keys: "$modifier+$n" })
         result.push(Shortcut { group: "Workspaces", title: "Send to workspace $n", command: "send $n", keys: "$modifier+shift+$n" })
     }
+    result.push(Shortcut { group: "Raktile", title: "Quick actions", command: "palette", keys: "$modifier+p" })
     result.push(Shortcut { group: "Raktile", title: "Show Raktile", command: "show", keys: "$modifier+return" })
     result.push(Shortcut { group: "Raktile", title: "Pause and restore windows", command: "pause", keys: "$modifier+shift+p" })
     result
@@ -111,8 +120,10 @@ priv fn resolve_shortcuts(modifier: str, bindings: [Binding]) -> Vec<Shortcut> f
         shortcuts[i].keys = move keys
     }
     let used: Map<str, str> = Map.new()
-    for shortcut in shortcuts {
+    for shortcut in mut shortcuts {
         if shortcut.keys == "off" { continue }
+        let .Some(normal) = canonical_keys(shortcut.keys) else { fail .Invalid("Invalid default shortcut.") }
+        shortcut.keys = move normal
         if used.get_view(shortcut.keys) is .Some(other) {
             fail .Invalid("${shortcut.title} and $other use the same shortcut.")
         }

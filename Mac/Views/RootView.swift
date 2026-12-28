@@ -140,6 +140,8 @@ private struct WorkspaceView: View {
                 }.frame(width: 235).padding(16)
             }
             Spacer()
+            SymbolButton(symbol: "magnifyingglass", title: "Quick actions") { controller.perform("palette") }
+                .padding(.trailing, 6)
             SymbolButton(symbol: "arrow.uturn.backward", title: "Undo") { controller.perform("undo") }
                 .disabled(!controller.history.canUndo)
             SymbolButton(symbol: "arrow.uturn.forward", title: "Redo") { controller.perform("redo") }

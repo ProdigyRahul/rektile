@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var controller: Controller?
     private var window: ControlWindow?
     private var menu: StatusMenu?
+    private var quickPanel: QuickPanel?
     private var terminating = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -80,6 +81,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let menu = StatusMenu(manager: manager)
             self.menu = menu
             manager.onShow = { [weak self] in self?.showWindow() }
+            manager.onPalette = { [weak self, weak manager] in
+                guard let self, let manager else { return }
+                if self.quickPanel?.isVisible == true {
+                    self.quickPanel?.orderOut(nil)
+                    return
+                }
+                let panel = QuickPanel(controller: manager)
+                self.quickPanel = panel
+                panel.present()
+            }
             manager.onChange = { [weak menu] in menu?.refresh() }
             installApplicationMenu()
             let autoStart =

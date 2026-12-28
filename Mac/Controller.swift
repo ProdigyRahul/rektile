@@ -24,6 +24,7 @@ final class Controller {
     var message: String?
     var recording: String?
     var onShow: (() -> Void)?
+    var onPalette: (() -> Void)?
     var onChange: (() -> Void)?
 
     var isLive: Bool { mode == .live }
@@ -154,6 +155,9 @@ final class Controller {
 
     func dispatch(_ action: String, activate: Bool) throws {
         switch action {
+        case "palette":
+            onPalette?()
+            return
         case "show":
             onShow?()
             return

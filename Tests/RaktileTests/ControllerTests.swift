@@ -1,0 +1,82 @@
+import Foundation
+import Testing
+
+@testable import Raktile
+
+@MainActor
+struct ControllerTests {
+    @Test func previewTracksEditsWithoutRealWindows() throws {
+        let app = try Controller(persistent: false)
+        #expect(app.mode == .preview)
+        #expect(app.engine.visibleTiles.count == 3)
+        app.selectWorkspace(7)
+        #expect(app.engine.visibleTiles.isEmpty)
+        app.changePreviewCount(1)
+        #expect(app.engine.visibleTiles.count == 1)
+        try app.dispatch("layout grid", activate: false)
+        try app.dispatch("undo", activate: false)
+        #expect(app.engine.arrangement == .tall)
+        try app.dispatch("redo", activate: false)
+        #expect(app.engine.arrangement == .grid)
+        app.changePreviewCount(-1)
+        #expect(app.engine.visibleTiles.isEmpty)
+        #expect(!app.history.canUndo)
+        #expect(!app.history.canRedo)
+    }
+
+    @Test func oneUndoForAnEntireDrag() throws {
+        let app = try Controller(persistent: false)
+        let initialGap = app.engine.session.gap
+        app.beginChange()
+        for n in 14...23 { try app.dispatch("gap \(n)", activate: false) }
+        app.endChange()
+        #expect(app.config.gap == 23)
+        try app.dispatch("undo", activate: false)
+        #expect(app.config.gap == initialGap)
+        #expect(!app.history.canUndo)
+        try app.dispatch("margin 17", activate: false)
+        #expect(!app.history.canRedo)
+    }
+
+    @Test func quickActionsFilterAndWrap() throws {
+        let app = try Controller(persistent: false)
+        let picker = ActionSearch(app)
+        #expect(picker.selected?.title == "Safari")
+        picker.query = "terminal"
+        #expect(picker.selected?.command == "raise 2")
+        picker.query = "layout GRID"
+        #expect(picker.selected?.command == "layout grid")
+        picker.query = "Join"
+        #expect(picker.filtered.count == 4)
+        picker.advance(-1)
+        #expect(picker.selected?.command == "join right")
+        picker.advance(1)
+        #expect(picker.selected?.command == "join left")
+        picker.query = "No matches for me"
+        picker.advance(-1)
+        #expect(picker.selected == nil)
+        #expect(Set(picker.items.map(\.id)).count == picker.items.count)
+    }
+
+    @Test func invalidConfigIsPreservedUntilItIsFixed() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = SettingsStore(directory: directory)
+        let defaults = try ResolvedSettings.defaults().config
+        try store.save(defaults)
+        let app = try Controller(store: store, support: directory)
+        let invalid = Data(#"{"smart":"yes"}"#.utf8)
+        try invalid.write(to: store.url)
+        #expect(throws: SettingsError.self) { try app.reload() }
+        app.perform("gap 16")
+        app.flush()
+        #expect(try Data(contentsOf: store.url) == invalid)
+        var valid = defaults
+        valid.gap = 24
+        try store.save(valid)
+        try app.reload()
+        #expect(!app.unreadableSettings)
+        #expect(app.engine.session.gap == 24)
+        #expect(app.engine.tiles.count == 8)
+    }
+}

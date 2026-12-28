@@ -131,6 +131,13 @@ priv fn execute(mut m: Model, cmd: Command) -> bool {
             if cmd is .Move(_) { return m.exchange(focused, target) }
             return m.focus(target)
         }
+        .Join(direction) => return join(mut m, direction)
+        .Promote => {
+            let ids = m.indices(page, false)
+            if ids.is_empty() { return false }
+            let first = m.clients[ids[0]].id
+            return m.exchange(focused, first)
+        }
         .CycleFocus(forward) => return m.cycle_focus(forward)
         .Raise(id) => return m.focus(id)
         .Swap { source, target } => return m.exchange(source, target)

@@ -5,10 +5,11 @@ test "valid preferences expand all presets into distinct, executable commands" {
         let source = std.json.encode(Config { modifier: modifier.clone() })
         let settings = preferences(source)?
         assert settings.config.workspaces.len() == WORKSPACES
-        assert settings.shortcuts.len() == 44
+        assert settings.shortcuts.len() == 57
         for shortcut in settings.shortcuts {
             assert is_remote(shortcut.command)
-            assert shortcut.keys.starts_with(modifier)
+            if shortcut.keys == "off" { continue }
+            for key in modifier.split("+") { assert shortcut.keys.contains(key) }
             assert canonical_keys(shortcut.keys).is_some()
         }
     }
@@ -48,4 +49,9 @@ test "preview rejects malformed and pathological sizes" {
     assert preview(["preview", "grid", "1025"]).is_none()
     assert preview(["preview", "columns", "2", "0", "10"]).is_none()
     assert preview(["preview", "tall", "1"]) == .Some(r#"[{"x":12,"y":12,"w":1416,"h":876}]"#)
+}
+
+test "modifier order cannot hide a shortcut collision" {
+    let bad = r#"{"modifier":"ctrl+cmd","bindings":[{"command":"zoom","keys":"cmd+ctrl+shift+h"}]}"#
+    assert (try preferences(bad)).is_err()
 }

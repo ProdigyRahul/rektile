@@ -4,10 +4,11 @@ priv const HELP: str = """
 Usage
   raktile preview LAYOUT COUNT [WIDTH HEIGHT]
   raktile check-config PATH | default-config
-  raktile status | windows | show | reload | pause | resume | undo | redo
+  raktile status | windows | show | palette | reload | pause | resume | undo | redo
   raktile layout tall|wide|columns|rows|grid|split|accordion
   raktile focus left|down|up|right|next|prev
-  raktile move left|down|up|right
+  raktile move|join left|down|up|right
+  raktile promote
   raktile workspace|send|follow 1..9|next|prev|back|next-screen|prev-screen
   raktile split right|down|auto
   raktile cycle | rotate | grow | shrink | balance | float | zoom
@@ -36,7 +37,7 @@ priv fn preview(args: Vec<str>) -> Option<str> {
 
 priv fn is_remote(command: str) -> bool {
     match command {
-        "status" | "windows" | "reload" | "show" | "pause" | "resume" | "undo" | "redo" => true
+        "status" | "windows" | "palette" | "reload" | "show" | "pause" | "resume" | "undo" | "redo" => true
         _ => parse(command).is_some()
     }
 }

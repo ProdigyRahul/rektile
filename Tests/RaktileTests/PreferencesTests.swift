@@ -28,10 +28,10 @@ import Testing
 
 @Test func mapsEveryBloodShortcutToAPhysicalKey() throws {
     let shortcuts = try ResolvedSettings.defaults().shortcuts
-    #expect(shortcuts.count == 44)
+    #expect(shortcuts.count == 57)
     let chords = shortcuts.compactMap { Chord($0.keys) }
-    #expect(chords.count == shortcuts.count)
-    #expect(Set(chords).count == shortcuts.count)
+    #expect(chords.count == 46)
+    #expect(Set(chords).count == chords.count)
     #expect(Chord(keyCode: 4, flags: [.control, .option])?.name == "ctrl+alt+h")
     #expect(Chord("alt+shift+1")?.display == "⌥⇧1")
     #expect(Chord(keyCode: 4, flags: [.shift]) == nil)

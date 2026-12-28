@@ -186,7 +186,7 @@ test "random action sequences keep window identity, focus and screens valid" (se
     let m = fixture(7)
     let commands = ["zoom", "float", "cycle", "focus prev", "focus next", "balance", "grow", "shrink",
         "send next", "workspace next", "workspace prev", "workspace back", "follow 2", "follow 1", "rotate",
-        "split right", "split down", "move left", "move up", "focus right", "place 2 1", "raise 3", "layout grid"]
+        "split right", "split down", "move left", "move up", "focus right", "place 2 1", "raise 3", "layout grid", "join left", "join down", "promote"]
     let state = seed % 2147483646 + 1
     for _ in 0..120 {
         state = state * 48271 % 2147483647
@@ -220,4 +220,25 @@ test "retile restores the previous split and occupant" {
     assert run_cmd(mut m, "float")
     assert run_cmd(mut m, "float")
     assert m.clients == before
+}
+
+test "join creates an independent pair and keeps focus" {
+    let m = fixture(3)
+    assert run_cmd(mut m, "layout columns")
+    assert run_cmd(mut m, "join right")
+    assert m.desks[0].layout == Layout.Split.code()
+    assert m.focused() == 1
+    assert m.clients[0].id == 1
+    assert m.clients[1].id == 2
+    assert m.clients[0].frame.h == m.clients[1].frame.h
+    assert m.clients[2].frame.w > m.clients[0].frame.w
+    let before = m.clients[2].frame
+    assert run_cmd(mut m, "rotate")
+    assert m.clients[0].frame.y < m.clients[1].frame.y
+    assert m.clients[0].frame.w == m.clients[1].frame.w
+    assert m.clients[2].frame == before
+    assert run_cmd(mut m, "raise 3")
+    assert run_cmd(mut m, "promote")
+    assert m.clients[0].id == 3
+    assert m.focused() == 3
 }

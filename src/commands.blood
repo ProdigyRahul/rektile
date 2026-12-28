@@ -17,6 +17,8 @@ pub enum Command {
     Follow(Destination)
     Focus(Direction)
     Move(Direction)
+    Join(Direction)
+    Promote
     CycleFocus(bool)
     Raise(u64)
     Swap { source: u64, target: u64 }
@@ -61,6 +63,7 @@ priv fn direction(s: str) -> Option<Direction> {
 
 priv fn single(verb: str) -> Option<Command> {
     match verb {
+        "promote" => .Some(.Promote)
         "cycle" => .Some(.Cycle)
         "rotate" => .Some(.Rotate)
         "float" => .Some(.Float)
@@ -84,9 +87,10 @@ priv fn with_value(verb: str, s: str) -> Option<Command> {
             if verb == "follow" { return .Some(.Follow(dest)) }
             .Some(.Workspace(dest))
         }
-        "focus" | "move" => {
+        "focus" | "move" | "join" => {
             if verb == "focus" && (s == "next" || s == "prev") { return .Some(.CycleFocus(s == "next")) }
             let .Some(d) = direction(s) else { return .None }
+            if verb == "join" { return .Some(.Join(d)) }
             if verb == "focus" { .Some(.Focus(d)) } else { .Some(.Move(d)) }
         }
         "raise" => {

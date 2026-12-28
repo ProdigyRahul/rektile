@@ -34,6 +34,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        item("Quick actions…", "palette", symbol: "magnifyingglass", in: menu)
         item("Show Raktile", "show", symbol: "macwindow", in: menu)
         if manager.isLive {
             item("Pause and restore windows", "pause", symbol: "pause", in: menu)

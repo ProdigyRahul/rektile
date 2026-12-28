@@ -149,3 +149,25 @@ pub fn Model.cycle_focus(mut m: Model, forward: bool) -> bool {
     let selected = m.clients[ids[cycle_index(slot, ids.len(), forward)]].id
     m.focus(selected)
 }
+
+/// Move the focused leaf under the neighboring leaf's parent and split
+/// that slot in two. Preserve all dividers outside the two affected paths.
+priv fn join(mut m: Model, direction: Direction) -> bool {
+    let focused = m.focused()
+    let .Some(i) = m.index(focused) else { return false }
+    if m.clients[i].floating { return false }
+    let .Some(other) = m.neighbor(direction, true) else { return false }
+    let source = detach(mut m, i)
+    let .Some(target) = m.index(other) else { return false }
+    let axis = if direction is .Left | .Right { 1u64 } else { 2u64 }
+    let divider = next_cut(mut m, axis)
+    if direction is .Right | .Down {
+        let parent = m.clients[target].cut
+        m.clients[target].cut = divider
+        m.clients.insert(target, Client { cut: parent, ..source }) ?? ()
+    } else {
+        m.clients.insert(target + 1, Client { cut: divider, ..source }) ?? ()
+    }
+    set_layout(mut m, Layout.Split.code())
+    m.focus(focused)
+}
