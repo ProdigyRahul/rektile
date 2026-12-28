@@ -28,6 +28,29 @@ struct ControllerTests {
         #expect(preview.mode == .preview && preview.permissionTask == nil)
     }
 
+    @Test func repeatedGeometryDoesNotMergeUndoStepsOrMutateHistory() throws {
+        let app = try Controller(persistent: false)
+        try app.selectProfile(.aerospace)
+        let initial = app.engine.tiles.map { $0.frame.rect }
+        for step in 0..<42 {
+            try app.dispatch(step.isMultiple(of: 2) ? "layout v_tiles" : "layout h_tiles", activate: false)
+        }
+        #expect(app.engine.tiles.map { $0.frame.rect } == initial)
+        for step in 0..<40 {
+            try app.dispatch("undo", activate: false)
+            #expect(app.engine.arrangement == (step.isMultiple(of: 2) ? .rows : .columns))
+        }
+        #expect(!app.history.canUndo)
+        for _ in 0..<40 { try app.dispatch("redo", activate: false) }
+        #expect(!app.history.canRedo)
+        #expect(app.engine.tiles.map { $0.frame.rect } == initial)
+        try app.dispatch("layout floating", activate: false)
+        #expect(app.engine.selectedTile?.floating == true)
+        try app.dispatch("undo", activate: false)
+        #expect(app.engine.selectedTile?.floating == false)
+        #expect(app.engine.tiles.map { $0.frame.rect } == initial)
+    }
+
     @Test func previewTracksEditsWithoutRealWindows() throws {
         let app = try Controller(persistent: false)
         #expect(app.mode == .preview)

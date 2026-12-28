@@ -1,10 +1,38 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import os
 
-/// AX objects never leave this actor. A slow target app cannot block
-/// rendering, keyboard shortcuts or the menu bar.
+/// AX observers can deliver multiple events before a single placement
+/// returns. Only compare identity while a verified write is in progress.
+/// The lock never spans IPC. All AX reads and writes stay on WindowServer.
+final class FrameWrites: Sendable {
+    private let active = OSAllocatedUnfairLock<AXUIElement?>(uncheckedState: nil)
+
+    func set(_ element: AXUIElement?) {
+        active.withLockUnchecked { $0 = element }
+    }
+
+    func contains(_ element: AXUIElement) -> Bool {
+        active.withLockUnchecked { current in
+            guard let current else { return false }
+            return CFEqual(current, element)
+        }
+    }
+}
+
+/// Keep all Accessibility IPC on a single serial worker so a slow
+/// target cannot block rendering, keyboard shortcuts or the menu bar.
 actor WindowServer {
+    nonisolated let writes = FrameWrites()
+    private nonisolated let queue = DispatchSerialQueue(
+        label: "app.rektile.placement", qos: .userInitiated, autoreleaseFrequency: .workItem)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+    nonisolated var placementExecutor: (any TaskExecutor)? {
+        if #available(macOS 15.4, *) { return queue }
+        return nil
+    }
+
     private final class Tracked {
         let id: UInt64
         let owner: ApplicationInfo
@@ -256,6 +284,8 @@ actor WindowServer {
             return true
         }
         if !current.approximatelyEquals(frame) {
+            writes.set(element)
+            defer { writes.set(nil) }
             entry.movedByRektile = true
             let result: WindowSnapshot
             if tiled, entry.parked == nil, let visible, visible.contains(current), visible.contains(frame),
@@ -310,10 +340,10 @@ actor WindowServer {
         let corner = CGPoint(x: edge.bounds.maxX - 1, y: max(edge.usable.minY, edge.usable.maxY - 32))
         let visible = model.visiblePages
         var hiding: [(Tracked, ParkedFrame)] = []
-        var arranging: [(Tile, Tracked)] = []
+        var arranging: [(Int, Tracked)] = []
         var resumed = false
         var reconcile = false
-        for tile in model.tiles where !tile.sleeping {
+        for (index, tile) in model.tiles.enumerated() where !tile.sleeping {
             guard let entry = entries[tile.id] else { continue }
             if visible.contains(tile.page) && !tile.state.concealed {
                 if entry.parked != nil {
@@ -322,7 +352,7 @@ actor WindowServer {
                     place(tile, entry, screens: model.screens, report: &report)
                     if entry.parked == nil { resumed = true }
                 } else {
-                    arranging.append((tile, entry))
+                    arranging.append((index, entry))
                 }
                 continue
             }
@@ -360,8 +390,8 @@ actor WindowServer {
                 report.journalWrites += 1
             } catch { report.recoveryError = true }
         }
-        for (tile, entry) in arranging {
-            place(tile, entry, screens: model.screens, report: &report)
+        for (index, entry) in arranging {
+            place(model.tiles[index], entry, screens: model.screens, report: &report)
         }
         if focus, let entry = entries[model.selected], entry.parked == nil {
             report.focusPID = entry.owner.pid

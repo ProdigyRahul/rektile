@@ -110,15 +110,15 @@ extension AXUIElement {
     func reshapeTile(_ target: CGRect, from current: CGRect, in area: CGRect) -> WindowSnapshot? {
         // Moving a full-height window down first can pin it against the
         // Dock. Shrink its height first, or move up before growth.
-        let shorter = target.height < current.height
-        if shorter && !resize(target.size) { return nil }
-        if current.origin != target.origin && !position(target.origin) { return nil }
-        if !shorter && !resize(target.size) { return nil }
-        guard let actual = snapshot() else { return nil }
+        let shrinkAtDock = target.height < current.height && target.maxY >= area.maxY - 1
+        if shrinkAtDock {
+            if resize(target.size) && current.origin != target.origin { position(target.origin) }
+        } else if current.origin == target.origin || position(target.origin) {
+            resize(target.size)
+        }
+        guard let actual = snapshot(), !actual.minimized, !actual.fullscreen else { return nil }
         if actual.rect.approximatelyEquals(target) { return actual }
-        guard !actual.minimized, !actual.fullscreen,
-            place(target, from: actual.rect, visible: area)
-        else { return nil }
+        guard place(target, from: actual.rect, visible: area) else { return nil }
         return snapshot()
     }
 

@@ -11,6 +11,7 @@ final class DesktopEvents: NSObject {
 
     private var observers: [pid_t: AXObserver] = [:]
     private var timer: Timer?
+    var writes: FrameWrites?
     var change: ((Reason) -> Void)?
     var hide: ((NSRunningApplication) -> Void)?
 
@@ -52,7 +53,7 @@ final class DesktopEvents: NSObject {
             var observer: AXObserver?
             let error = AXObserverCreate(
                 app.pid,
-                { _, _, name, context in
+                { _, element, name, context in
                     guard let context else { return }
                     let monitor = Unmanaged<DesktopEvents>.fromOpaque(context).takeUnretainedValue()
                     let event = name as String
@@ -61,6 +62,10 @@ final class DesktopEvents: NSObject {
                         case kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification:
                             monitor.change?(.focus)
                         case kAXWindowMovedNotification, kAXWindowResizedNotification:
+                            if monitor.writes?.contains(element) == true && NSEvent.pressedMouseButtons & 1 == 0
+                            {
+                                return
+                            }
                             monitor.change?(.frame)
                         default:
                             monitor.change?(.structure)

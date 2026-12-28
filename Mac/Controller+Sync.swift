@@ -183,7 +183,8 @@ extension Controller {
         // Waiting for a second main run-loop turn here also waits behind
         // menu bar rendering, which is independent of placing a window.
         let server = self.server
-        writeTask = Task.detached(priority: .userInitiated) { [weak self] in
+        writeTask = Task.detached(executorPreference: server.placementExecutor, priority: .userInitiated) {
+            [weak self] in
             guard !Task.isCancelled else { return }
             let report = await server.apply(model, displays: screens, focus: focus, frontmostOnEmpty: outgoing)
             if !Task.isCancelled { await self?.finishPlacement(report) }

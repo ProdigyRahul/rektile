@@ -17,7 +17,8 @@ struct PreviewDesktop {
     private(set) var windows = Inventory()
     private var nextID: UInt64 = 1
 
-    init() {
+    init(populated: Bool = true) {
+        guard populated else { return }
         for page: UInt64 in [1, 1, 1, 2, 2, 3, 3, 4] { add(to: page) }
         windows.active = 1
     }

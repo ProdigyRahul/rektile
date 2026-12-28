@@ -35,6 +35,12 @@ struct AccessibilityTests {
         let movable = windows.filter(\.movableWindow)
         #expect(movable.count == 3)
         let window = try #require(movable.first)
+        let echo = FrameWrites()
+        echo.set(window)
+        #expect(echo.contains(window))
+        #expect(!echo.contains(movable[1]))
+        echo.set(nil)
+        #expect(!echo.contains(window))
         let initial = try #require(window.snapshot())
         let target = CGRect(x: 100, y: 120, width: 440, height: 310)
         #expect(window.place(target, from: initial.rect))
@@ -284,6 +290,7 @@ extension AccessibilityTests {
         try #require(originals.count == 3)
         controller.start()
         try await eventually { controller.isLive && controller.engine.tiles.count == 3 }
+        #expect(controller.preview.windows.seen.isEmpty)
         await controller.writeTask?.value
         try #require(controller.conflicts.isEmpty)
         try controller.dispatch("layout grid", activate: false)

@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.10 · 28 December 2026
+
+- Combine frame notifications and ignore echoes only for the specific window being positioned. Continue handling mouse drags, focus, display changes and other windows.
+- Reshape tiles with fewer intermediate moves. Check the measured frame, retain the fallback for clamped windows and shrink before moving down to the Dock edge.
+- Use one serial Accessibility queue, load the unbound snapping catalog on demand, release preview state when tiling begins and avoid clearing unused settings buffers.
+
 ## 0.4.9 · 28 December 2026
 
 - Keep a newer macOS application switch from being undone by a previous window placement.
