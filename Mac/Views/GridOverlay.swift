@@ -161,6 +161,7 @@ struct GridOverlay: View {
 final class GridPanel: NSPanel {
     private weak var controller: Controller?
     let selection: GridSelection
+    var onDismiss: (() -> Void)?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
@@ -191,6 +192,13 @@ final class GridPanel: NSPanel {
             center()
         }
         makeKeyAndOrderFront(nil)
+    }
+
+    override func orderOut(_ sender: Any?) {
+        let dismiss = onDismiss
+        onDismiss = nil
+        super.orderOut(sender)
+        dismiss?()
     }
 
     override func resignKey() {

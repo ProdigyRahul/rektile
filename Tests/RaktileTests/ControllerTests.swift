@@ -101,3 +101,28 @@ extension ControllerTests {
         #expect(app.config.gap == defaults.gap)
     }
 }
+
+extension ControllerTests {
+    @Test func quickSearchIndexesRepeatedAppsKeysAndAccents() throws {
+        let app = try Controller(persistent: false)
+        for id in [1, 2, 4] as [UInt64] {
+            app.labels[id] = WindowLabel(id: id, name: "Café", bundleID: "org.example.Cafe", pid: 0)
+        }
+        let search = ActionSearch(app)
+        search.query = " cafe  "
+        #expect(search.filtered.map(\.title) == ["Café 1", "Café 2", "Café"])
+        search.advance(1)
+        #expect(search.selected?.command == "raise 2")
+        search.query = "cafe  workspace 2"
+        #expect(search.selection == 0)
+        #expect(search.filtered.map(\.command) == ["raise 2", "raise 4"])
+        search.query = "⌃⌥H"
+        #expect(search.filtered.contains { $0.command == "focus left" })
+        search.query = "   "
+        #expect(search.filtered == search.items)
+        search.query = "missing query field"
+        #expect(search.selected == nil)
+        search.advance(-1)
+        #expect(search.selection == 0)
+    }
+}

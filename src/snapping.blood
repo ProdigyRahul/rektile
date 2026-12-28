@@ -65,6 +65,7 @@ priv fn snap_group(mut m: Model, page: u64, selected: u64, c: Canvas, code: u64,
     let app = m.clients[selected].app
     let ids: Vec<u64> = []
     for i in m.indices(page, true) {
+        if m.clients[i].state.concealed { continue }
         if (code == 131 || code == 132) && (m.clients[i].app != app || (app == 0 && i != selected)) { continue }
         if m.clients[i].snap.code == 129 || m.clients[i].snap.code == 130 { continue }
         ids.push(i)
@@ -76,25 +77,18 @@ priv fn snap_group(mut m: Model, page: u64, selected: u64, c: Canvas, code: u64,
         for id in stacked { let _ = restore_snap(mut m, id) }
         return true
     }
+    if code == 125 || code == 126 {
+        let targets = balanced_grid(m, ids, c, code == 126, turns)
+        for j in 0..n { stage_snap(mut m, ids[j], code, turns, targets[j]) }
+        return true
+    }
     let cols = grid_count(n)
-    let maximum = if code == 125 { m.policy.snap.row_limit } else { m.policy.snap.column_limit }
-    let groups = group_counts(n, turns, maximum)
-    let band = 0u64
-    let start = 0u64
     for j in 0..n {
         let i = ids[j]
         let current = m.clients[i].frame.inside(c.area)
         let result = match code {
             52 => Rect { x: c.area.x + (c.area.x + c.area.w - current.x - current.w), ..current }
             124 | 132 => c.cell(j, cols, 1 + (n - 1) / cols)
-            125 | 126 => {
-                let count = n / groups + (if band < n % groups { 1 } else { 0 })
-                let local = j - start
-                let target = if code == 125 { c.section(local, band, 1, 1, count, groups) }
-                    else { c.section(band, local, 1, 1, groups, count) }
-                if local + 1 == count { band += 1; start = j + 1 }
-                target
-            }
             127 | 128 | 131 => {
                 let offset = if code == 128 { 0i64 } else { j.to_i64() * 30 }
                 let frame = if code == 131 { m.clients[selected].frame.inside(c.area) } else { current }
@@ -136,6 +130,7 @@ priv fn cycle_stack(mut m: Model, i: u64, forward: bool) -> bool {
     let ids: Vec<u64> = []
     let frame = m.clients[i].frame
     for j in m.indices(m.clients[i].page, true) {
+        if m.clients[j].state.concealed { continue }
         let r = m.clients[j].frame
         if m.policy.snap.same_size && (distance(frame.w, r.w) > 24 || distance(frame.h, r.h) > 24) { continue }
         if distance(frame.x, r.x) <= 2 && distance(frame.y, r.y) <= 2 { ids.push(j) }

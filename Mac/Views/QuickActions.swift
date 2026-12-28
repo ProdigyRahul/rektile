@@ -10,28 +10,54 @@ struct ActionItem: Identifiable, Equatable {
     var icon = "arrow.right"
     var app: WindowLabel?
     var layout: Arrangement?
+    var application: InstalledApplication?
 
-    func matches(_ query: String) -> Bool {
-        let text = [title, detail, command, shortcut].joined(separator: " ")
-        return query.split(whereSeparator: \.isWhitespace).allSatisfy {
-            text.localizedStandardContains(String($0))
-        }
+    var searchText: String {
+        [title, detail, command, shortcut, Chord.labels(shortcut).joined()].joined(separator: " ").searchKey
     }
 }
 
-/// An action list is a snapshot. A disappearing window can invalidate the
-/// action, but can never silently turn it into an action on another ID.
+/// A search works over one snapshot. Changing the query recomputes its
+/// rows once. Moving the selection never reruns a string search.
 @MainActor @Observable
 final class ActionSearch {
     let items: [ActionItem]
-    var query = "" { didSet { selection = 0 } }
-    var selection = 0
-    var filtered: [ActionItem] {
-        if query.isEmpty { return items }
-        let results = items.filter { $0.matches(query) }
-        return results.filter { $0.title.localizedCaseInsensitiveHasPrefix(query) }
-            + results.filter { !$0.title.localizedCaseInsensitiveHasPrefix(query) }
+    @ObservationIgnored private var index: [String]?
+    var query = "" {
+        didSet {
+            if query != oldValue {
+                selection = 0
+                filtered = matches(query)
+            }
+        }
     }
+    var selection = 0
+    private(set) var filtered: [ActionItem]
+
+    private func matches(_ raw: String) -> [ActionItem] {
+        let key = raw.trimmingCharacters(in: .whitespacesAndNewlines).searchKey
+        if key.isEmpty { return items }
+        let words = key.split(whereSeparator: \.isWhitespace).map(String.init)
+        let text: [String]
+        if let index {
+            text = index
+        } else {
+            text = items.map(\.searchText)
+            index = text
+        }
+        var prefix: [ActionItem] = []
+        var rest: [ActionItem] = []
+        for i in items.indices {
+            if text[i].hasPrefix(key) {
+                prefix.append(items[i])
+            } else if words.allSatisfy({ text[i].contains($0) }) {
+                rest.append(items[i])
+            }
+        }
+        prefix.append(contentsOf: rest)
+        return prefix
+    }
+
     var selected: ActionItem? {
         let list = filtered
         return list.indices.contains(selection) ? list[selection] : nil
@@ -42,17 +68,38 @@ final class ActionSearch {
         let labels = controller.labels
         let shortcuts = controller.currentShortcuts
         var choices: [ActionItem] = []
+        choices.reserveCapacity(engine.tiles.count + shortcuts.count + controller.snapLayer.items.count + 12)
+        struct Family: Hashable {
+            let bundle: String
+            let workspace: UInt64
+        }
+        var counts: [Family: Int] = [:]
+        var ordinals: [Family: Int] = [:]
         let active = engine.tiles.filter { !$0.sleeping }
         let order = active.filter { $0.page == engine.page } + active.filter { $0.page != engine.page }
         for tile in order {
             guard let app = labels[tile.id] else { continue }
-            let siblings = order.filter { labels[$0.id]?.bundleID == app.bundleID && $0.page == tile.page }
-            let number = siblings.firstIndex(where: { $0.id == tile.id }) ?? 0
-            let title = siblings.count > 1 ? "\(app.name) \(number + 1)" : app.name
+            counts[Family(bundle: app.bundleID, workspace: tile.page), default: 0] += 1
+        }
+        for tile in order {
+            guard let app = labels[tile.id] else { continue }
+            let family = Family(bundle: app.bundleID, workspace: tile.page)
+            ordinals[family, default: 0] += 1
+            let title = counts[family] == 1 ? app.name : "\(app.name) \(ordinals[family] ?? 1)"
             choices.append(
                 ActionItem(
                     command: "raise \(tile.id)", title: title, detail: controller.workspaceTitle(tile.page),
                     app: app))
+        }
+        if controller.input.keymap == .omarchy {
+            let activeApps = Set(labels.values.map(\.bundleID))
+            for application in controller.installedApps where !activeApps.contains(application.bundleID) {
+                let label = WindowLabel(id: 0, name: application.name, bundleID: application.bundleID, pid: 0)
+                choices.append(
+                    ActionItem(
+                        command: "open-app " + application.bundleID, title: application.name,
+                        detail: "Open app", app: label, application: application))
+            }
         }
         for layout in Arrangement.allCases {
             let action = "layout \(layout.name)"
@@ -62,13 +109,10 @@ final class ActionSearch {
                     shortcut: shortcuts.first(where: { $0.command == action })?.keys ?? "", layout: layout))
         }
         let actions = controller.input.includesSnapKeys ? shortcuts : shortcuts + controller.snapLayer.items
+        var included = Set(choices.map(\.command))
         for item in actions {
             let action = item.command
-            if action == "palette"
-                || (action.hasPrefix("layout ") && choices.contains(where: { $0.command == action }))
-            {
-                continue
-            }
+            if action == "palette" || !included.insert(action).inserted { continue }
             if (action == "pause" && !controller.isLive) || (action == "undo" && !controller.history.canUndo)
                 || (action == "redo" && !controller.history.canRedo)
             {
@@ -91,9 +135,7 @@ final class ActionSearch {
             case "Layout": icon = "rectangle.split.2x1"
             default: icon = "macwindow"
             }
-            if !choices.contains(where: { $0.command == action }) {
-                choices.append(ActionItem(command: action, title: title, shortcut: item.keys, icon: icon))
-            }
+            choices.append(ActionItem(command: action, title: title, shortcut: item.keys, icon: icon))
         }
         choices.append(
             ActionItem(command: "new-placement", title: "Create window placement", icon: "plus.rectangle"))
@@ -101,6 +143,7 @@ final class ActionSearch {
             ActionItem(command: "capture-layout", title: "Save current layout", icon: "rectangle.3.group"))
         choices.append(ActionItem(command: "settings", title: "Settings", icon: "gearshape"))
         items = choices
+        filtered = choices
     }
 
     func advance(_ step: Int) {
@@ -111,8 +154,9 @@ final class ActionSearch {
 }
 
 extension String {
-    fileprivate func localizedCaseInsensitiveHasPrefix(_ text: String) -> Bool {
-        range(of: text, options: [.anchored, .caseInsensitive, .diacriticInsensitive], locale: .current) != nil
+    fileprivate var searchKey: String {
+        if utf8.allSatisfy({ $0 < 128 }) { return lowercased() }
+        return folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: .current)
     }
 }
 
@@ -144,7 +188,7 @@ struct QuickActions: View {
             } else {
                 ScrollViewReader { reader in
                     ScrollView {
-                        VStack(spacing: 2) {
+                        LazyVStack(spacing: 2) {
                             ForEach(Array(results.enumerated()), id: \.element.id) { index, item in
                                 Button {
                                     choose(item)
@@ -193,6 +237,7 @@ struct QuickActions: View {
 final class QuickPanel: NSPanel {
     private let search: ActionSearch
     private weak var manager: Controller?
+    var onDismiss: (() -> Void)?
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
@@ -228,6 +273,13 @@ final class QuickPanel: NSPanel {
         makeKeyAndOrderFront(nil)
     }
 
+    override func orderOut(_ sender: Any?) {
+        let dismiss = onDismiss
+        onDismiss = nil
+        super.orderOut(sender)
+        dismiss?()
+    }
+
     override func resignKey() {
         super.resignKey()
         if isVisible { orderOut(nil) }
@@ -257,7 +309,9 @@ final class QuickPanel: NSPanel {
     private func choose(_ item: ActionItem?) {
         orderOut(nil)
         guard let item, let manager else { return }
-        if item.command == "settings" {
+        if let application = item.application {
+            manager.launchSelection(application)
+        } else if item.command == "settings" {
             manager.openSettings(.general)
             manager.onShow?()
         } else if let binding = manager.currentShortcuts.first(where: { $0.command == item.command }) {

@@ -142,3 +142,33 @@ extension OmarchyTests {
                 == nil)
     }
 }
+
+extension OmarchyTests {
+    @Test func applicationChoicesUseOnlyImmediateAppsAndSessionInventory() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func makeApp(_ path: String, bundle: String) throws {
+            let contents = folder.appendingPathComponent(path).appendingPathComponent("Contents")
+            try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            let values = ["CFBundleIdentifier": bundle, "CFBundlePackageType": "APPL"]
+            try PropertyListEncoder().encode(values).write(to: contents.appendingPathComponent("Info.plist"))
+        }
+        try makeApp("Journal.app", bundle: "org.example.Journal")
+        try makeApp("Nested/Sub.app", bundle: "org.example.Sub")
+        try makeApp("Self.app", bundle: "app.raktile.mac")
+        try makeApp("Browser.app", bundle: "com.apple.Safari")
+        try FileManager.default.createSymbolicLink(
+            at: folder.appendingPathComponent("Alias.app"),
+            withDestinationURL: folder.appendingPathComponent("Nested/Sub.app"))
+        let apps = InstalledApplication.discover(in: [folder])
+        #expect(apps.map(\.name) == ["Browser", "Journal"])
+        let app = try fixture()
+        #expect(app.installedApps.isEmpty)
+        app.installedApps = apps
+        let choices = ActionSearch(app).items.compactMap(\.application)
+        #expect(choices.map(\.name) == ["Journal"])
+        try app.selectProfile(.aerospace)
+        #expect(app.installedApps.isEmpty)
+        #expect(ActionSearch(app).items.compactMap(\.application).isEmpty)
+    }
+}

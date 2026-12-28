@@ -128,3 +128,21 @@ extension QuickPanelTests {
         #expect(!manager.history.canUndo)
     }
 }
+
+extension QuickPanelTests {
+    @Test func dismissedPanelsReleaseTheirOwnerOnce() throws {
+        _ = NSApplication.shared
+        let controller = try Controller(persistent: false)
+        let quick = QuickPanel(controller: controller)
+        let grid = try GridPanel(controller: controller)
+        var dismissed = 0
+        quick.onDismiss = { dismissed += 1 }
+        grid.onDismiss = { dismissed += 1 }
+        for panel in [quick, grid] as [NSPanel] {
+            panel.orderOut(nil)
+            panel.orderOut(nil)
+            panel.close()
+        }
+        #expect(dismissed == 2)
+    }
+}

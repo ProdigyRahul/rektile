@@ -333,6 +333,13 @@ extension Controller {
             data["build"] = BuildInfo.build
             data["debug"] = BuildInfo.debug
             data["mode"] = mode.rawValue
+            if command == "status" {
+                data["accessibility"] = permissionGranted
+                data["conflicts"] = conflicts.count
+                data["workspaces"] = engine.names.count
+                data["profileWarnings"] = aero?.warnings.count ?? 0
+                data["savedLayouts"] = savedPlans.count
+            }
             data["workspace"] = aero == nil ? (engine.page as Any) : workspaceKey
             data["profile"] = input.keymap.rawValue
             data["bindingMode"] = bindingMode

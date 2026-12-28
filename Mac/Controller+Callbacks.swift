@@ -36,6 +36,7 @@ extension Controller {
 
     func trackPointer() {
         gestures.configure(self)
+        updateLauncher()
         guard isLive && aero?.focusMouse == true && desktop.controlsPointer else {
             pointerTask?.cancel()
             pointerTask = nil

@@ -1,0 +1,61 @@
+namespace raktile
+
+/// Balanced one-shot grids share the tiler's lower-bound allocator.
+/// First fit whole rows/columns, then fit the windows in each band. If
+/// the minimums are impossible, keep the user's requested equal grid.
+priv fn balanced_grid(m: Model, ids: Vec<u64>, c: Canvas, columns: bool, turns: u64) -> Vec<Rect> {
+    let n = ids.len()
+    if n == 0 { return [] }
+    let cap = if columns { m.policy.snap.column_limit } else { m.policy.snap.row_limit }
+    let groups = group_counts(n, turns, cap)
+    let clients = [m.clients[i].clone() for i in ids]
+    let plan: Vec<Rect> = Vec.with_capacity(n)
+    let bands: Vec<Band> = Vec.with_capacity(groups)
+    let start = 0u64
+    for band in 0..groups {
+        let count = n / groups + (if band < n % groups { 1 } else { 0 })
+        let limit = start + count
+        let extent = c.strip(columns, band, 1, groups)
+        let lower = max_lower(clients[start..limit], columns)
+        bands.push(Band { start, end: limit, lower, ideal: span(extent, columns) })
+        for i in 0..count {
+            let target = if columns { c.section(band, i, 1, 1, groups, count) }
+                else { c.section(i, band, 1, 1, count, groups) }
+            plan.push(target)
+        }
+        start = limit
+    }
+    if fits(plan, clients) { return plan }
+    let gap = if columns { c.across } else { c.down }
+    let inner = if columns { c.down } else { c.across }
+    if !distribute(mut bands, c.area, columns, gap) { return plan }
+    let adjusted = plan.clone()
+    for band in bands {
+        if !adjust_line(mut adjusted, band.rect, !columns, inner, clients, band) { return plan }
+    }
+    adjusted
+}
+
+/// Retry the same subdivision after a window reports a new minimum. Never
+/// add newly discovered windows or silently advance the user's cycle.
+priv fn refit_snap_grids(mut m: Model) {
+    for si in 0..m.screens.len() {
+        let screen = m.screens[si]
+        let page = screen.page
+        let ids: Vec<u64> = []
+        let code = 0u32
+        let turns = 0u32
+        for i in m.indices(page, true) {
+            let item = m.clients[i]
+            if item.state.concealed || item.snap.code == 129 || item.snap.code == 130 { continue }
+            if item.snap.code != 125 && item.snap.code != 126 { ids.clear(); break }
+            if ids.is_empty() { code = item.snap.code; turns = item.snap.turns }
+            if code != item.snap.code || turns != item.snap.turns { ids.clear(); break }
+            ids.push(i)
+        }
+        if ids.is_empty() { continue }
+        let c = reserved(m, page, snap_canvas(m, screen), 0)
+        let targets = balanced_grid(m, ids, c, code == 126, turns.to_u64())
+        for i in 0..ids.len() { m.clients[ids[i]].home = targets[i] }
+    }
+}

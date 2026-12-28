@@ -100,6 +100,7 @@ private struct General: View {
             Spacer(minLength: 0)
             Text(BuildInfo.label).font(.system(size: 12)).foregroundStyle(Ink.muted)
         }
+        .onAppear { controller.refreshLoginStatus() }
         .disabled(controller.lockedPreview)
         .toggleStyle(.switch).controlSize(.small)
         .frame(maxWidth: .infinity, alignment: .leading)

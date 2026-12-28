@@ -276,7 +276,9 @@ actor WindowServer {
             guard let entry = entries[tile.id] else { continue }
             if !show(entry, at: tile.frame.rect) {
                 report.refused.insert(entry.owner.name)
-            } else if !tile.floating && entry.learnLimits(requested: tile.frame.rect, actual: entry.last.rect) {
+            } else if (!tile.floating || tile.snap.page != 0)
+                && entry.learnLimits(requested: tile.frame.rect, actual: entry.last.rect)
+            {
                 report.limitsChanged = true
             }
         }

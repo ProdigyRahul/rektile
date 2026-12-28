@@ -163,3 +163,43 @@ test "stack size filter skips a larger window with the same origin" {
     assert m.command("snap cycle-stacked-windows")
     assert m.focused() == 3
 }
+
+test "one-shot grids refit a reported minimum without advancing the cycle" {
+    let m = snap_fixture(false)
+    assert m.command("snap tile-columns")
+    assert m.clients[0].frame.w == 300
+    let seen = [Observation { id: t.id, frame: t.frame, app: t.app,
+        min_width: if t.id == 1 { 510 } else { 0 } } for t in m.clients]
+    m.observe(seen, 1)
+    assert m.clients[0].frame.w == 510
+    assert m.clients[0].snap.turns == 0
+    let total = 0i64
+    for i in 0..4 {
+        total += m.clients[i].frame.w
+        for j in 0..i {
+            assert m.clients[i].frame.intersection(m.clients[j].frame) == 0
+        }
+    }
+    assert total == 1200
+    assert m.command("snap tile-columns")
+    assert m.clients[0].snap.turns == 1
+    assert m.clients[0].frame.h == 400
+    m.clients[0].min_height = 550
+    assert m.command("snap tile-rows")
+    assert m.clients[0].frame.h == 550
+    assert m.clients[3].frame.y + m.clients[3].frame.h == 828
+}
+
+test "swapping two occupied monitors keeps their pins on the original display" {
+    let m = snap_fixture(false)
+    assert m.command("pin --window-id 1")
+    assert m.command("move-node-to-monitor --window-id 2 2")
+    assert m.command("pin --window-id 2")
+    assert m.command("move-workspace-to-monitor 2")
+    let first = m.clients[m.index(1) ?? 1000]
+    let second = m.clients[m.index(2) ?? 1000]
+    assert m.screen(first.page) == .Some(0)
+    assert m.screen(second.page) == .Some(1)
+    assert m.screens[0].page == 2 && m.screens[1].page == 1
+    assert valid_state(m)
+}

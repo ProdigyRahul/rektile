@@ -57,8 +57,10 @@ priv fn admit(mut m: Model, move client: Client, at_root: bool) {
     m.clients.push(move item)
 }
 
-priv fn update_seen(mut m: Model, pos: u64, obs: Observation) {
+priv fn update_seen(mut m: Model, pos: u64, obs: Observation) -> bool {
     let item = m.clients[pos]
+    let refit = (item.snap.code == 125 || item.snap.code == 126) &&
+        (item.min_width != obs.min_width || item.min_height != obs.min_height)
     if item.floating && !item.state.concealed && !item.sleeping && !obs.sleeping &&
         m.screen(item.page).is_some() && m.desks[item.page - 1].zoomed != item.id {
         m.clients[pos].home = obs.frame
@@ -67,6 +69,7 @@ priv fn update_seen(mut m: Model, pos: u64, obs: Observation) {
     m.clients[pos].min_width = obs.min_width
     m.clients[pos].min_height = obs.min_height
     m.clients[pos].app = obs.app
+    refit
 }
 
 /// Reconcile a complete snapshot. Repeated observations do not change
@@ -75,12 +78,14 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
     // Most notifications describe the same identities in the same order.
     // Avoid building an ID map in that common case. Geometry and sleep
     // state still go through the ordinary update path.
+    let refit = false
     if seen.len() == m.clients.len() {
         let stable = for i in 0..seen.len() {
             if seen[i].id != m.clients[i].id { break false }
         } else { true }
         if stable {
-            for i in 0..seen.len() { update_seen(mut m, i, seen[i]) }
+            for i in 0..seen.len() { if update_seen(mut m, i, seen[i]) { refit = true } }
+            if refit { refit_snap_grids(mut m) }
             if active != 0 { let _ = m.focus(active) }
             m.arrange()
             return
@@ -97,7 +102,7 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
             continue
         }
         let obs = seen[index]
-        update_seen(mut m, pos, obs)
+        if update_seen(mut m, pos, obs) { refit = true }
     }
     for obs in seen {
         if !known.contains(obs.id) || obs.sleeping { continue }
@@ -110,6 +115,7 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
             min_width: obs.min_width, min_height: obs.min_height
         }, false)
     }
+    if refit { refit_snap_grids(mut m) }
     // A rule that assigns a new app to another desk must not steal focus.
     if active != 0 && m.index(active) is .Some(index) {
         let routed = known.contains(active) && m.screen(m.clients[index].page).is_none()

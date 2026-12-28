@@ -24,6 +24,8 @@ test "$(lipo -archs "$bundle/Contents/MacOS/Raktile")" = arm64
 helper="$bundle/Contents/Helpers/raktile"
 test "$("$helper" --version)" = "raktile $version"
 "$helper" check-config examples/config.json
+"$helper" check-aerospace "$bundle/Contents/Resources/Omarchy.toml" | grep -Fq '119 shortcuts'
+
 "$helper" check-aerospace "$bundle/Contents/Resources/AeroSpace-default.toml" | grep -Fq '85 shortcuts'
 
 "$helper" preview tall 3 | grep -Fq '"x":809,"y":455,"w":619,"h":433'

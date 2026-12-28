@@ -26,8 +26,12 @@ priv fn spare(m: Model, monitor: u64, ignore: u64) -> Option<u64> {
 }
 
 priv fn display_page(mut m: Model, i: u64, page: u64) {
+    move_pins(mut m, m.screens[i].page, page)
+    bind_page(mut m, i, page)
+}
+
+priv fn bind_page(mut m: Model, i: u64, page: u64) {
     let screen = m.screens[i]
-    move_pins(mut m, screen.page, page)
     m.screens[i].page = page
     m.desks[page - 1].owner = screen.id
     if m.desks[page - 1].automatic {
@@ -109,9 +113,16 @@ pub fn Model.relocate(mut m: Model, page: u64, monitor: u64, focus: bool) -> boo
             let .Some(other) = spare(m, index, page) else { return false }
             other
         }
-        display_page(mut m, index, replacement)
-    }
-    display_page(mut m, monitor, page)
+        // Exchange pins simultaneously. Two sequential moves through the
+        // same workspace would accidentally move both sets of pins twice.
+        for item in mut m.clients {
+            if item.state.layer != STICKY { continue }
+            if item.page == page { item.page = replacement }
+            else if item.page == displaced { item.page = page }
+        }
+        bind_page(mut m, index, replacement)
+        bind_page(mut m, monitor, page)
+    } else { display_page(mut m, monitor, page) }
     if focus || m.screen(m.session.current).is_none() { m.activate(page) }
     true
 }

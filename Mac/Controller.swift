@@ -24,7 +24,7 @@ final class Controller {
     var busy = false
     var settingsIssue: String?
     var unreadableSettings: Bool { settingsIssue != nil }
-    var startsAtLogin = SMAppService.mainApp.status == .enabled
+    var startsAtLogin = false
     var lockedPreview = false
     private(set) var isPreview = true
     var section: Section = .workspace
@@ -77,6 +77,8 @@ final class Controller {
     @ObservationIgnored var wantsFocus = false
     @ObservationIgnored var refreshInventory = true
     @ObservationIgnored var knownApps: [ApplicationInfo] = []
+    @ObservationIgnored var installedApps: [InstalledApplication] = []
+    @ObservationIgnored var catalogTask: Task<Void, Never>?
     @ObservationIgnored var isDragging = false
     var changingValue = false
     @ObservationIgnored var savedConfig: Preferences
@@ -101,7 +103,7 @@ final class Controller {
             initial = try .defaults()
             loadError = error.localizedDescription
         }
-        self.snapLayer = try SnapLayer.resolve(InputProfile(), against: initial.shortcuts)
+        self.snapLayer = SnapLayer(items: [], skipped: [])
         self.settings = initial
         self.savedConfig = initial.config
         self.engine = initial.config.makeEngine()
@@ -113,6 +115,7 @@ final class Controller {
                 settingsIssue = loadError
             }
         }
+        if snapLayer.items.isEmpty { snapLayer = try SnapLayer.resolve(input, against: initial.shortcuts) }
         try showPreview()
         self.message = loadError ?? aero?.warnings.first
         hotkeys.onBinding = { [weak self] shortcut in self?.trigger(shortcut, activate: true) }
@@ -346,6 +349,9 @@ final class Controller {
         wantsFocus = false
         refreshInventory = true
         knownApps = []
+        catalogTask?.cancel()
+        catalogTask = nil
+        installedApps = []
         permissionTask?.cancel()
         refreshTask?.cancel()
         writeTask?.cancel()
@@ -381,6 +387,10 @@ final class Controller {
     func record(_ action: String?) {
         recording = action
         if action != nil { hotkeys.stop() } else { registerShortcuts() }
+    }
+
+    func refreshLoginStatus() {
+        if persistent { startsAtLogin = SMAppService.mainApp.status == .enabled }
     }
 
     func setLogin(_ enabled: Bool) {

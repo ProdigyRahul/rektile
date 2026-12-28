@@ -128,6 +128,35 @@ struct AccessibilityTests {
             let frame = try #require(element.snapshot()?.rect)
             #expect(scanned.seen.contains { $0.frame.rect.approximatelyEquals(frame) })
         }
+
+        // A fresh manual session has no learned limits yet. One AppKit
+        // window enforces 400 pt. Allocate the remaining space to its
+        // neighbors without moving to the next repeated-press layout.
+        let placements = WindowServer(journal: journal)
+        let manual = await placements.scan(apps: [info], frontmost: nil, rules: [])
+        var grid = Engine()
+        grid.policy.manual = true
+        grid.session.margin = 0
+        grid.session.gap = 0
+        try grid.observe(manual.seen, areas: [layoutDisplay.workArea], active: manual.seen[0].id)
+        try grid.execute("snap tile-columns")
+        let firstAttempt = await placements.apply(grid, displays: [layoutDisplay], focus: false)
+        #expect(firstAttempt.limitsChanged)
+        let constrainedWindows = await placements.scan(apps: [info], frontmost: nil, rules: [])
+        try grid.observe(constrainedWindows.seen, areas: [layoutDisplay.workArea])
+        let finalAttempt = await placements.apply(grid, displays: [layoutDisplay], focus: false)
+        #expect(finalAttempt.refused.isEmpty)
+        #expect(!finalAttempt.limitsChanged)
+        let frames = grid.visibleTiles.map { $0.frame.rect }.sorted { $0.minX < $1.minX }
+        try #require(frames.count == 3)
+        #expect(frames.contains { $0.width == 400 })
+        #expect(frames[0].maxX == frames[1].minX && frames[1].maxX == frames[2].minX)
+        #expect(frames[2].maxX == area.maxX)
+        for element in movable {
+            let observed = try #require(element.snapshot()?.rect)
+            #expect(frames.contains { $0.approximatelyEquals(observed) })
+        }
+        #expect(await placements.restore().isEmpty)
     }
 }
 

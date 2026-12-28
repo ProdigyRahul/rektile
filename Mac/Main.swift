@@ -98,6 +98,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     return
                 }
                 let panel = QuickPanel(controller: manager)
+                panel.onDismiss = { [weak self, weak panel] in
+                    if self?.quickPanel === panel { self?.quickPanel = nil }
+                }
                 self.quickPanel = panel
                 panel.present()
             }
@@ -109,6 +112,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
                 do {
                     let panel = try GridPanel(controller: manager)
+                    panel.onDismiss = { [weak self, weak panel] in
+                        if self?.gridPanel === panel { self?.gridPanel = nil }
+                    }
                     self.gridPanel = panel
                     panel.present()
                 } catch { manager.notify(error.localizedDescription) }
@@ -175,6 +181,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         if controller?.recording != nil { controller?.record(nil) }
         controller?.flush()
+        if let closing = notification.object as? NSWindow, closing === window {
+            closing.contentView = nil
+            window = nil
+            WindowLabel.clearIcons()
+        }
     }
 
     func windowDidResignKey(_ notification: Notification) {

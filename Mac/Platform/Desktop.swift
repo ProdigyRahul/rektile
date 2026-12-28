@@ -56,12 +56,27 @@ struct WindowLabel: Equatable, Sendable, Identifiable {
     let bundleID: String
     let pid: pid_t
 
+    @MainActor private static let icons: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 64
+        return cache
+    }()
+
+    @MainActor static func clearIcons() { icons.removeAllObjects() }
+
     @MainActor var icon: NSImage? {
-        if pid > 0, let icon = NSRunningApplication(processIdentifier: pid)?.icon { return icon }
-        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            return NSWorkspace.shared.icon(forFile: app.path)
+        let key = "\(pid)/\(bundleID)" as NSString
+        if let cached = Self.icons.object(forKey: key) { return cached }
+        let icon: NSImage?
+        if pid > 0, let image = NSRunningApplication(processIdentifier: pid)?.icon {
+            icon = image
+        } else if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            icon = NSWorkspace.shared.icon(forFile: app.path)
+        } else {
+            icon = nil
         }
-        return nil
+        if let icon { Self.icons.setObject(icon, forKey: key) }
+        return icon
     }
 }
 

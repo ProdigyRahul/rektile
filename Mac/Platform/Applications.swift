@@ -51,3 +51,74 @@ extension Controller {
         }
     }
 }
+
+struct InstalledApplication: Sendable, Equatable {
+    let bundleID: String
+    let name: String
+    let url: URL
+
+    static var roots: [URL] {
+        let system = [
+            "/System/Applications", "/System/Applications/Utilities", "/Applications",
+            "/Applications/Utilities",
+        ]
+        .map { URL(fileURLWithPath: $0, isDirectory: true) }
+        return system + [
+            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+                "Applications", isDirectory: true)
+        ]
+    }
+
+    /// Never crawl documents or recurse into app bundles. Keep the launch
+    /// list in memory only for the duration of a live Omarchy session.
+    static func discover(in folders: [URL]) -> [Self] {
+        var result: [Self] = []
+        var known = Set<String>()
+        let files = FileManager.default
+        for folder in folders {
+            let apps =
+                (try? files.contentsOfDirectory(
+                    at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                    options: [.skipsHiddenFiles])) ?? []
+            for url in apps where url.pathExtension == "app" {
+                if Task.isCancelled { return [] }
+                guard let properties = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                    properties.isDirectory == true, properties.isSymbolicLink != true,
+                    let bundleID = Bundle(url: url)?.bundleIdentifier, !bundleID.isEmpty,
+                    !bundleID.hasPrefix("app.raktile."), known.insert(bundleID).inserted
+                else { continue }
+                result.append(
+                    Self(bundleID: bundleID, name: url.deletingPathExtension().lastPathComponent, url: url))
+            }
+        }
+        return result.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
+extension Controller {
+    func updateLauncher() {
+        catalogTask?.cancel()
+        catalogTask = nil
+        installedApps = []
+        guard isLive, input.keymap == .omarchy, desktop.registersGlobalKeys else { return }
+        let load = Task.detached(priority: .utility) {
+            InstalledApplication.discover(in: InstalledApplication.roots)
+        }
+        catalogTask = Task { [weak self] in
+            let found = await withTaskCancellationHandler(
+                operation: { await load.value }, onCancel: { load.cancel() })
+            guard let self, !Task.isCancelled, self.isLive, self.input.keymap == .omarchy else { return }
+            self.installedApps = found
+        }
+    }
+
+    func launchSelection(_ application: InstalledApplication) {
+        guard isLive, input.keymap == .omarchy, installedApps.contains(application),
+            Bundle(url: application.url)?.bundleIdentifier == application.bundleID
+        else {
+            notify("The app list changed. Reopen Quick Actions.")
+            return
+        }
+        launchApplication(at: application.url)
+    }
+}

@@ -1,5 +1,13 @@
 # Changes
 
+## 0.4.3 · 28 December 2026
+
+- Build Quick Actions from a single window inventory, cache normalized text, instantiate only visible rows and release dismissed panels.
+- Keep a bounded icon cache and defer startup-service lookup until General settings opens.
+- Add an in-memory list of installed applications to the live Omarchy launcher. Preview never opens an app.
+- Preserve pinned windows when workspaces trade displays. Respect learned minimum sizes in manual rows and columns.
+- Expose permission status, conflict counts and workspace totals in the local status reply.
+
 ## 0.4.2 · 28 December 2026
 
 - Reconcile stable snapshots without allocating a lookup map. Recover focus in a single pass over the windows and workspaces.

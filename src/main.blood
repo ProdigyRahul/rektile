@@ -1,7 +1,7 @@
 namespace raktile
 
 // The release gate compares the compiled CLI, manifest and both app bundles.
-pub const VERSION: str = "0.4.2"
+pub const VERSION: str = "0.4.3"
 
 priv const HELP: str = """
 Usage
@@ -137,6 +137,10 @@ priv fn launch_local(args: Vec<str>) -> u8
     if ok.is_some() { 0 } else { 1 }
 }
 
+priv fn quantity(n: u64, label: str) -> str {
+    if n == 1 { "1 $label" } else { "$n ${label}s" }
+}
+
 priv fn cli(args: Vec<str>) -> u8
     needs { std.sys.Process, std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Unix, std.sys.Net, std.sys.Poll, std.sys.Clock }
     fails { std.sys.IoError } {
@@ -168,7 +172,12 @@ priv fn cli(args: Vec<str>) -> u8
                     return 2
                 }
             }
-            let summary = "${profile.names.len()} workspaces, ${profile.modes.len()} modes, ${profile.shortcuts.len()} shortcuts, ${profile.pins.len()} assignments, ${profile.routes.len()} app rules"
+            let fields: Vec<str> = [
+                quantity(profile.names.len(), "workspace"), quantity(profile.modes.len(), "mode"),
+                quantity(profile.shortcuts.len(), "shortcut"), quantity(profile.pins.len(), "assignment"),
+                quantity(profile.routes.len(), "app rule")
+            ]
+            let summary = std.text.join(fields, ", ")
             std.sys.Stdio.write_out("$summary\n")?
             for warning in profile.warnings { std.sys.Stdio.eprintln(warning) }
             return 0
