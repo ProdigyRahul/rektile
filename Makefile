@@ -10,7 +10,7 @@ CLI := .build/raktile
 SWIFT_PATHS := Mac Tests Package.swift scripts/icon.swift Benchmarks/*.swift
 SWIFT_NATIVE := ./scripts/swift-native.sh
 
-.PHONY: bench-host bench-ax setup check engine native cli app debug install run preview test test-ax test-ui test-install test-release stress bench lint format verify snapshots zip release clean
+.PHONY: bench-host bench-ax bench-ui setup check engine native cli app debug install run preview test test-ax test-ui test-install test-release stress bench lint format verify snapshots zip release clean
 
 setup:
 	./scripts/setup.sh
@@ -92,6 +92,9 @@ stress:
 
 bench:
 	$(BLOOD) bench --samples 15
+
+bench-ui: $(HEADER) cli
+	RAKTILE_INTERACTION_BENCH=1 $(SWIFT_NATIVE) release test -c release -Xswiftc -DRAKTILE_TEST_BUILD --filter InteractionBenchmarks
 
 bench-host:
 	./Benchmarks/build.sh
