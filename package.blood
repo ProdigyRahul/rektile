@@ -2,8 +2,8 @@ Package {
     name: "raktile"
     version: "0.1.0"
     entry: "raktile.main"
-    caps: [.Env, .Stdio, .Net, .Clock]
+    caps: [.Fs, .Env, .Stdio, .Net, .Clock]
     toolchain: "0.0.25"
     src: "src"
-    ffi: Ffi { symbols: ["rt_step", "rt_validate"] }
+    ffi: Ffi { symbols: ["rt_step", "rt_validate", "rt_preferences"] }
 }

@@ -1,0 +1,42 @@
+namespace raktile
+
+// Measure policy separately from inter-process Accessibility latency.
+// Alternate operations and consume the result to keep the hot loop live.
+priv fn bench_windows(count: u64) -> Model {
+    let area = Rect { x: -2560, y: 25, w: 2560, h: 1380 }
+    let model = Model.new(area)
+    let windows = [Observation { id: i + 1, frame: area } for i in 0..count]
+    model.observe(windows, 1)
+    model
+}
+
+pub fn bench_layout_cycle_12(mut b: std.perf.Bencher) -> u64 {
+    let m = bench_windows(12)
+    let sum = 0u64
+    while b.step() {
+        let _ = m.apply(.Cycle)
+        sum = sum.wrapping_add(m.clients[0].frame.w.to_u64())
+    }
+    sum
+}
+
+pub fn bench_focus_12(mut b: std.perf.Bencher) -> u64 {
+    let m = bench_windows(12)
+    let sum = 0u64
+    while b.step() {
+        let _ = m.apply(.CycleFocus(true))
+        sum = sum.wrapping_add(m.focused())
+    }
+    sum
+}
+
+pub fn bench_reconcile_32(mut b: std.perf.Bencher) -> u64 {
+    let m = bench_windows(32)
+    let seen = [Observation { id: c.id, frame: c.frame } for c in m.clients]
+    let sum = 0u64
+    while b.step() {
+        m.observe(seen, (sum % 32) + 1)
+        sum = sum.wrapping_add(m.focused())
+    }
+    sum
+}

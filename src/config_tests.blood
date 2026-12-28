@@ -1,0 +1,51 @@
+namespace raktile
+
+test "valid preferences expand all presets into distinct, executable commands" {
+    for modifier in ["ctrl+alt", "ctrl+cmd", "alt"] {
+        let source = std.json.encode(Config { modifier: modifier.clone() })
+        let settings = preferences(source)?
+        assert settings.config.workspaces.len() == WORKSPACES
+        assert settings.shortcuts.len() == 44
+        for shortcut in settings.shortcuts {
+            assert is_remote(shortcut.command)
+            assert shortcut.keys.starts_with(modifier)
+            assert canonical_keys(shortcut.keys).is_some()
+        }
+    }
+}
+
+test "preferences allow app routing, names and per-command overrides" {
+    let settings = preferences(r#"{"gap":6,"workspaces":[{"name":"Code","layout":"split"}],"rules":[{"bundleID":"com.apple.Safari","workspace":3}],"bindings":[{"command":"focus left","keys":"alt+ctrl+left"},{"command":"float","keys":"off"}]}"#)?
+    assert settings.config.workspaces[0].name == "Code"
+    assert settings.config.workspaces[1].layout == "tall"
+    assert settings.config.rules[0].workspace == .Some(3)
+    assert settings.shortcuts[0].keys == "ctrl+alt+left"
+    assert settings.shortcuts[10].keys == "off"
+}
+
+test "configuration fails closed on typos, duplicate rules and shortcut collisions" {
+    for input in [
+        r#"{"margn":4}"#, r#"{"margin":-1}"#, r#"{"version":2}"#, r#"{"gap":8,"gap":9}"#,
+        r#"{"rules":[{"bundleID":"test","behavior":"ignore","workspace":3}]}"#,
+        r#"{"rules":[{"bundleID":"x"},{"bundleID":"x"}]}"#,
+        r#"{"bindings":[{"command":"focus left","keys":"alt+ctrl+j"}]}"#,
+        r#"{"bindings":[{"command":"invalid","keys":"off"}]}"#,
+        r#"{"workspaces":[{"ratio":90}]}"#, r#"{"workspaces":[{"layout":"banana"}]}"#
+    ] {
+        assert (try preferences(input)).is_err()
+    }
+}
+
+test "shortcut validation prevents bare typing keys, repeats and unknown keys" {
+    for invalid in ["x", "shift+x", "ctrl+ctrl+p", "ctrl++l", "m+cmd", "alt+EXIT", "alt+f19"] {
+        assert canonical_keys(invalid).is_none()
+    }
+    assert canonical_keys("cmd+shift+alt+right") == .Some("alt+shift+cmd+right")
+}
+
+test "preview rejects malformed and pathological sizes" {
+    assert preview(["preview", "grid", "0"]).is_none()
+    assert preview(["preview", "grid", "1025"]).is_none()
+    assert preview(["preview", "columns", "2", "0", "10"]).is_none()
+    assert preview(["preview", "tall", "1"]) == .Some(r#"[{"x":12,"y":12,"w":1416,"h":876}]"#)
+}

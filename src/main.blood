@@ -3,6 +3,7 @@ namespace raktile
 priv const HELP: str = """
 Usage
   raktile preview LAYOUT COUNT [WIDTH HEIGHT]
+  raktile check-config PATH | default-config
   raktile status | windows | show | reload | pause | resume | undo | redo
   raktile layout tall|wide|columns|rows|grid|split|accordion
   raktile focus left|down|up|right|next|prev
@@ -13,7 +14,7 @@ Usage
   raktile gap 0..64 | margin 0..64 | ratio 20..80 | smart on|off
   raktile raise ID | swap ID ID | place ID WORKSPACE
 
-Preview works offline. Other commands control the running menu bar app.
+Preview and config tools work offline. Other commands control the menu bar app.
 """
 
 priv fn preview(args: Vec<str>) -> Option<str> {
@@ -64,11 +65,35 @@ priv fn request(path: str, command: str) -> str
     reply.to_str() ?? ""
 }
 
+@derive(Copy, std.Json)
+priv struct Reply { priv ok: bool }
+
 priv fn cli(args: Vec<str>) -> u8
-    needs { std.sys.Env, std.sys.Stdio, std.sys.Unix, std.sys.Net, std.sys.Poll, std.sys.Clock }
+    needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Unix, std.sys.Net, std.sys.Poll, std.sys.Clock }
     fails { std.sys.IoError } {
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
         std.sys.Stdio.write_out(HELP)?
+        return 0
+    }
+    if args[0] == "default-config" && args.len() == 1 {
+        let .Ok(prefs) = try preferences("{}") else { return 1 }
+        let result = std.json.encode(prefs.config)
+        std.sys.Stdio.write_out("$result\n")?
+        return 0
+    }
+    if args[0] == "check-config" && args.len() == 2 {
+        let input: Option<str> = try std.sys.Fs.read_text(args[1])
+        let .Some(content) = input else {
+            std.sys.Stdio.eprintln("Cannot read the settings file as UTF-8.")
+            return 1
+        }
+        let _ = preferences(content) catch {
+            ConfigError.Invalid(message) => {
+                std.sys.Stdio.eprintln(message)
+                return 2
+            }
+        }
+        std.sys.Stdio.write_out("Settings are valid.\n")?
         return 0
     }
     if args[0] == "preview" {
@@ -101,11 +126,12 @@ priv fn cli(args: Vec<str>) -> u8
         return 1
     }
     std.sys.Stdio.write_out(result)?
-    if result.starts_with(r#"{"ok":true"#) { 0 } else { 1 }
+    let reply = std.json.decode<Reply>(result) ?? Reply { ok: false }
+    if reply.ok { 0 } else { 1 }
 }
 
 pub fn main() -> u8 fails { std.sys.IoError } {
-    provide { std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Net.Live, std.sys.Unix.Live, std.sys.Poll.Live, std.sys.Clock.Live } {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Net.Live, std.sys.Unix.Live, std.sys.Poll.Live, std.sys.Clock.Live } {
         cli(std.os.args())?
     }
 }

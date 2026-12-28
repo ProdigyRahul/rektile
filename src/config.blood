@@ -1,0 +1,110 @@
+namespace raktile
+
+pub enum ConfigError { Invalid(str) }
+
+@derive(std.Json, Eq, Show)
+@std.Json(deny_unknown_fields)
+pub struct WorkspaceConfig {
+    pub name: str = ""
+    pub layout: str = "tall"
+    pub ratio: i64 = 56
+}
+
+@derive(std.Json, Eq, Show)
+@std.Json(deny_unknown_fields)
+pub struct Rule {
+    @std.Json(rename: "bundleID")
+    pub bundle_id: str
+    pub behavior: str = "tile"
+    pub workspace: Option<u64> = .None
+}
+
+@derive(std.Json, Eq, Show)
+@std.Json(deny_unknown_fields)
+pub struct Config {
+    pub version: u64 = 1
+    pub gap: i64 = 10
+    pub margin: i64 = 12
+    pub smart: bool = false
+    pub modifier: str = "ctrl+alt"
+    pub workspaces: Vec<WorkspaceConfig> = []
+    pub rules: Vec<Rule> = []
+    pub bindings: Vec<Binding> = []
+}
+
+@derive(std.Json)
+pub struct Preferences {
+    pub config: Config
+    pub shortcuts: Vec<Shortcut>
+}
+
+priv fn validate_rules(rules: [Rule]) fails { ConfigError } {
+    if rules.len() > 256 { fail .Invalid("Use at most 256 app rules.") }
+    let ids: Set<str> = Set.new()
+    for rule in rules {
+        let bundle = rule.bundle_id
+        if bundle.is_empty() || bundle.len() > 255 || bundle.trim() != bundle || bundle.contains("\n") {
+            fail .Invalid("Each app rule needs a bundle identifier.")
+        }
+        if !ids.insert(bundle.clone()) { fail .Invalid("More than one rule for $bundle.") }
+        if rule.behavior != "tile" && rule.behavior != "float" && rule.behavior != "ignore" {
+            fail .Invalid("Choose tile, float or ignore for $bundle.")
+        }
+        if rule.workspace is .Some(n) && (!valid_page(n) || rule.behavior == "ignore") {
+            fail .Invalid("Invalid workspace rule for $bundle.")
+        }
+    }
+}
+
+/// Decode, validate and fill in any omitted desks in one operation.
+/// A broken file never partially replaces the user's active preferences.
+pub fn preferences(text: str) -> Preferences fails { ConfigError } {
+    if text.len() > 131072 { fail .Invalid("Settings exceed 128 KiB.") }
+    let config = std.json.decode<Config>(text) catch {
+        std.json.Bad { at, field, .. } => {
+            let name = field ?? "settings"
+            fail .Invalid("Invalid $name near byte $at.")
+        }
+    }
+    if config.version != 1 { fail .Invalid("Unsupported settings version.") }
+    if config.gap < 0 || config.gap > 64 || config.margin < 0 || config.margin > 64 {
+        fail .Invalid("Gap and margin must be between 0 and 64 points.")
+    }
+    if config.modifier != "ctrl+alt" && config.modifier != "alt" && config.modifier != "ctrl+cmd" {
+        fail .Invalid("Choose ctrl+alt, alt or ctrl+cmd for the modifier.")
+    }
+    if config.workspaces.len() > WORKSPACES { fail .Invalid("Use at most nine workspaces.") }
+    let missing = WORKSPACES - config.workspaces.len()
+    config.workspaces.reserve(missing)
+    while config.workspaces.len() < WORKSPACES { config.workspaces.push(WorkspaceConfig {}) }
+    for i in 0..config.workspaces.len() {
+        let desk = config.workspaces[i]
+        if desk.name.len() > 96 || desk.name.contains("\n") || desk.name.contains("\r") {
+            fail .Invalid("Workspace ${i + 1} needs a short, single-line name.")
+        }
+        if Layout.parse(desk.layout).is_none() { fail .Invalid("Unknown layout for workspace ${i + 1}.") }
+        if desk.ratio < 20 || desk.ratio > 80 { fail .Invalid("Main pane width must be between 20 and 80 percent.") }
+    }
+    validate_rules(config.rules)?
+    let shortcuts = resolve_shortcuts(config.modifier, config.bindings)?
+    Preferences { config: move config, shortcuts: move shortcuts }
+}
+
+/// Positive length means normalized JSON, negative means a UTF-8 error
+/// of the absolute length. Zero is reserved for traps or a short buffer.
+@export("rt_preferences")
+pub fn load_preferences(input: [u8], mut output: [u8]) -> i64 {
+    if input.len() > 131072 { return 0 }
+    let text = std.text.from_utf8_slice(input) ?? ""
+    let parsed = preferences(text) catch {
+        ConfigError.Invalid(message) => {
+            if message.len() > output.len() { return 0 }
+            let _ = std.slice.copy_bytes(mut output, message)
+            return -message.len().to_i64()
+        }
+    }
+    let data = std.json.encode(parsed)
+    if data.len() > output.len() { return 0 }
+    let _ = std.slice.copy_bytes(mut output, data)
+    data.len().to_i64()
+}
