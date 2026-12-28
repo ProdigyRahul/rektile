@@ -104,6 +104,25 @@ struct ControllerTests {
         #expect(Set(picker.items.map(\.id)).count == picker.items.count)
     }
 
+    @Test func brokenGeneralSettingsStillRespectImportedBindings() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = SettingsStore(directory: directory)
+        let custom = KeyOverride(command: "snap left-half", keys: "alt+h")
+        let profile = InputProfile(
+            keymap: .aerospace, rectangle: true,
+            snap: SnapPreferences(bindings: ["rectangle": [custom]]))
+        _ = try store.saveProfile(profile, replacing: .init())
+        let invalid = Data(#"{"smart":"invalid"}"#.utf8)
+        try invalid.write(to: store.url)
+        let app = try Controller(store: store, support: directory)
+        #expect(app.unreadableSettings)
+        #expect(app.input.keymap == .aerospace)
+        let matches = app.currentShortcuts.filter { $0.keys == "alt+h" }
+        #expect(matches.map(\.command) == ["focus left"])
+        #expect(try Data(contentsOf: store.url) == invalid)
+    }
+
     @Test func invalidConfigIsPreservedUntilItIsFixed() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

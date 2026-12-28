@@ -121,7 +121,9 @@ final class Controller {
             }
         }
         if !persistent || loadError != nil {
-            snapLayer = try SnapLayer.resolve(input, against: initial.shortcuts)
+            // The profile can still be valid when the general settings
+            // failed to load. Preserve its precedence over snap bindings.
+            snapLayer = try SnapLayer.resolve(input, against: primaryShortcuts)
         }
         try showPreview()
         self.message = loadError ?? aero?.warnings.first

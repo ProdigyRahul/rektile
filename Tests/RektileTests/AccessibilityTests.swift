@@ -33,7 +33,7 @@ struct AccessibilityTests {
         let windows = try #require(app.windows)
         #expect(windows.count == 4)
         let movable = windows.filter(\.movableWindow)
-        #expect(movable.count == 3)
+        try #require(movable.count == 3)
         let window = try #require(movable.first)
         let echo = FrameWrites()
         echo.set(window)
