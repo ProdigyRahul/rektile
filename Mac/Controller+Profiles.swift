@@ -32,7 +32,8 @@ extension Controller {
     }
 
     func loadProfile() throws {
-        let chosen = try store.loadProfile()
+        let (chosen, snapshot) = try store.readProfile()
+        inputRevision = snapshot
         let imported = try AeroProfile.load(chosen.keymap)
         snapLayer = try SnapLayer.resolve(chosen, against: imported?.shortcuts ?? settings.shortcuts)
         input = chosen
@@ -71,10 +72,11 @@ extension Controller {
         if engine.selected != 0 && next.tiles.contains(where: { $0.id == engine.selected && !$0.sleeping }) {
             try next.execute("raise \(engine.selected)")
         }
-        if save && persistent { try store.saveProfile(choice) }
+        if save && persistent { inputRevision = try store.saveProfile(choice, replacing: inputRevision) }
         snapLayer = layer
         input = choice
         aero = imported
+        focusRevision &+= 1
         engine = next
         history = History()
         bindingMode = "main"

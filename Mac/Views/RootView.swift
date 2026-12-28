@@ -37,6 +37,9 @@ struct RootView: View {
             }
         }
         .ignoresSafeArea()
+        .sheet(item: $controller.editingPlan) { plan in
+            PlanEditor(controller: controller, draft: plan)
+        }
     }
 }
 

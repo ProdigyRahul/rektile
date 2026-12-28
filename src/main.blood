@@ -1,7 +1,7 @@
 namespace raktile
 
 // The release gate compares the compiled CLI, manifest and both app bundles.
-pub const VERSION: str = "0.3.0"
+pub const VERSION: str = "0.4.0"
 
 priv const HELP: str = """
 Usage
@@ -12,6 +12,9 @@ Usage
   raktile profile raktile|aerospace|personal|omarchy|rectangle|spectacle
   raktile group toggle|leave|join DIRECTION|focus next|prev|NUMBER
   raktile scratchpad move|toggle|restore | pin | pseudo | scrolling toggle|on|off|wider|narrower
+  raktile save-layout NAME | window-plan NAME | list-plans
+  raktile grid-overlay | focus app-next|app-prev | minimize-display
+  raktile snap custom ANCHOR WIDTH HEIGHT OFFSET_X OFFSET_Y
   raktile snap ACTION [--window-id ID] | snap grid X Y W H COLUMNS ROWS
   raktile snap size W H | snap position X Y | snap rect X Y W H | snap restore-all
   raktile list-{apps,monitors,windows,workspaces,modes,bindings} [--all|--focused] [--json|--count|--format FORMAT]
@@ -58,12 +61,12 @@ priv fn preview(args: Vec<str>) -> Option<str> {
 
 priv fn is_remote(command: str) -> bool {
     match command {
-        "status" | "windows" | "shortcuts" | "palette" | "reload" | "show" | "pause" | "resume" | "undo" | "redo" => true
+        "status" | "windows" | "grid-overlay" | "shortcuts" | "palette" | "reload" | "show" | "pause" | "resume" | "undo" | "redo" => true
         _ => {
             let words = command.split(" ")
             if words.is_empty() || command.len() > 4096 || command.contains("\n") || command.contains("\r") { return false }
             match words[0] {
-                "list-monitors" | "list-workspaces" | "list-apps" | "list-windows" | "list-modes" | "list-bindings" |
+                "window-plan" | "list-plans" | "save-layout" | "list-monitors" | "list-workspaces" | "list-apps" | "list-windows" | "list-modes" | "list-bindings" |
                 "list-exec-env-vars" | "config" | "debug-windows" | "mode" | "profile" | "trigger-binding" |
                 "reload-config" | "enable" | "close" | "close-all-windows-but-current" | "macos-native-fullscreen" |
                 "macos-native-minimize" | "minimize-display" | "move-mouse" | "run-callback" | "quit-server" | "volume" |

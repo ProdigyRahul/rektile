@@ -219,6 +219,9 @@ priv fn navigation(mut m: Model, req: Request, page: u64, id: u64) -> bool {
     if m.clients[i].sleeping { return false }
     let verb = req.verb
     let arg = req.args[0]
+    if verb == "focus" && (arg == "app-next" || arg == "app-prev") {
+        return cycle_application(mut m, i, arg == "app-next")
+    }
     if req.fail_full && m.desks[page - 1].zoomed == id { return false }
     if (verb == "move" || verb == "swap") && m.clients[i].floating { return false }
     if verb == "move" && (arg == "dfs-prev" || arg == "dfs-next") { return false }
@@ -371,6 +374,7 @@ priv fn aero_run(mut m: Model, req: Request) -> bool {
 }
 
 pub fn Model.command(mut m: Model, text: str) -> bool {
+    if text == "refresh-layout" { m.arrange(); return true }
     let .Some(req) = request_of(text) else { return false }
     let legacy = parse(text)
     let is_layout = req.verb == "layout" && req.args.len() == 1 && req.args[0] != "accordion"

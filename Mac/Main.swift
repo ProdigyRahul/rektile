@@ -49,17 +49,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: ControlWindow?
     private var menu: StatusMenu?
     private var quickPanel: QuickPanel?
+    private var gridPanel: GridPanel?
     private var terminating = false
+    #if RAKTILE_BENCHMARK
+        private var benchmark: BenchmarkScope?
+    #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
             let sandbox = CommandLine.arguments.contains("--preview")
-            let manager = try Controller(persistent: !sandbox)
+            #if RAKTILE_BENCHMARK
+                let scope = try BenchmarkScope()
+                benchmark = scope
+                let manager = scope.manager
+                let support = scope.scratch
+            #else
+                let manager = try Controller(persistent: !sandbox)
+                let support = SettingsStore.support
+            #endif
             manager.lockedPreview = sandbox
             controller = manager
             if !sandbox {
                 do {
-                    try control.start(directory: SettingsStore.support) { [weak manager] command in
+                    try control.start(directory: support) { [weak manager] command in
                         manager?.reply(to: command) ?? #"{"ok":false}"#
                     }
                 } catch {
@@ -89,29 +101,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.quickPanel = panel
                 panel.present()
             }
+            manager.onGrid = { [weak self, weak manager] in
+                guard let self, let manager else { return }
+                if self.gridPanel?.isVisible == true {
+                    self.gridPanel?.orderOut(nil)
+                    return
+                }
+                do {
+                    let panel = try GridPanel(controller: manager)
+                    self.gridPanel = panel
+                    panel.present()
+                } catch { manager.notify(error.localizedDescription) }
+            }
             let subscriptions = control.subscriptions
             subscriptions.controller = manager
             manager.onBinding = { [weak subscriptions] shortcut in subscriptions?.triggered(shortcut) }
             manager.onChange = { [weak menu, weak subscriptions] in
                 menu?.refresh()
                 subscriptions?.refresh()
+                #if RAKTILE_BENCHMARK
+                    scope.readyIfSelected()
+                #endif
             }
             installApplicationMenu()
-            let autoStart =
-                !sandbox && UserDefaults.standard.bool(forKey: "autoResume") && !manager.unreadableSettings
-                && !manager.hasCompetitor && manager.permissionGranted
-            if autoStart { manager.start() } else { showWindow() }
+            #if RAKTILE_BENCHMARK
+                scope.start()
+            #else
+                let autoStart =
+                    !sandbox && UserDefaults.standard.bool(forKey: "autoResume") && !manager.unreadableSettings
+                    && !manager.hasCompetitor && manager.permissionGranted
+                if autoStart { manager.start() } else { showWindow() }
+            #endif
         } catch {
-            let alert = NSAlert(error: error)
-            alert.messageText = "Raktile couldn’t start"
-            alert.runModal()
-            NSApp.terminate(nil)
+            #if RAKTILE_BENCHMARK
+                exit(78)
+            #else
+                let alert = NSAlert(error: error)
+                alert.messageText = "Raktile couldn’t start"
+                alert.runModal()
+                NSApp.terminate(nil)
+            #endif
         }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showWindow()
         return true
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.count == 1, let url = urls.first, let controller else { return }
+        Task { [weak controller] in
+            do { try await controller?.receivePlacement(url) } catch {
+                controller?.notify(error.localizedDescription)
+            }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

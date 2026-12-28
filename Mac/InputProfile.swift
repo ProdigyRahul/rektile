@@ -23,6 +23,7 @@ struct InputProfile: Codable, Equatable {
     var snapEdges = false
     var snap: SnapPreferences?
     var gestures: Bool?
+    var plans: [WindowPlan]?
 }
 
 struct AeroProfile: Decodable, Sendable {
@@ -143,18 +144,31 @@ struct AeroProfile: Decodable, Sendable {
 extension SettingsStore {
     var profileURL: URL { directory.appendingPathComponent("profile.json") }
 
-    func loadProfile() throws -> InputProfile {
-        guard FileManager.default.fileExists(atPath: profileURL.path) else { return InputProfile() }
-        return try JSONDecoder().decode(InputProfile.self, from: Data(contentsOf: profileURL))
+    func readProfile() throws -> (profile: InputProfile, revision: Revision) {
+        guard FileManager.default.fileExists(atPath: profileURL.path) else { return (.init(), Revision()) }
+        let url = profileURL.resolvingSymlinksInPath()
+        guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+            throw SettingsError("The input profile must be a regular file.")
+        }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let data = try file.read(upToCount: 1_048_577) ?? Data()
+        guard data.count <= 1_048_576 else { throw SettingsError("Input profile exceeds 1 MiB.") }
+        let profile = try JSONDecoder().decode(InputProfile.self, from: data)
+        return (profile, Revision(data: data))
     }
 
-    func saveProfile(_ profile: InputProfile) throws {
+    func saveProfile(_ profile: InputProfile, replacing revision: Revision) throws -> Revision {
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try (encoder.encode(profile) + Data([10])).write(to: profileURL, options: .atomic)
+        let data = try encoder.encode(profile) + Data([10])
+        guard data.count <= 1_048_576 else { throw SettingsError("Input profile exceeds 1 MiB.") }
+        guard try readProfile().revision == revision else { throw WriteError.changed }
+        try data.write(to: profileURL.resolvingSymlinksInPath(), options: .atomic)
+        return Revision(data: data)
     }
 }
 

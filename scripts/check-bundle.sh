@@ -11,6 +11,9 @@ test "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$identifier"
 test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
 test "$(plutil -extract CFBundleVersion raw "$plist")" = "$build"
 test "$(plutil -extract LSUIElement raw "$plist")" = true
+scheme=raktile
+if [ "$identifier" = app.raktile.mac.debug ]; then scheme=raktile-debug; fi
+test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$plist")" = "$scheme"
 test -s "$bundle/Contents/Resources/Raktile.icns"
 test -s "$bundle/Contents/Resources/Sunrise.png"
 for file in AeroSpace-default.toml Omarchy.toml Rectangle.json Licenses/Blood.txt Licenses/Rectangle.txt Licenses/AeroSpace.txt; do

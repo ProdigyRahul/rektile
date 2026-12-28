@@ -171,7 +171,12 @@ pub struct SnapState {
 pub struct SnapOptions {
     pub width: u32 = 0
     pub height: u32 = 0
-    pub step: u32 = 0
-    pub percent: u32 = 0
+    pub step: u16 = 0
+    pub percent: u8 = 0
     pub once: bool = false
+    pub cross: bool = false
+    pub same_size: bool = false
+    pub row_limit: u8 = 0
+    pub column_limit: u8 = 0
+    pub stage: i16 = 0
 }

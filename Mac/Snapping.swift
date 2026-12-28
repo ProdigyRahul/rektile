@@ -7,16 +7,29 @@ struct SnapPreferences: Codable, Sendable, Equatable {
     var step: UInt32 = 30
     var percent: UInt32 = 90
     var once = false
+    var allowLinks: Bool?
+    var screenGap: UInt32?
+    var stageInset: Int16?
+    var crossDisplay: Bool?
+    var sameSizeStack: Bool?
+    var rowLimit: UInt8?
+    var columnLimit: UInt8?
     var gap: UInt32 = 0
     var bindings: [String: [KeyOverride]] = [:]
 
     var options: raktile_SnapOptions {
-        .init(width: width, height: height, step: step, percent: percent, once: once)
+        .init(
+            width: width, height: height, step: UInt16(clamping: step), percent: UInt8(clamping: percent),
+            once: once,
+            cross: crossDisplay == true, same_size: sameSizeStack == true, row_limit: rowLimit ?? 3,
+            column_limit: columnLimit ?? 3, stage: stageInset ?? 0)
     }
 
     func validate() throws {
         guard (1...100_000).contains(width), (1...100_000).contains(height),
-            (1...1000).contains(step), (1...100).contains(percent), gap <= 64
+            (1...1000).contains(step), (1...100).contains(percent), gap <= 64, (screenGap ?? 0) <= 64,
+            (-512...512).contains(stageInset ?? 0), (1...16).contains(rowLimit ?? 3),
+            (1...16).contains(columnLimit ?? 3)
         else {
             throw SettingsError("These snapping dimensions are out of range.")
         }
@@ -38,7 +51,7 @@ extension InputProfile {
         value.policy.snap = snapping.options
         if keymap.manual {
             value.session.gap = Int64(snapping.gap)
-            value.session.margin = Int64(snapping.gap)
+            value.session.margin = Int64(snapping.screenGap ?? snapping.gap)
             value.session.smart = false
         }
     }
@@ -58,13 +71,15 @@ struct SnapLayer: Decodable, Equatable {
         let preset: String
         let occupied: [String]
         let custom: [KeyOverride]
+        let plans: [WindowPlan]
     }
 
     static func resolve(_ input: InputProfile, against base: [Shortcut]) throws -> Self {
         try input.snapping.validate()
         let occupied =
             input.keymap.manual ? [] : base.filter { $0.mode == "main" && $0.keys != "off" }.map(\.keys)
-        let request = Request(preset: input.snapPreset, occupied: occupied, custom: input.overrides)
+        let request = Request(
+            preset: input.snapPreset, occupied: occupied, custom: input.overrides, plans: input.plans ?? [])
         let bytes = Array(try JSONEncoder().encode(request))
         var output = [UInt8](repeating: 0, count: 65_536)
         let capacity = output.count
@@ -92,7 +107,7 @@ extension Controller {
         var choice = input
         change(&choice)
         let layer = try SnapLayer.resolve(choice, against: primaryShortcuts)
-        if persistent { try store.saveProfile(choice) }
+        if persistent { inputRevision = try store.saveProfile(choice, replacing: inputRevision) }
         let needsPointerUpdate = input.gestures != choice.gestures
         input = choice
         if needsPointerUpdate { gestures.configure(self) }

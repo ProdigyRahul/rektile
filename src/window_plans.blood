@@ -1,0 +1,161 @@
+namespace raktile
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct PlacementSpec {
+    pub anchor: str
+    pub width: str
+    pub height: str
+    pub x: str
+    pub y: str
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct PlanEntry {
+    pub bundle: str
+    pub number: u64
+    pub display: u64
+    pub placement: PlacementSpec
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+pub struct WindowPlan {
+    pub id: str
+    pub name: str
+    pub targets: Vec<PlanEntry>
+}
+
+@derive(std.Json)
+pub struct AvailableWindow {
+    pub id: u64
+    pub bundle: str
+    pub display: u64
+}
+
+@derive(std.Json)
+priv struct LayoutRequest {
+    priv plan: WindowPlan
+    priv selected: u64
+    priv displays: Vec<u64>
+    priv windows: Vec<AvailableWindow>
+}
+
+priv fn plan_args(spec: PlacementSpec) -> str {
+    "${spec.anchor} ${spec.width} ${spec.height} ${spec.x} ${spec.y}"
+}
+
+priv fn valid_plan(plan: WindowPlan) fails { ConfigError } {
+    if plan.id.is_empty() || plan.id.len() > 64 || plan.name.is_empty() || plan.name.len() > 96 ||
+        plan.name.contains("\n") || plan.name.contains("\r") || plan.name.trim() != plan.name {
+        fail .Invalid("Choose a short, single-line layout name.")
+    }
+    for i in 0..plan.id.len() {
+        let c = plan.id.byte(i)
+        if !(c >= '0' && c <= '9') && !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') && c != '-' {
+            fail .Invalid("Invalid layout identifier.")
+        }
+    }
+    if plan.targets.is_empty() || plan.targets.len() > 128 { fail .Invalid("Choose between 1 and 128 windows.") }
+    let used: Set<str> = Set.new()
+    let box = Rect { w: 2400, h: 1600 }
+    for item in plan.targets {
+        if item.bundle.is_empty() && plan.targets.len() != 1 { fail .Invalid("Choose an app for each window in a layout.") }
+        if item.bundle.len() > 255 || item.number == 0 || item.number > 1024 || item.display > 128 {
+            fail .Invalid("Invalid app, window number or display.")
+        }
+        let key = "${item.bundle}/${item.number}"
+        if !used.insert(key) { fail .Invalid("Choose a different window number for each window of the same app.") }
+        let text = plan_args(item.placement)
+        if text.len() > 128 || custom_frame(box, box, text.split(" ")).is_none() {
+            fail .Invalid("Enter sizes in points or percentages. Offsets may be negative.")
+        }
+    }
+}
+
+priv fn add_plans(mut result: Vec<Shortcut>, plans: [WindowPlan]) fails { ConfigError } {
+    if plans.len() > 64 { fail .Invalid("Save up to 64 custom placements and layouts.") }
+    let names: Set<str> = Set.new()
+    let ids: Set<str> = Set.new()
+    for plan in plans {
+        valid_plan(plan)?
+        if !names.insert(std.text.lower(plan.name)) || !ids.insert(plan.id.clone()) {
+            fail .Invalid("A layout with this name already exists.")
+        }
+        result.push(Shortcut { command: "window-plan ${plan.id}", title: plan.name.clone(), group: "Saved", keys: "off" })
+    }
+}
+
+/// Resolve the complete batch against the original visible inventory. A
+/// missing app or monitor aborts before any window is moved. Native session
+/// identifiers are never written to the user's portable layout.
+priv fn resolve_plan(request: LayoutRequest) -> Vec<str> fails { ConfigError } {
+    valid_plan(request.plan)?
+    if request.windows.len() > MAX_WINDOWS || request.displays.len() > MAX_DESKS {
+        fail .Invalid("Too many windows or displays.")
+    }
+    let commands: Vec<str> = []
+    for item in request.plan.targets {
+        let found = 0u64
+        let id = 0u64
+        let display = 0u64
+        for window in request.windows {
+            if item.bundle.is_empty() {
+                if window.id != request.selected { continue }
+            } else {
+                if window.bundle != item.bundle { continue }
+                found += 1
+                if found != item.number { continue }
+            }
+            id = window.id
+            display = window.display
+            break
+        }
+        if id == 0 { fail .Invalid("A required app window is missing. Bring it to a visible workspace and try again.") }
+        if item.display > request.displays.len() { fail .Invalid("A required display is disconnected.") }
+        if item.display != 0 { display = request.displays[item.display - 1] }
+        if display == 0 || !request.displays.contains(display) { fail .Invalid("A display is unavailable.") }
+        let args = plan_args(item.placement)
+        commands.push("place-frame custom $args --window-id $id --screen-id $display")
+    }
+    commands
+}
+
+priv fn plan_json(text: str) -> str fails { ConfigError } {
+    let request = std.json.decode<LayoutRequest>(text) catch {
+        std.json.Bad { .. } => fail .Invalid("Invalid layout data.")
+    }
+    let commands = resolve_plan(request)?
+    std.json.encode(commands)
+}
+
+@export("rt_window_plan")
+pub fn placement_batch(input: [u8], mut output: [u8]) -> i64 {
+    if input.len() > 1048576 { return 0 }
+    let text = std.text.from_utf8_slice(input) ?? ""
+    let data = plan_json(text) catch {
+        ConfigError.Invalid(message) => {
+            if message.len() > output.len() { return 0 }
+            let _ = std.slice.copy_bytes(mut output, message)
+            return -message.len().to_i64()
+        }
+    }
+    if data.len() > output.len() { return 0 }
+    let _ = std.slice.copy_bytes(mut output, data)
+    data.len().to_i64()
+}
+
+@export("rt_duplicate_placement")
+pub fn duplicate_placement(input: [u8], mut buffer: [u8]) -> u64 {
+    if input.len() > 64 { return 0 }
+    let .Some(code) = snap_code(std.text.from_utf8_slice(input) ?? "") else { return 0 }
+    let box = Rect { w: 24000, h: 14400 }
+    let c = Canvas { area: box }
+    let frame = if code == 20 { box } else if code == 21 { centered(box, 21600, 12960, false) }
+        else {
+            let .Some(fraction) = c.fraction(code, 0) else { return 0 }
+            fraction
+        }
+    capture_frame(box, frame, mut buffer)
+}

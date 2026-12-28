@@ -53,6 +53,14 @@ struct Inspector: View {
                         Button("Move to next display") { controller.perform("send next-screen") }
                             .disabled(model.screens.count <= 1)
                         WindowDestinations(controller: controller, id: tile.id)
+                        Divider()
+                        Button("Grid overlay…") { controller.perform("grid-overlay") }
+                        Button("Next window of this app") {
+                            controller.perform("focus app-next", activate: true)
+                        }
+                        Button("Previous window of this app") {
+                            controller.perform("focus app-prev", activate: true)
+                        }
                     } label: {
                         Image(systemName: "ellipsis").frame(width: 24, height: 22)
                             .contentShape(Rectangle())

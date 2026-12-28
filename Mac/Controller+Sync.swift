@@ -86,7 +86,10 @@ extension Controller {
                 needsStartup = false
                 callback(aero?.onStart ?? [])
             }
-            if prior.selected != engine.selected { callback(aero?.onFocus ?? []) }
+            if prior.selected != engine.selected || prior.page != engine.page {
+                focusRevision &+= 1
+                callback(aero?.onFocus ?? [])
+            }
             if !prior.screens.isEmpty { followMonitor(from: prior.currentScreen?.id) }
             let refocus =
                 engine.page != prior.page
@@ -204,41 +207,80 @@ extension Controller {
         onChange?()
     }
 
-    func reload() throws {
+    func reload(dryRun: Bool = false, rejectWarnings: Bool = false) throws {
+        let disk: SettingsStore.Revision
         let next: ResolvedSettings
-        let imported = try AeroProfile.load(input.keymap)
+        let chosen: InputProfile
+        let snapshot: SettingsStore.Revision
+        let imported: AeroProfile?
+        let layer: SnapLayer
         do {
-            let disk = try store.read()
-            next = try disk.resolve()
-            fileRevision = disk
+            if persistent {
+                disk = try store.read()
+                next = try disk.resolve()
+                (chosen, snapshot) = try store.readProfile()
+                imported = try AeroProfile.load(chosen.keymap)
+            } else {
+                disk = fileRevision
+                next = settings
+                chosen = input
+                snapshot = inputRevision
+                imported = aero
+            }
+            layer = try SnapLayer.resolve(chosen, against: imported?.shortcuts ?? next.shortcuts)
+            if rejectWarnings, let warning = imported?.warnings.first { throw SettingsError(warning) }
         } catch {
-            settingsIssue = error.localizedDescription
+            if !dryRun { settingsIssue = error.localizedDescription }
             throw error
         }
-        saveTask?.cancel()
-        settingsIssue = nil
-        message = nil
+        if dryRun { return }
+        var staged = engine
+        let rebuild =
+            input.keymap != chosen.keymap || (imported.map { !staged.names.starts(with: $0.names) } ?? false)
+        if !rebuild {
+            if let imported {
+                staged.refreshPolicy(imported)
+            } else if !chosen.keymap.manual {
+                for (i, desk) in next.config.workspaces.enumerated() {
+                    staged.desks[i].layout = desk.arrangement.id
+                    staged.desks[i].ratio = desk.ratio
+                }
+                staged.session.margin = next.config.margin
+                staged.session.smart = next.config.smart
+                staged.session.gap = next.config.gap
+            }
+            chosen.applyProfileOptions(to: &staged)
+            staged.assign(displays, pins: imported?.pins ?? [])
+            if !staged.screens.isEmpty { try staged.execute("refresh-layout") }
+        }
+        let previous = settings
         settings = next
+        if rebuild {
+            do { try useProfile(chosen, imported: imported, save: false) } catch {
+                settings = previous
+                throw error
+            }
+        } else {
+            engine = staged
+            aero = imported
+            input = chosen
+            snapLayer = layer
+            if imported?.modes.contains(bindingMode) != true { bindingMode = "main" }
+            history = History()
+            revision &+= 1
+            registerShortcuts()
+            trackPointer()
+            if isLive {
+                apply(focus: false)
+                scheduleScan(.structure)
+            }
+        }
+        saveTask?.cancel()
+        fileRevision = disk
+        inputRevision = snapshot
+        settingsIssue = nil
+        message = imported?.warnings.first
         savedConfig = config
-        history = History()
-        if imported != nil || input.keymap.manual {
-            try useProfile(input, imported: imported, save: false)
-            return
-        }
-        snapLayer = try SnapLayer.resolve(input, against: primaryShortcuts)
-        for (i, desk) in config.workspaces.enumerated() {
-            engine.desks[i].layout = desk.arrangement.id
-            engine.desks[i].ratio = desk.ratio
-        }
-        engine.session.margin = config.margin
-        engine.session.smart = config.smart
-        if !engine.screens.isEmpty { try engine.execute("gap \(config.gap)") }
-        revision &+= 1
-        registerShortcuts()
-        if isLive {
-            apply(focus: false)
-            scheduleScan(.structure)
-        }
         onChange?()
     }
 

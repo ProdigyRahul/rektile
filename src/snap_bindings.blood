@@ -15,6 +15,7 @@ priv struct SnapBindings {
     priv preset: str
     priv occupied: Vec<str> = []
     priv custom: Vec<Binding> = []
+    priv plans: Vec<WindowPlan> = []
 }
 
 @derive(std.Json)
@@ -50,6 +51,12 @@ priv fn snap_bindings(input: str, catalog: str) -> SnapLayer fails { ConfigError
     result.items.push(Shortcut { command: "snap maximize-width", title: "Maximize width", group: "Size", keys: "off" })
     result.items.push(Shortcut { command: "snap reasonable", title: "Reasonable size", group: "Size", keys: "off" })
     result.items.push(Shortcut { command: "snap restore-all", title: "Restore all", group: "Multiple windows", keys: "off" })
+    result.items.push(Shortcut { command: "grid-overlay", title: "Grid overlay", group: "Placement", keys: "off" })
+    result.items.push(Shortcut { command: "focus app-next", title: "Next window of this app", group: "Windows", keys: "off" })
+    result.items.push(Shortcut { command: "focus app-prev", title: "Previous window of this app", group: "Windows", keys: "off" })
+    result.items.push(Shortcut { command: "minimize-display", title: "Minimize on this display", group: "Windows", keys: "off" })
+    result.items.push(Shortcut { command: "macos-native-fullscreen", title: "Toggle macOS fullscreen", group: "Windows", keys: "off" })
+    add_plans(mut result.items, layer.plans)?
     let overrides: Set<str> = Set.new()
     for binding in layer.custom {
         let .Some(index) = (result.items.find_index { item => item.command == binding.command }) else {
@@ -76,7 +83,7 @@ priv fn snap_bindings(input: str, catalog: str) -> SnapLayer fails { ConfigError
 
 @export("rt_snap_bindings")
 pub fn resolve_snaps(raw: [u8], catalog: [u8], mut output: [u8]) -> i64 {
-    if raw.len() > 131072 || catalog.len() > 131072 { return 0 }
+    if raw.len() > 1048576 || catalog.len() > 131072 { return 0 }
     let layer = snap_bindings(std.text.from_utf8_slice(raw) ?? "", std.text.from_utf8_slice(catalog) ?? "") catch {
         ConfigError.Invalid(message) => {
             if message.len() > output.len() { return 0 }

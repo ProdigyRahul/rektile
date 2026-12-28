@@ -40,3 +40,57 @@ pub fn bench_reconcile_32(mut b: std.perf.Bencher) -> u64 {
     }
     sum
 }
+
+priv fn bench_profile(n: u64, dwindle: bool) -> Model {
+    let box = Rect { x: -1728, y: 33, w: 1728, h: 996 }
+    let model = Model.new(box)
+    model.policy = Policy { aero: true, dwindle, opposite: !dwindle }
+    model.names = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "A", "B", "C", "D",
+        "E", "F", "G", "I", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
+    model.desks = Vec.filled(model.names.len(), Desk { layout: 2 })
+    let seen = [Observation { id: i + 1, app: 1, frame: Rect { x: -1600, y: 100, w: 620, h: 450 } } for i in 0..n]
+    model.observe(seen, 1)
+    model
+}
+
+pub fn bench_named_workspace_12(mut b: std.perf.Bencher) -> u64 {
+    let m = bench_profile(12, false)
+    let sum = 0u64
+    while b.step() {
+        let command = if m.session.current == 1 { "workspace 0" } else { "workspace 1" }
+        let _ = m.command(command)
+        sum = sum.wrapping_add(m.focused() + m.session.current)
+    }
+    sum
+}
+
+pub fn bench_nested_focus_12(mut b: std.perf.Bencher) -> u64 {
+    let m = bench_profile(12, true)
+    let sum = 0u64
+    while b.step() {
+        let _ = m.command("focus --wrap-around dfs-next")
+        sum = sum.wrapping_add(m.focused())
+    }
+    sum
+}
+
+pub fn bench_halves_12(mut b: std.perf.Bencher) -> u64 {
+    let m = bench_profile(12, false)
+    let sum = 0u64
+    while b.step() {
+        let command = if sum % 2 == 0 { "snap left-half" } else { "snap right-half" }
+        let _ = m.command(command)
+        sum = sum.wrapping_add(m.clients[0].frame.w.to_u64() * 2 + 1)
+    }
+    sum
+}
+
+pub fn bench_custom_frame_1(mut b: std.perf.Bencher) -> u64 {
+    let m = bench_profile(1, false)
+    let sum = 0u64
+    while b.step() {
+        let _ = m.command("place-frame custom center 500 r0.5 0 0")
+        sum = sum.wrapping_add(m.clients[0].frame.w.to_u64())
+    }
+    sum
+}

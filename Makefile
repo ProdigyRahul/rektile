@@ -7,10 +7,10 @@ HEADER := .build/native/Raktile.h
 DEBUG_LIBRARY := .build/native/debug/libRaktileBlood.a
 DEBUG_CLI := .build/raktile-debug
 CLI := .build/raktile
-SWIFT_PATHS := Mac Tests Package.swift scripts/icon.swift
-SWIFT_FLAGS := -Xswiftc -warnings-as-errors
+SWIFT_PATHS := Mac Tests Package.swift scripts/icon.swift Benchmarks/*.swift
+SWIFT_NATIVE := ./scripts/swift-native.sh
 
-.PHONY: setup check engine native cli app debug install run preview test test-ax test-ui test-install stress bench lint format verify snapshots zip release clean
+.PHONY: bench-host bench-ax setup check engine native cli app debug install run preview test test-ax test-ui test-install stress bench lint format verify snapshots zip release clean
 
 setup:
 	./scripts/setup.sh
@@ -52,11 +52,11 @@ cli: $(CLI)
 	iconutil --convert icns .build/Raktile.iconset --output $@
 
 app: $(HEADER) cli .build/Raktile.icns
-	swift build -c release $(SWIFT_FLAGS)
+	$(SWIFT_NATIVE) release build -c release
 	./scripts/bundle.sh release "$$(swift build --show-bin-path -c release)/Raktile"
 
 debug: native $(DEBUG_CLI) .build/Raktile.icns
-	swift build -c debug $(SWIFT_FLAGS)
+	$(SWIFT_NATIVE) debug build -c debug
 	./scripts/bundle.sh debug "$$(swift build --show-bin-path -c debug)/Raktile"
 
 install: app
@@ -69,10 +69,10 @@ preview: app
 	open -n dist/Raktile.app --args --preview
 
 test: engine native cli
-	RAKTILE_UI_TEST=1 swift test $(SWIFT_FLAGS)
+	RAKTILE_UI_TEST=1 $(SWIFT_NATIVE) debug test
 
 test-ui: native cli
-	RAKTILE_UI_TEST=1 swift test $(SWIFT_FLAGS) --filter QuickPanelTests
+	RAKTILE_UI_TEST=1 $(SWIFT_NATIVE) debug test --filter QuickPanelTests
 
 test-install: app
 	./scripts/test-install.sh
@@ -82,13 +82,19 @@ test-install: app
 	swiftc -parse-as-library -swift-version 6 -warnings-as-errors $< -o $@
 
 test-ax: native cli .build/fixture
-	RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" swift test $(SWIFT_FLAGS) --filter AccessibilityTests
+	RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" $(SWIFT_NATIVE) debug test --filter AccessibilityTests
 
 stress:
 	$(BLOOD) test --seeds 1024 --release
 
 bench:
 	$(BLOOD) bench --samples 15
+
+bench-host:
+	./Benchmarks/build.sh
+
+bench-ax: bench-host
+	./Benchmarks/run.sh
 
 lint: check
 	xcrun swift-format lint --strict --recursive $(SWIFT_PATHS)
@@ -103,7 +109,7 @@ verify: lint test stress app debug
 	./scripts/check-bundle.sh 'dist/Raktile Debug.app' app.raktile.mac.debug
 
 snapshots: native
-	swift build $(SWIFT_FLAGS)
+	$(SWIFT_NATIVE) debug build
 	"$$(swift build --show-bin-path)/Raktile" --snapshot .build/previews
 
 zip: app

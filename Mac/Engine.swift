@@ -119,6 +119,22 @@ struct Engine {
             count: names.count)
     }
 
+    /// Keep the entire existing workspace tree for key-only config reloads.
+    /// Dynamic names may follow the configured names in the active session.
+    mutating func refreshPolicy(_ profile: AeroProfile) {
+        var standard = Engine()
+        standard.configure(profile)
+        let primary = policy.primary
+        let builtin = policy.builtin
+        gapRules = standard.gapRules
+        policy = standard.policy
+        policy.primary = primary
+        policy.builtin = builtin
+        session.margin = standard.session.margin
+        session.gap = standard.session.gap
+        session.smart = standard.session.smart
+    }
+
     mutating func assign(_ displays: [Display], pins: [AeroProfile.Pin]) {
         let ordered = displays.sortedForTiling
         screenNames = ordered.map { $0.name.replacingOccurrences(of: "\n", with: " ") }

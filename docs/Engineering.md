@@ -2,12 +2,15 @@
 
 ## Boundaries
 
-The [Blood package](../package.blood) owns geometry, layout selection, constraints, workspaces, spatial navigation, the command grammar, settings validation, shortcut resolution and the CLI. It uses the standard library shipped with the pinned compiler. macOS is an adapter, with no Apple APIs or raw window handles in the model.
+The [Blood package](../package.blood) owns geometry, layout selection, constraints, workspaces, spatial navigation, the command grammar, settings validation, shortcut resolution and the CLI. It uses the pinned compiler, its standard library and the official TOML package pinned by `package.lock`. macOS is an adapter, with no Apple APIs or raw window handles in the model.
 
 | Area | Main files |
 | --- | --- |
 | Policy and membership | `src/model.blood`, `src/windows.blood`, `src/workspaces.blood` |
 | Geometry and fitting | `src/geometry.blood`, `src/layout.blood`, `src/constraints.blood` |
+| Nested trees, monitors and profiles | `src/tree*.blood`, `src/monitors.blood`, `src/aero_*.blood` |
+| Snapping and saved layouts | `src/snap*.blood`, `src/placement.blood`, `src/window_plans.blood` |
+| Groups, scratch and mouse gestures | `src/groups.blood`, `src/overlay.blood`, `src/dwindle.blood`, `src/pointer.blood` |
 | Commands and CLI | `src/commands.blood`, `src/actions.blood`, `src/main.blood` |
 | Settings and keys | `src/config.blood`, `src/shortcuts.blood` |
 | C interface | `src/bridge.blood`, `Bridge/module.modulemap`, `Mac/Engine.swift` |
@@ -18,7 +21,7 @@ Use `blood guide`, `blood guide std` and `blood guide ffi` for the support matri
 
 ## State and geometry
 
-The host provides stable, nonzero, per-session IDs. Workspace numbers are one-based and use the range 1–9. Display areas in logical points use a top-left coordinate system relative to the primary screen. Secondary monitors can have negative coordinates. Each display has one visible workspace. A workspace appears on at most one display.
+The host provides stable, nonzero, per-session IDs. The default profile uses nine workspaces. Named profiles support up to 128 unique names mapped to one-based slots. Use the name at the CLI and drag-and-drop boundary. A workspace named `0` is distinct from the zero sentinel for an unassigned slot. Display areas in logical points use a top-left coordinate system relative to the primary screen. Secondary monitors can have negative coordinates. Each display has one visible workspace. A workspace appears on at most one display.
 
 Each client stores a floating home, current target rectangle, size hints and a divider before the tile. In Split mode the oldest divider in a range is its root. Inserting a leaf increments the split order. Removing a leaf collapses its parent. Swapping occupants leaves geometry attached to the original slots. Layouts round cumulative endpoints so the last edge lands on the usable boundary.
 
@@ -28,6 +31,8 @@ The constraints pass first attempts the requested layout. It distributes availab
 
 `make native` builds the release and debug Blood archives, generates the header and compares both ABI declarations. `rt_step` takes caller-owned buffers with explicit lengths. A blank command reconciles a complete observation snapshot. Other calls execute exactly one command. The return value on success is the new record count plus one. Negative values indicate invalid state, a bad command, an unavailable action or insufficient capacity. Zero is reserved for a runtime trap.
 
+Build Swift through the Makefile. The `scripts/swift-native.sh` wrapper tags each Swift and test compilation with the generated header and native archive fingerprint. This prevents stale Swift value witnesses after a C record changes size and forces relinking after policy changes. The header remains generated output.
+
 Swift copies the model before a transaction and checks the Blood trap record before accepting any output. `rt_preferences` returns a normalized settings document or a UTF-8 diagnostic. The operating system retains ownership of native window handles.
 
 ## macOS behavior
@@ -36,7 +41,9 @@ The main actor owns presentation and command dispatch. A separate actor serializ
 
 The app avoids private Space APIs and does not require changes to System Integrity Protection. Activation, native fullscreen, transient sheets and minimum-size handling vary between apps. An AX failure is not proof that a window closed. Treat timeouts and hidden windows conservatively.
 
-Global shortcuts use Carbon hotkey registration. No keystroke tap is installed. The local control server checks the peer UID, private directory ownership and permissions. Each connection carries a single command of at most 128 UTF-8 bytes, followed by write-side EOF. The reply is one JSON object, a newline and EOF. There is no shell expansion.
+Global shortcuts use Carbon hotkey registration. No keystroke tap is installed. The local control server checks the peer UID, private directory ownership and permissions. Each connection carries one command of at most 4,096 UTF-8 bytes. A JSON envelope for a piped command is capped at 65,536 bytes and the stdin data at 32,768 bytes. Requests normally end at write-side EOF. Subscriptions send a newline and keep the connection open for events. No command received through the socket can run a shell.
+
+The Omarchy modifier-drag handler uses a mouse-only event mask. All imported profiles, the placement shelf and shortcut overrides are validated before a live replacement. Geometric URL actions are opt-in and require a live focused window. There is no URL path to launch, close or minimize an app. The private benchmark build only sees its own disposable fixture. Its compile-time entry point and scheme are excluded from regular builds.
 
 ## Testing
 

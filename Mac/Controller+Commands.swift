@@ -8,6 +8,7 @@ extension Controller {
         let words = command.split(separator: " ").map(String.init)
         guard let verb = words.first else { throw EngineError.invalidCommand }
         switch verb {
+        case "list-plans": return savedPlans.map { $0.name + "\n" }.joined()
         case "list-exec-env-vars":
             return
                 "AEROSPACE_FOCUSED_WORKSPACE=\(workspaceKey)\nAEROSPACE_PREV_WORKSPACE=\(engine.key(engine.session.previous))\n"
@@ -140,21 +141,22 @@ extension Controller {
         let words = command.split(separator: " ").map(String.init)
         guard let verb = words.first else { throw EngineError.invalidCommand }
         switch verb {
+        case "window-plan":
+            try applyPlan(named: String(command.dropFirst("window-plan ".count)), activate: activate)
+        case "save-layout":
+            let layout = try captureLayout(name: String(command.dropFirst("save-layout ".count)))
+            try savePlan(layout)
         case "launch":
             guard words.count == 2, input.keymap == .omarchy else { throw EngineError.invalidCommand }
             try openApplication(words[1])
         case "trigger-binding": try triggerBinding(words, activate: activate)
         case "run-callback": try runCallback(words)
         case "reload-config":
-            if words.contains("--dry-run") {
-                let _ = try store.load()
-                let profile = try AeroProfile.load(input.keymap)
-                if words.contains("--warnings-as-errors"), let warning = profile?.warnings.first {
-                    throw SettingsError(warning)
-                }
-            } else {
-                try reload()
-            }
+            guard
+                words.dropFirst().allSatisfy({ ["--dry-run", "--no-gui", "--warnings-as-errors"].contains($0) })
+            else { throw EngineError.invalidCommand }
+            try reload(
+                dryRun: words.contains("--dry-run"), rejectWarnings: words.contains("--warnings-as-errors"))
         case "move-mouse":
             guard let position = words.dropFirst().first(where: { !$0.hasPrefix("--") }) else {
                 throw EngineError.invalidCommand

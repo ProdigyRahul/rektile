@@ -132,3 +132,34 @@ test "arbitrary snap extents and repeated operations stay positive under extreme
     }
     assert count == 124
 }
+
+test "repeat halves cross a display, respect reserved stage edges and remain reversible" {
+    let m = snap_fixture(false)
+    m.policy.snap = SnapOptions { stage: 72, cross: true }
+    let original = m.clients[0].frame
+    assert m.command("snap right-half")
+    assert m.clients[0].frame == Rect { x: -564, y: 28, w: 564, h: 800 }
+    assert m.command("snap right-half")
+    assert m.session.current == 2 && m.focused() == 1
+    assert m.clients[m.index(1) ?? 1000].frame == Rect { x: 72, y: 0, w: 539, h: 900 }
+    assert m.command("snap restore")
+    assert m.session.current == 1 && m.clients[m.index(1) ?? 1000].frame == original
+    m.policy.snap = SnapOptions { stage: -72, row_limit: 1, column_limit: 2, once: true }
+    assert m.command("snap tile-rows")
+    assert m.command("snap tile-rows")
+    assert m.clients[0].frame.w == 1128 && m.clients[0].frame.h == 200
+    assert m.command("snap tile-columns")
+    assert m.command("snap tile-columns")
+    assert m.clients[0].frame.w == 564 && m.clients[0].frame.h == 400
+}
+
+test "stack size filter skips a larger window with the same origin" {
+    let m = snap_fixture(false)
+    m.policy.snap.same_size = true
+    assert m.command("snap left-half")
+    assert m.command("snap maximize --window-id 2")
+    assert !m.command("snap cycle-stacked-windows")
+    assert m.command("snap left-half --window-id 3")
+    assert m.command("snap cycle-stacked-windows")
+    assert m.focused() == 3
+}

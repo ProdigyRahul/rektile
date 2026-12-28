@@ -361,3 +361,12 @@ extension WindowServer {
         return refused
     }
 }
+
+extension WindowServer {
+    func isFocused(_ id: UInt64) -> Bool {
+        guard let entry = entries[id], entry.parked == nil, !entry.suspended,
+            let focused = AXUIElement.application(entry.owner.pid).focusedWindow
+        else { return false }
+        return CFEqual(focused, entry.element)
+    }
+}

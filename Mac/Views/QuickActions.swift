@@ -91,6 +91,10 @@ final class ActionSearch {
                 choices.append(ActionItem(command: action, title: title, shortcut: item.keys, icon: icon))
             }
         }
+        choices.append(
+            ActionItem(command: "new-placement", title: "Create window placement", icon: "plus.rectangle"))
+        choices.append(
+            ActionItem(command: "capture-layout", title: "Save current layout", icon: "rectangle.3.group"))
         choices.append(ActionItem(command: "settings", title: "Settings", icon: "gearshape"))
         items = choices
     }

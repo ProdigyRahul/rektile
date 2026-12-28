@@ -31,8 +31,11 @@ final class Controller {
     var settingsTab: SettingsTab = .shortcuts
     var message: String?
     var recording: String?
+    var editingPlan: WindowPlan?
     var onShow: (() -> Void)?
     var onPalette: (() -> Void)?
+    var onGrid: (() -> Void)?
+    @ObservationIgnored var focusRevision: UInt64 = 0
     var onBinding: ((Shortcut) -> Void)?
     var onChange: (() -> Void)?
 
@@ -66,6 +69,7 @@ final class Controller {
     @ObservationIgnored var inCallback = false
     @ObservationIgnored var needsStartup = false
     @ObservationIgnored var profileRevision: Date?
+    @ObservationIgnored var inputRevision = SettingsStore.Revision()
     @ObservationIgnored var pointerTask: Task<Void, Never>?
     @ObservationIgnored var shortcutDepth = 0
     @ObservationIgnored var revision: UInt64 = 0
@@ -102,7 +106,10 @@ final class Controller {
         self.fileRevision = revision
         self.settingsIssue = loadError
         if persistent {
-            do { try loadProfile() } catch { loadError = error.localizedDescription }
+            do { try loadProfile() } catch {
+                loadError = error.localizedDescription
+                settingsIssue = loadError
+            }
         }
         try showPreview()
         self.message = loadError ?? aero?.warnings.first
@@ -225,6 +232,15 @@ final class Controller {
             return
         }
         switch action {
+        case "new-placement", "capture-layout":
+            let plan = action == "new-placement" ? WindowPlan() : try captureLayout(name: "")
+            onShow?()
+            editingPlan = plan
+            return
+        case "grid-overlay":
+            guard engine.selected != 0 && (isLive || isPreview) else { throw EngineError.unavailable }
+            onGrid?()
+            return
         case "shortcuts":
             openSettings(.shortcuts)
             onShow?()
@@ -263,7 +279,10 @@ final class Controller {
             }
         }
         followMonitor(from: old.currentScreen?.id)
-        if old.selected != engine.selected { callback(aero?.onFocus ?? []) }
+        if old.selected != engine.selected || old.page != engine.page {
+            focusRevision &+= 1
+            callback(aero?.onFocus ?? [])
+        }
         captureSettings()
         revision &+= 1
         if isLive { apply(focus: activate || action == "zoom" || engine.effective == .accordion) }

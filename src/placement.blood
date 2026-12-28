@@ -1,0 +1,133 @@
+namespace raktile
+
+// Point values and display ratios use fixed point throughout the bridge.
+// A saved millionth of the display is enough to reconstruct any valid
+// integer-point screen in the model without a pixel of cumulative drift.
+priv fn decimal(value: str) -> Option<i64> {
+    if value.is_empty() || value.len() > 20 { return .None }
+    let negative = value.starts_with("-")
+    let i = if negative || value.starts_with("+") { 1u64 } else { 0u64 }
+    let dot = false
+    let digits = 0u64
+    let precision = 1000000i64
+    let n = 0i64
+    while i < value.len() {
+        let c = value.byte(i)
+        if !dot && c == '.' { dot = true; i += 1; continue }
+        if c < '0' || c > '9' { return .None }
+        if dot {
+            if precision == 1 { return .None }
+            precision /= 10
+        }
+        digits += 1
+        n = n * 10 + (c - '0').to_i64()
+        if n > 1000000000000 { return .None }
+        i += 1
+    }
+    if digits == 0 || n * precision > 1000000000000 { return .None }
+    if negative { .Some(-n * precision) } else { .Some(n * precision) }
+}
+
+priv fn measure(text: str, span: i64, original: i64, size: bool) -> Option<i64> {
+    if text == "keep" && size { return .Some(original) }
+    let percent = text.ends_with("%")
+    let relative = text.starts_with("r")
+    if percent && relative { return .None }
+    let value = if percent { text[0..text.len() - 1].clone() }
+        else if relative { text[1..text.len()].clone() } else { text.clone() }
+    let .Some(n) = decimal(value) else { return .None }
+    if size && n <= 0 { return .None }
+    let scaled = n
+    if percent || relative {
+        let factor = if percent { 100i64 } else { 1i64 }
+        if n > factor * 1000000 || n < -factor * 1000000 { return .None }
+        scaled = n * span / factor
+    }
+    let points = if scaled < 0 { (scaled - 500000) / 1000000 } else { (scaled + 500000) / 1000000 }
+    .Some(if size { std.num.max(1, points) } else { points })
+}
+
+priv fn custom_frame(area: Rect, old: Rect, args: [str]) -> Option<Rect> {
+    if args.len() != 5 || !area.valid() || !old.valid() { return .None }
+    let anchors = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]
+    let anchor = std.u64.MAX
+    for i in 0..9 { if args[0] == anchors[i] { anchor = i; break } }
+    if anchor == std.u64.MAX { return .None }
+    let .Some(width) = measure(args[1], area.w, old.w, true) else { return .None }
+    let .Some(height) = measure(args[2], area.h, old.h, true) else { return .None }
+    let .Some(dx) = measure(args[3], area.w, 0, false) else { return .None }
+    let .Some(dy) = measure(args[4], area.h, 0, false) else { return .None }
+    let w = std.num.min(width, area.w)
+    let h = std.num.min(height, area.h)
+    let x = area.x + (area.w - w) * (anchor % 3).to_i64() / 2 + dx
+    let y = area.y + (area.h - h) * (anchor / 3).to_i64() / 2 + dy
+    .Some(Rect { x, y, w, h }.inside(area))
+}
+
+/// The native editor asks for the same result as the snap custom command.
+@export("rt_custom_frame")
+pub fn placement_preview(area: Rect, old: Rect, input: [u8], mut frame: Rect) -> bool {
+    if input.len() > 128 { return false }
+    let words = (std.text.from_utf8_slice(input) ?? "").split(" ")
+    let .Some(r) = custom_frame(area, old, words) else { return false }
+    frame = r
+    true
+}
+
+priv fn fraction_text(amount: i64, extent: i64) -> str {
+    let value = (1000000 * amount + extent / 2) / extent
+    if value == 1000000 { return "100%" }
+    if value == 0 { return "0%" }
+    let digits = "${value + 1000000}"
+    let whole = value / 10000
+    let stop = digits.len()
+    while stop > 3 && digits.byte(stop - 1) == '0' { stop -= 1 }
+    if stop == 3 { return "$whole%" }
+    "$whole.${digits[3..stop]}%"
+}
+
+@export("rt_capture_frame")
+pub fn capture_frame(area: Rect, current: Rect, mut buffer: [u8]) -> u64 {
+    if !area.valid() || !current.valid() { return 0 }
+    let r = current.inside(area)
+    let args: Vec<str> = ["top-left", fraction_text(r.w, area.w), fraction_text(r.h, area.h),
+        fraction_text(r.x - area.x, area.w), fraction_text(r.y - area.y, area.h)]
+    let result = std.text.join(args, " ")
+    if result.len() > buffer.len() { return 0 }
+    std.slice.copy_bytes(mut buffer, result)
+}
+
+priv fn cycle_application(mut m: Model, i: u64, forward: bool) -> bool {
+    let app = m.clients[i].app
+    if app == 0 { return false }
+    let ids = [c.id for c in m.clients if c.app == app && !c.sleeping && c.state.layer != STASHED &&
+        c.page == m.clients[i].page]
+    if ids.len() < 2 { return false }
+    let .Ok(at) = try ids.index_of(m.clients[i].id) else { return false }
+    let target = ids[cycle_index(at, ids.len(), forward)]
+    m.focus(target)
+}
+
+test "custom placements support nine anchors, absolute dimensions and negative offsets" {
+    let area = Rect { x: -1520, y: 28, w: 1500, h: 900 }
+    let old = Rect { x: -1100, y: 120, w: 420, h: 350 }
+    assert custom_frame(area, old, ["center", "500.0", "r0.5", "-10%", "30.0"]) ==
+        .Some(Rect { x: -1170, y: 283, w: 500, h: 450 })
+    assert custom_frame(area, old, ["bottom-right", "keep", "50%", "0", "-20"]) ==
+        .Some(Rect { x: -440, y: 458, w: 420, h: 450 })
+    assert custom_frame(area, old, ["top-left", "50%", "100%", "r0.5", "0"]) ==
+        .Some(Rect { x: -770, y: 28, w: 750, h: 900 })
+    for bad in ["-1", "0", "101%", "1.2.3", "r2", "r0.1%", "nan", "1e50", "99999999999999999999", "."] {
+        assert custom_frame(area, old, ["center", bad.clone(), "800", "0", "0"]).is_none()
+    }
+    assert custom_frame(area, old, ["center", "70%", "keep", "-100.01%", "0"]).is_none()
+    assert fraction_text(1, 3) == "33.3333%"
+    assert fraction_text(25, 100) == "25%"
+}
+
+test "fractional captures precisely round-trip frames on arbitrary display sizes" (seed: u64) {
+    let width = (seed % 999999 + 1).to_i64()
+    let value = ((seed / 9) % width.to_u64() + 1).to_i64()
+    assert measure(fraction_text(value, width), width, 0, false) == .Some(value)
+    assert measure(fraction_text(width - value, width), width, 0, false) == .Some(width - value)
+}

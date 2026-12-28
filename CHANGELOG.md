@@ -1,5 +1,14 @@
 # Changes
 
+## 0.4.0 · 28 December 2026
+
+- Add the optional Omarchy for Mac profile with 119 keys, modifier drags, nested splits, a scrolling strip, pinning, scratchpad and groups.
+- Pick a grid with a keyboard or mouse. Recheck focus before moving the window.
+- Capture, edit, duplicate, save and undo custom placements and multi-app layouts without collecting window titles.
+- Extend placement with relative sizes, signed offsets, independent gaps, optional display traversal and local placement links.
+- Protect the profile file from conflicting edits. Preserve the tree when refreshing a compatible keymap.
+- Rebuild Swift clients when generated C layouts or Blood libraries change. Add a separate foreground fixture for repeatable end-to-end measurements.
+
 ## 0.3.0 · 28 December 2026
 
 - Load stock and personal AeroSpace keymaps, modes, callbacks, application rules, display assignments and per-monitor gaps.

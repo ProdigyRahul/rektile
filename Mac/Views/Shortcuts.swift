@@ -117,7 +117,8 @@ struct ShortcutGroups: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             let grouped = Dictionary(grouping: matches, by: \.group)
-            let groups = NSOrderedSet(array: matches.map(\.group)).array.compactMap { $0 as? String }
+            let unique = NSOrderedSet(array: matches.map(\.group)).array.compactMap { $0 as? String }
+            let groups = unique.contains("Saved") ? ["Saved"] + unique.filter { $0 != "Saved" } : unique
             ScrollView {
                 LazyVStack(spacing: 0) {
                     ForEach(groups, id: \.self) { group in
@@ -139,8 +140,10 @@ private struct ShortcutRow: View {
     let controller: Controller
     let binding: Shortcut
     @State private var hovered = false
+    @State private var removing = false
+    private var saved: WindowPlan? { controller.savedPlans.first { $0.command == binding.command } }
     private var snap: Bool {
-        binding.command.hasPrefix("snap ") && !controller.primaryShortcuts.contains(binding)
+        controller.snapLayer.items.contains(binding) && !controller.primaryShortcuts.contains(binding)
     }
     private var isRecording: Bool { controller.recording == binding.command }
 
@@ -198,6 +201,19 @@ private struct ShortcutRow: View {
                 .buttonStyle(.plain).help("Record a new shortcut").accessibilityLabel("Change \(binding.title)")
                 .accessibilityValue(binding.keys)
                 Menu {
+                    if let saved {
+                        Button("Edit…") { controller.editingPlan = saved }
+                        Button("Duplicate…") { controller.editingPlan = saved.copy() }
+                        Button("Delete…", role: .destructive) { removing = true }
+                        Divider()
+                    } else if let spec = PlacementSpec.duplicate(binding.command) {
+                        Button("Duplicate as custom placement…") {
+                            controller.editingPlan = WindowPlan(
+                                name: binding.title + " copy",
+                                targets: [PlanEntry(placement: spec)])
+                        }
+                        Divider()
+                    }
                     Button("Record shortcut") { controller.record(binding.command) }
                     Button("Reset to default") { save(nil) }
                     Button("Disable") { save("off") }
@@ -212,6 +228,15 @@ private struct ShortcutRow: View {
         .padding(.horizontal, 8).frame(height: 36)
         .background(hovered || isRecording ? Ink.hover : .clear, in: RoundedRectangle(cornerRadius: 7))
         .onHover { hovered = $0 }
+        .alert("Delete “\(binding.title)”?", isPresented: $removing) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) {
+                guard let saved else { return }
+                do { try controller.removePlan(saved) } catch { controller.notify(error.localizedDescription) }
+            }
+        } message: {
+            Text("This also removes the shortcuts assigned to it.")
+        }
     }
 
     private func save(_ keys: String?) {

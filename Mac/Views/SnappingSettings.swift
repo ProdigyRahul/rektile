@@ -28,6 +28,15 @@ struct SnappingSettings: View {
                         .help("Keep your keymap and add the available Rectangle shortcuts.")
                 }
                 Spacer()
+                Button("Grid…") { controller.perform("grid-overlay") }.disabled(controller.engine.selected == 0)
+                Menu("New") {
+                    Button("Custom placement…") { controller.editingPlan = WindowPlan() }
+                    Button("Save current layout…") {
+                        do { controller.editingPlan = try controller.captureLayout(name: "") } catch {
+                            controller.notify(error.localizedDescription)
+                        }
+                    }
+                }.fixedSize()
                 Button("Options…") { editing = true }
             }
             .toggleStyle(.switch).controlSize(.small)
@@ -56,12 +65,25 @@ private struct SnapOptionsView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 13) {
             Text("Snapping options").font(.system(size: 18, weight: .semibold))
             Toggle(
                 "Cycle sizes on repeated presses",
                 isOn: Binding(
                     get: { !draft.once }, set: { draft.once = !$0 }))
+            Toggle(
+                "Allow links to place windows and apply saved layouts",
+                isOn: Binding(
+                    get: { draft.allowLinks == true }, set: { draft.allowLinks = $0 }))
+            Toggle(
+                "Move repeated halves to the adjacent display",
+                isOn: Binding(
+                    get: { draft.crossDisplay == true }, set: { draft.crossDisplay = $0 })
+            ).disabled(draft.once)
+            Toggle(
+                "Only cycle stacked windows of similar size",
+                isOn: Binding(
+                    get: { draft.sameSizeStack == true }, set: { draft.sameSizeStack = $0 }))
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
                     Text("Almost maximize")
@@ -82,7 +104,44 @@ private struct SnapOptionsView: View {
                         Text("pt").foregroundStyle(Ink.muted)
                     }
                 }
+                GridRow {
+                    Text("Windows per row")
+                    Stepper(
+                        "\(draft.rowLimit ?? 3)",
+                        value: Binding(
+                            get: { draft.rowLimit ?? 3 },
+                            set: { draft.rowLimit = $0 }), in: 1...16)
+                }
+                GridRow {
+                    Text("Windows per column")
+                    Stepper(
+                        "\(draft.columnLimit ?? 3)",
+                        value: Binding(
+                            get: { draft.columnLimit ?? 3 },
+                            set: { draft.columnLimit = $0 }), in: 1...16)
+                }
+                GridRow {
+                    Text("Stage Manager")
+                    Picker(
+                        "Reserve stage space",
+                        selection: Binding(
+                            get: { draft.stageInset ?? 0 },
+                            set: { draft.stageInset = $0 })
+                    ) {
+                        Text("No extra gap").tag(Int16(0))
+                        Text("72 pt on left").tag(Int16(72))
+                        Text("72 pt on right").tag(Int16(-72))
+                    }.labelsHidden()
+                }
                 if controller.input.keymap.manual {
+                    GridRow {
+                        Text("Screen gaps")
+                        Stepper(
+                            "\(draft.screenGap ?? draft.gap) pt",
+                            value: Binding(
+                                get: { draft.screenGap ?? draft.gap },
+                                set: { draft.screenGap = $0 }), in: 0...64)
+                    }
                     GridRow {
                         Text("Window gaps")
                         Stepper("\(draft.gap) pt", value: $draft.gap, in: 0...64)
@@ -102,7 +161,7 @@ private struct SnapOptionsView: View {
                     } catch { problem = error.localizedDescription }
                 }.keyboardShortcut(.defaultAction)
             }
-        }.padding(24).frame(width: 408)
+        }.padding(24).frame(width: 454)
     }
 }
 

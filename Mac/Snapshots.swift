@@ -50,12 +50,29 @@
                 try png.write(to: directory.appendingPathComponent(name + ".png"))
             }
             try render("workspace")
+            let editor = NSPanel(
+                contentRect: CGRect(x: 0, y: 0, width: 610, height: 510),
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            editor.contentView = NSHostingView(
+                rootView: PlanEditor(
+                    controller: controller,
+                    draft: try controller.captureLayout(name: "Writing")))
+            editor.alphaValue = 0
+            editor.isReleasedWhenClosed = false
+            editor.orderFront(nil)
+            try render("layout-editor", width: 610, height: 510, panel: editor)
+            editor.close()
             try render("workspace-dark", dark: true)
             let panel = QuickPanel(controller: controller)
             panel.alphaValue = 0
             panel.orderFront(nil)
             try render("quick-actions", width: 530, height: 394, panel: panel)
             panel.close()
+            let grid = try GridPanel(controller: controller)
+            grid.alphaValue = 0
+            grid.orderFront(nil)
+            try render("grid-overlay", width: 960, height: 530, panel: grid)
+            grid.close()
             controller.perform("send 2")
             controller.selectWorkspace(2)
             try render("second-workspace", dark: true)

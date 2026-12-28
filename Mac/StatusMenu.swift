@@ -37,6 +37,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         menu.addItem(withTitle: BuildInfo.label, action: nil, keyEquivalent: "")
         item("Quick actions…", "palette", symbol: "magnifyingglass", in: menu)
+        if manager.engine.selected != 0 {
+            item("Grid overlay…", "grid-overlay", symbol: "square.grid.3x3", in: menu)
+        }
         item("Show Raktile", "show", symbol: "macwindow", in: menu)
         if manager.isLive {
             item("Pause and restore windows", "pause", symbol: "pause", in: menu)

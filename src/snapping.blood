@@ -43,9 +43,18 @@ priv fn canvas(m: Model, screen: Screen, solo: bool) -> Canvas {
     Canvas { area: work_box(m, screen, solo), across: gap_for(m, screen.page, true), down: gap_for(m, screen.page, false) }
 }
 
-priv fn group_counts(count: u64, turns: u64) -> u64 {
+priv fn snap_canvas(m: Model, screen: Screen) -> Canvas {
+    let c = canvas(m, screen, false)
+    let local = m.policy.snap.stage.to_i64()
+    let amount = std.num.min(c.area.w - 1, distance(local, 0))
+    let x = if local > 0 { c.area.x + amount } else { c.area.x }
+    Canvas { area: Rect { x, w: c.area.w - amount, ..c.area }, ..c }
+}
+
+priv fn group_counts(count: u64, turns: u64, cap: u8) -> u64 {
     let stages: Vec<u64> = []
-    for limit in 1..=std.num.min(3, count) {
+    let maximum = if cap > 0 { cap.to_u64() } else { 3u64 }
+    for limit in 1..=std.num.min(maximum, count) {
         let n = 1 + (count - 1) / limit
         if stages.is_empty() || stages[stages.len() - 1] != n { stages.push(n) }
     }
@@ -68,7 +77,8 @@ priv fn snap_group(mut m: Model, page: u64, selected: u64, c: Canvas, code: u64,
         return true
     }
     let cols = grid_count(n)
-    let groups = group_counts(n, turns)
+    let maximum = if code == 125 { m.policy.snap.row_limit } else { m.policy.snap.column_limit }
+    let groups = group_counts(n, turns, maximum)
     let band = 0u64
     let start = 0u64
     for j in 0..n {
@@ -127,6 +137,7 @@ priv fn cycle_stack(mut m: Model, i: u64, forward: bool) -> bool {
     let frame = m.clients[i].frame
     for j in m.indices(m.clients[i].page, true) {
         let r = m.clients[j].frame
+        if m.policy.snap.same_size && (distance(frame.w, r.w) > 24 || distance(frame.h, r.h) > 24) { continue }
         if distance(frame.x, r.x) <= 2 && distance(frame.y, r.y) <= 2 { ids.push(j) }
     }
     if ids.len() <= 1 { return false }
@@ -181,9 +192,14 @@ priv fn snap_run(mut m: Model, req: Request, id: u64) -> bool {
     let .Some(si) = m.screen(page) else { return false }
     let action = req.args[0]
     let exact = req.verb == "place-frame"
-    let full = canvas(m, m.screens[si], false)
+    let full = snap_canvas(m, m.screens[si])
     let c = reserved(m, page, full, id)
     let old = m.clients[i].frame
+    if action == "custom" {
+        let .Some(frame) = custom_frame(m.screens[si].area, old, req.args[1..req.args.len()]) else { return false }
+        stage_snap(mut m, i, 147, 0, frame)
+        return true
+    }
     if req.args.len() != 1 {
         let .Some(frame) = custom_snap(c, old, req.args) else { return false }
         stage_snap(mut m, i, 146, 0, frame)
@@ -199,7 +215,18 @@ priv fn snap_run(mut m: Model, req: Request, id: u64) -> bool {
     if code == 32 || code == 33 || (code >= 133 && code <= 141) { return snap_display(mut m, i, si, code) }
     if code == 142 || code == 143 { return cycle_stack(mut m, i, code == 142) }
     let previous = m.clients[i].snap
-    let repeated = !exact && !m.policy.snap.once && previous.page != 0 && previous.code.to_u64() == code
+    let multi = code == 125 || code == 126 || code == 128
+    let repeated = !exact && (!m.policy.snap.once || multi) && previous.page != 0 && previous.code.to_u64() == code
+    if repeated && code <= 1 && m.policy.snap.cross {
+        let dir = if code == 0 { Direction.Left } else { Direction.Right }
+        if screen_neighbor(m, si, dir, false) is .Some(to) {
+            let screen = m.screens[to]
+            let dest = reserved(m, screen.page, snap_canvas(m, screen), id)
+            let frame = dest.strip(true, 1 - code, 1, 2)
+            stage_snap(mut m, i, 1 - code, 0, frame)
+            return m.transfer(id, screen.page, true)
+        }
+    }
     let turns = if repeated { previous.turns.to_u64() + 1 } else { 0u64 }
     if code == 52 || (code >= 124 && code <= 128) || code == 131 || code == 132 {
         return snap_group(mut m, page, i, reserved(m, page, full, 0), code, turns)

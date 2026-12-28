@@ -127,10 +127,62 @@ struct SnappingTests {
         search.query = "top left sixth"
         #expect(search.filtered.contains { $0.command == "snap top-left-sixth" })
         #expect(Set(search.items.map(\.id)).count == search.items.count)
-        #expect(app.snapLayer.items.count == 147)
+        #expect(app.snapLayer.items.count == 152)
         #expect(
             PlacementGlyph(command: "snap bottom-right").frame == CGRect(x: 60, y: 40, width: 60, height: 40))
         #expect(PlacementGlyph(command: "snap stack-all").frame == nil)
         #expect(app.snapLayer.items.allSatisfy { !$0.title.isEmpty && !$0.group.isEmpty })
+    }
+}
+
+extension SnappingTests {
+    @Test func gridSelectionTracksDragDirectionAndRejectsStaleFocus() async throws {
+        let app = try Controller(persistent: false)
+        try app.selectProfile(.rectangle)
+        let selection = try GridSelection(app)
+        #expect(selection.dimensions == "800 × 900 pt")
+        selection.move(dx: 8, dy: 0, extending: false)
+        #expect(selection.start == .init(x: 3, y: 0))
+        selection.move(dx: -1, dy: -1, extending: true)
+        #expect(selection.width == 2 && selection.height == 3)
+        selection.drag(
+            from: CGPoint(x: 580, y: 395), to: CGPoint(x: 310, y: 230),
+            in: CGSize(width: 600, height: 400))
+        #expect(selection.width == 3 && selection.height == 2)
+        #expect(selection.start == .init(x: 3, y: 2))
+        try await app.applyGrid(selection)
+        #expect(app.engine.selectedTile?.frame.rect == CGRect(x: 800, y: 450, width: 800, height: 450))
+        let original = app.engine.tiles.map { $0.frame.rect }
+        let second = try GridSelection(app)
+        try app.dispatch("focus next", activate: false)
+        try app.dispatch("focus prev", activate: false)
+        #expect(app.engine.selected == second.window)
+        #expect(!second.stillTargets(app))
+        await #expect(throws: SettingsError.self) { try await app.applyGrid(second) }
+        #expect(app.engine.tiles.map { $0.frame.rect } == original)
+        second.adjust(columns: -20, rows: -20)
+        #expect(second.columns == 1 && second.rows == 1 && second.width == 1 && second.height == 1)
+        second.adjust(columns: 40, rows: 40)
+        #expect(second.columns == 16 && second.rows == 16)
+    }
+
+    @Test func applicationFocusSkipsOtherAppsAndOtherWorkspaces() throws {
+        var engine = Engine()
+        let windows = (1...5).map { i in
+            ObservedWindow(
+                id: UInt64(i), frame: Frame(x: 50, y: 60, w: 570, h: 480),
+                route: i == 4 ? 2 : 1, app: i == 2 ? 200 : 100, floating: false, sleeping: false,
+                min_width: 0, min_height: 0)
+        }
+        try engine.observe(windows, areas: [PreviewDesktop.display.workArea], active: 1)
+        for id: UInt64 in [3, 5, 1] {
+            try engine.execute("focus app-next")
+            #expect(engine.selected == id)
+        }
+        try engine.execute("focus app-prev")
+        #expect(engine.selected == 5)
+        try engine.execute("focus --window-id 2")
+        #expect(throws: EngineError.unavailable) { try engine.execute("focus app-next") }
+        #expect(engine.selected == 2)
     }
 }
