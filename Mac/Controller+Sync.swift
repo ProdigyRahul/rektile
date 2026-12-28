@@ -124,11 +124,23 @@ extension Controller {
         }
     }
 
+    @discardableResult private func save(_ draft: Preferences) throws -> ResolvedSettings {
+        guard persistent else { return try ResolvedSettings.parse(draft.encoded()) }
+        do {
+            let result = try store.write(draft, replacing: fileRevision)
+            fileRevision = result.revision
+            savedConfig = draft
+            return result.settings
+        } catch let conflict as SettingsStore.WriteError {
+            settingsIssue = conflict.localizedDescription
+            throw conflict
+        }
+    }
+
     func flush() {
         guard persistent && !unreadableSettings && config != savedConfig else { return }
         do {
-            try store.save(config)
-            savedConfig = config
+            try save(config)
         } catch { notify(error.localizedDescription) }
     }
 
@@ -138,7 +150,7 @@ extension Controller {
         }
         var draft = config
         change(&draft)
-        let next = try persistent ? store.save(draft) : ResolvedSettings.parse(draft.encoded())
+        let next = try save(draft)
         let rebind = next.shortcuts != settings.shortcuts
         let rescan = next.config.rules != config.rules
         settings = next
@@ -150,12 +162,17 @@ extension Controller {
 
     func reload() throws {
         let next: ResolvedSettings
-        do { next = try store.load() } catch {
-            unreadableSettings = true
+        do {
+            let disk = try store.read()
+            next = try disk.resolve()
+            fileRevision = disk
+        } catch {
+            settingsIssue = error.localizedDescription
             throw error
         }
         saveTask?.cancel()
-        unreadableSettings = false
+        settingsIssue = nil
+        message = nil
         settings = next
         savedConfig = config
         history = History()
@@ -177,7 +194,7 @@ extension Controller {
 
     func revealConfig() {
         do {
-            if !FileManager.default.fileExists(atPath: configURL.path) { try store.save(config) }
+            if !FileManager.default.fileExists(atPath: configURL.path) { try save(config) }
             NSWorkspace.shared.activateFileViewerSelecting([configURL])
         } catch { notify(error.localizedDescription) }
     }

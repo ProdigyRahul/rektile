@@ -5,7 +5,7 @@ bundle=$1
 identifier=${2:-app.raktile.mac}
 plist="$bundle/Contents/Info.plist"
 version=$(awk -F'"' '/^    version:/ {print $2}' package.blood)
-build=${BUILD_NUMBER:-2}
+build=${BUILD_NUMBER:-$(plutil -extract CFBundleVersion raw Resources/Info.plist)}
 codesign --verify --deep --strict "$bundle"
 test "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$identifier"
 test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"

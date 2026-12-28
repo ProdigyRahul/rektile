@@ -1,7 +1,7 @@
 namespace raktile
 
 // The release gate compares the compiled CLI, manifest and both app bundles.
-pub const VERSION: str = "0.2.0"
+pub const VERSION: str = "0.2.1"
 
 priv const HELP: str = """
 Usage
@@ -16,7 +16,7 @@ Usage
   raktile workspace|send|follow 1..9|next|prev|back|next-screen|prev-screen
   raktile split right|down|auto
   raktile cycle | rotate | grow | shrink | balance | float | zoom
-  raktile gap 0..64 | margin 0..64 | ratio 20..80 | smart on|off
+  raktile gap 0..64 | margin 0..64 | ratio 20..80 | divider POINTS | smart on|off
   raktile raise ID | swap ID ID | place ID WORKSPACE
 
 Preview and config tools work offline. Use --debug before a command to talk to the debug app.
@@ -77,7 +77,7 @@ priv fn cli(args: Vec<str>) -> u8
     needs { std.sys.Fs, std.sys.Env, std.sys.Stdio, std.sys.Unix, std.sys.Net, std.sys.Poll, std.sys.Clock }
     fails { std.sys.IoError } {
     if args.is_empty() || args[0] == "--help" || args[0] == "-h" || args[0] == "help" {
-        std.sys.Stdio.write_out(HELP)?
+        std.sys.Stdio.write_out("$HELP\n")?
         return 0
     }
     if (args[0] == "--version" || args[0] == "-V") && args.len() == 1 {

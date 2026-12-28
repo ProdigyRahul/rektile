@@ -243,7 +243,9 @@ actor WindowServer {
 
     func apply(_ model: Engine, displays: [Display], focus: Bool) -> Report {
         var report = Report()
-        guard let edge = displays.max(by: { $0.bounds.maxX < $1.bounds.maxX }) else { return report }
+        guard !Task.isCancelled, let edge = displays.max(by: { $0.bounds.maxX < $1.bounds.maxX }) else {
+            return report
+        }
         let corner = CGPoint(x: edge.bounds.maxX - 1, y: edge.bounds.maxY - 1)
         let visible = model.visiblePages
         let active = model.tiles.filter { !$0.sleeping }

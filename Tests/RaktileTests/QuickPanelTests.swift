@@ -1,4 +1,6 @@
 import AppKit
+import Carbon.HIToolbox
+import SwiftUI
 import Testing
 
 @testable import Raktile
@@ -54,5 +56,75 @@ struct QuickPanelTests {
         manager.perform("raise 1")
         _ = window.performKeyEquivalent(with: event)
         #expect(manager.engine.selected == 1)
+    }
+}
+
+extension QuickPanelTests {
+    @Test func registeredCarbonEventRoutesOnlyToTheMatchingAction() throws {
+        _ = NSApplication.shared
+        let hotkeys = Hotkeys()
+        defer { hotkeys.stop() }
+        let key = Shortcut(
+            command: "palette", title: "Quick actions", group: "Raktile", keys: "ctrl+alt+shift+cmd+grave")
+        var received: [String] = []
+        hotkeys.onCommand = { received.append($0) }
+        let conflicts = hotkeys.replace([key])
+        try #require(conflicts.isEmpty)
+
+        var ref: EventRef?
+        let status = CreateEvent(
+            nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed),
+            GetCurrentEventTime(), EventAttributes(kEventAttributeNone), &ref)
+        try #require(status == noErr)
+        let event = try #require(ref)
+        defer { ReleaseEvent(event) }
+        var id = EventHotKeyID(signature: 0x524B_544C, id: 1)
+        let set = SetEventParameter(
+            event, EventParamName(kEventParamDirectObject),
+            EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size, &id)
+        try #require(set == noErr)
+        // Dispatch directly inside this test process, never system-wide.
+        #expect(SendEventToEventTarget(event, GetApplicationEventTarget()) == noErr)
+        #expect(received == ["palette"])
+        hotkeys.stop()
+        _ = SendEventToEventTarget(event, GetApplicationEventTarget())
+        #expect(received == ["palette"])
+    }
+}
+
+extension QuickPanelTests {
+    @Test func draggingTheMapDividerIsOneUndoableEdit() async throws {
+        _ = NSApplication.shared
+        let manager = try Controller(persistent: false)
+        let map = NSHostingView(rootView: WorkspaceMap(controller: manager))
+        let rect = CGRect(x: 0, y: 0, width: 800, height: 450)
+        let window = NSWindow(contentRect: rect, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.contentView = map
+        map.sizingOptions = []
+        window.orderFront(nil)
+        defer { window.close() }
+        try await Task.sleep(for: .milliseconds(180))
+        let initial = manager.engine.workspace.ratio
+        let primary = try #require(manager.engine.visibleTiles.first)
+        let x = (primary.frame.rect.maxX + CGFloat(manager.engine.session.gap) / 2) / 2
+        for (eventType, offset) in [
+            (NSEvent.EventType.leftMouseDown, x), (.leftMouseDragged, x + 7),
+            (.leftMouseDragged, 505), (.leftMouseDragged, 530), (.leftMouseUp, 530),
+        ] {
+            let event = try #require(
+                NSEvent.mouseEvent(
+                    with: eventType, location: CGPoint(x: offset, y: 225), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: eventType == .leftMouseUp ? 0 : 1))
+            window.sendEvent(event)
+            try await Task.sleep(for: .milliseconds(24))
+        }
+        #expect((65...68).contains(manager.engine.workspace.ratio))
+        #expect(!manager.changingValue)
+        try manager.dispatch("undo", activate: false)
+        #expect(manager.engine.workspace.ratio == initial)
+        #expect(!manager.history.canUndo)
     }
 }

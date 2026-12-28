@@ -16,7 +16,8 @@ final class Controller {
     var conflicts: [String] = []
     var history = History()
     var busy = false
-    var unreadableSettings = false
+    var settingsIssue: String?
+    var unreadableSettings: Bool { settingsIssue != nil }
     var startsAtLogin = SMAppService.mainApp.status == .enabled
     var lockedPreview = false
     private(set) var isPreview = true
@@ -57,8 +58,9 @@ final class Controller {
     @ObservationIgnored var suppressFocusUntil: TimeInterval = 0
     @ObservationIgnored var wantsFocus = false
     @ObservationIgnored var isDragging = false
-    @ObservationIgnored var changingValue = false
+    var changingValue = false
     @ObservationIgnored var savedConfig: Preferences
+    @ObservationIgnored var fileRevision = SettingsStore.Revision()
 
     init(
         store: SettingsStore = .standard, support: URL = SettingsStore.support, persistent: Bool = true,
@@ -71,14 +73,19 @@ final class Controller {
             journal: RecoveryJournal(url: support.appendingPathComponent("recovery.json")))
         var loadError: String?
         let initial: ResolvedSettings
-        do { initial = try persistent ? store.load() : .defaults() } catch {
+        var revision = SettingsStore.Revision()
+        do {
+            if persistent { revision = try store.read() }
+            initial = try revision.resolve()
+        } catch {
             initial = try .defaults()
             loadError = error.localizedDescription
         }
         self.settings = initial
         self.savedConfig = initial.config
         self.engine = initial.config.makeEngine()
-        self.unreadableSettings = loadError != nil
+        self.fileRevision = revision
+        self.settingsIssue = loadError
         try showPreview()
         self.message = loadError
         hotkeys.onCommand = { [weak self] action in self?.perform(action, activate: true) }

@@ -109,6 +109,26 @@ priv fn resize(mut m: Model, delta: i64) -> bool {
     true
 }
 
+// The map transmits an offset from the usable display's left or top
+// edge in logical points. Invert the same cumulative rounding used by
+// the layout engine, excluding margins and the center of the gutter.
+priv fn place_divider(mut m: Model, offset: i64) -> bool {
+    let page = m.session.current
+    let desk = m.desks[page - 1]
+    let layout = Layout.from_code(desk.layout)
+    if !(layout is .Tall | .Wide) || desk.layout != desk.effective || desk.zoomed != 0 { return false }
+    if m.indices(page, false).len() < 2 { return false }
+    let .Some(i) = m.screen(page) else { return false }
+    let area = m.screens[i].area
+    let size = if layout is .Tall { area.w } else { area.h }
+    let available = size - 2 * m.session.margin - m.session.gap - 2
+    if available <= 0 { return false }
+    let local = offset - m.session.margin - m.session.gap / 2 - 1
+    let ratio = (100 * local + available / 2) / available
+    m.desks[page - 1].ratio = std.num.clamp(ratio, 20, 80)
+    true
+}
+
 priv fn execute(mut m: Model, cmd: Command) -> bool {
     let page = m.session.current
     let focused = m.focused()
@@ -153,6 +173,7 @@ priv fn execute(mut m: Model, cmd: Command) -> bool {
         .Rotate => return rotate(mut m)
         .Resize(delta) => return resize(mut m, delta)
         .Balance => balance(mut m)
+        .Divider(offset) => return place_divider(mut m, offset)
         .Ratio(n) => m.desks[page - 1].ratio = n
         .Gap(n) => m.session.gap = n
         .Margin(n) => m.session.margin = n

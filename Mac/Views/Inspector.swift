@@ -2,11 +2,12 @@ import SwiftUI
 
 struct Inspector: View {
     let controller: Controller
+    let compact: Bool
 
     private var model: Engine { controller.engine }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: compact ? 8 : 16) {
             HStack {
                 Text("Spacing").sectionTitle()
                 Spacer()

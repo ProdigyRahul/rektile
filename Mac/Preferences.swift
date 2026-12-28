@@ -111,20 +111,50 @@ struct SettingsStore {
             "Library/Application Support/\(BuildInfo.name)")
     }
 
-    func load() throws -> ResolvedSettings {
-        guard FileManager.default.fileExists(atPath: url.path) else { return try .defaults() }
-        let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
-        return try ResolvedSettings.parse(file.read(upToCount: 131_073) ?? Data())
+    /// Compare the original bytes as well as the decoded settings. An
+    /// external editor can write valid values while a slider save is pending.
+    struct Revision: Equatable {
+        var data: Data?
+
+        func resolve() throws -> ResolvedSettings {
+            if let data { return try ResolvedSettings.parse(data) }
+            return try .defaults()
+        }
     }
 
+    enum WriteError: LocalizedError {
+        case changed
+        var errorDescription: String? { "Settings changed on disk. Reload to use the saved file." }
+    }
+
+    func read() throws -> Revision {
+        guard FileManager.default.fileExists(atPath: url.path) else { return Revision() }
+        let target = url.resolvingSymlinksInPath()
+        guard try target.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+            throw SettingsError("The configuration must be a regular file.")
+        }
+        let file = try FileHandle(forReadingFrom: target)
+        defer { try? file.close() }
+        return Revision(data: try file.read(upToCount: 131_073) ?? Data())
+    }
+
+    func load() throws -> ResolvedSettings { try read().resolve() }
+
     @discardableResult func save(_ config: Preferences) throws -> ResolvedSettings {
+        try write(config, replacing: read()).settings
+    }
+
+    func write(_ config: Preferences, replacing revision: Revision) throws
+        -> (settings: ResolvedSettings, revision: Revision)
+    {
         let data = try config.encoded()
         let next = try ResolvedSettings.parse(data)
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
-        try data.write(to: url, options: .atomic)
-        return next
+        let target = url.resolvingSymlinksInPath()
+        guard try read() == revision else { throw WriteError.changed }
+        try data.write(to: target, options: .atomic)
+        return (next, Revision(data: data))
     }
 }

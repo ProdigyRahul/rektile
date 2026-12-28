@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 configuration=$1
 binary=$2
 version=$(awk -F'"' '/^    version:/ {print $2}' package.blood)
-build=${BUILD_NUMBER:-2}
+build=${BUILD_NUMBER:-$(plutil -extract CFBundleVersion raw Resources/Info.plist)}
 identity=${SIGN_IDENTITY:--}
 case "$configuration" in
     release) name=Raktile; identifier=app.raktile.mac; cli=raktile ;;

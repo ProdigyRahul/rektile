@@ -48,6 +48,7 @@ private struct WorkspaceView: View {
     @FocusState private var focused: Bool
 
     private var model: Engine { controller.engine }
+    private var compact: Bool { controller.mode == .waiting || controller.settingsIssue != nil }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -61,9 +62,9 @@ private struct WorkspaceView: View {
                 }
                 .padding(.top, 14)
             }
-            if controller.unreadableSettings {
+            if controller.mode != .waiting, let issue = controller.settingsIssue {
                 HStack {
-                    Text("The settings file has errors. Changes won’t be saved.").foregroundStyle(Ink.accent)
+                    Text(issue).lineLimit(2).foregroundStyle(Ink.accent)
                     Spacer()
                     Button("Show file") { controller.revealConfig() }
                     Button("Reload") { controller.perform("reload") }
@@ -75,10 +76,10 @@ private struct WorkspaceView: View {
                     previewToolbar
                     WorkspaceMap(controller: controller)
                 }
-                Inspector(controller: controller).frame(width: 206).padding(.top, 4)
+                Inspector(controller: controller, compact: compact).frame(width: 206).padding(.top, 4)
             }
             .frame(maxHeight: .infinity)
-            .padding(.top, 24)
+            .padding(.top, compact ? 12 : 24)
             HStack(spacing: 6) {
                 Text("Layout").sectionTitle()
                 if model.effective != model.arrangement {
@@ -102,7 +103,7 @@ private struct WorkspaceView: View {
                     .help("Cycle to the next layout")
                 }
             }
-            .padding(.top, 25).padding(.bottom, 11)
+            .padding(.top, compact ? 14 : 25).padding(.bottom, 11)
             LayoutChooser(controller: controller)
         }
         .alert("Another tiling app is running", isPresented: $showConflict) {

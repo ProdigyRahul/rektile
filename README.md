@@ -2,6 +2,10 @@
 
 A keyboard-driven tiling window manager for Apple Silicon Macs running macOS 15 or later. Raktile lives in the menu bar. Its Blood engine arranges windows, manages nine virtual workspaces and resolves commands. A native SwiftUI and AppKit host talks to macOS Accessibility.
 
+[![Raktile workspace preview](docs/previews/workspace.png)](docs/previews/workspace.png)
+
+[Dark appearance](docs/previews/workspace-dark.png) · [Quick Actions](docs/previews/quick-actions.png) · [Shortcuts](docs/previews/shortcuts.png)
+
 ## Try it on a Mac
 
 Open **Raktile.app**. The first launch shows an interactive desktop with sample windows. Try a layout, drag a tile onto another tile or workspace, and press **Control–Option–P** to search for a window or command. You can do all of this without Accessibility access.
@@ -41,7 +45,7 @@ Shortcuts work locally in the workspace preview. Global shortcuts are registered
 
 ## Layout behavior
 
-Tall and Wide split off a primary pane. Columns and Rows support weighted sizes. Grid fills the final row and follows the long axis of the display. Split keeps a binary divider tree. Use **Join** in Quick Actions to group the selection with a neighbor, then rotate or resize the pair independently. Accordion stacks windows with exposed edges.
+Tall and Wide split off a primary pane. Drag its divider in the map to resize or double-click for a 50–50 split. Columns and Rows support weighted sizes. Grid fills the final row and follows the long axis of the display. Split keeps a binary divider tree. Use **Join** in Quick Actions to group the selection with a neighbor, then rotate or resize the pair independently. Accordion stacks windows with exposed edges.
 
 Raktile preserves a tile's slot while it floats. If an app enforces a minimum size, Raktile redistributes space and can reduce gutters. When a layout cannot fit, the preview indicates a temporary Grid or Accordion fallback. The requested layout returns when it fits again. A window larger than the entire usable display can still exceed its bounds.
 
@@ -75,7 +79,7 @@ dist/raktile check-config "$HOME/.config/raktile/config.json"
 dist/raktile reload
 ```
 
-See [the example](examples/config.json) for workspace names, app rules and shortcut overrides. The app validates the complete document before applying it. Unknown fields, duplicate bindings, conflicting keys and out-of-range values fail validation. Gap and margin values range from 0 to 64 logical points. Main pane ratios range from 20 to 80 percent.
+See [the example](examples/config.json) for workspace names, app rules and shortcut overrides. The app validates the complete document before applying it. If the file changed since Raktile loaded it, automatic saving stops. Reload to adopt the file and discard pending in-app changes. Unknown fields, duplicate bindings, conflicting keys and out-of-range values fail validation. Gap and margin values range from 0 to 64 logical points. Main pane ratios range from 20 to 80 percent.
 
 Rules match exact bundle identifiers. New windows can tile, float or go to a workspace. Ignored apps are excluded. Putting a rule on an already open window does not retroactively route it. Window order and workspace assignments belong to the live session. Names, preferred layouts, ratios, gaps, rules and shortcut changes survive a restart.
 

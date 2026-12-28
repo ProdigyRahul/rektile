@@ -107,10 +107,27 @@ struct WorkspaceMap: View {
                                 : 1050 - Double(abs((tiles.firstIndex { $0.id == tile.id } ?? 0) - foreground)))
                     )
                 }
+                if !overlap && tiles.count > 1 && (model.effective == .tall || model.effective == .wide) {
+                    let first = mapFrame(tiles[0].frame.rect, area: area, size: size)
+                    let next = mapFrame(tiles[1].frame.rect, area: area, size: size)
+                    let across = model.effective == .tall
+                    MapDivider(controller: controller, area: area.size, size: size, across: across)
+                        .position(
+                            x: across ? (first.maxX + next.minX) / 2 : size.width / 2,
+                            y: across ? size.height / 2 : (first.maxY + next.minY) / 2
+                        )
+                        .zIndex(2100)
+                }
             }
             .frame(width: size.width, height: size.height)
-            .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: tiles.map { $0.frame.rect })
-            .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: tiles.map(\.id))
+            .coordinateSpace(name: "workspace-map")
+            .animation(
+                reduceMotion || controller.changingValue ? nil : .snappy(duration: 0.25),
+                value: tiles.map { $0.frame.rect }
+            )
+            .animation(
+                reduceMotion || controller.changingValue ? nil : .snappy(duration: 0.25), value: tiles.map(\.id)
+            )
         }
         .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(
@@ -180,5 +197,59 @@ private struct MapTile: View {
         )
         .clipShape(shape)
         .onHover { hovered = $0 }
+    }
+}
+
+private struct MapDivider: View {
+    let controller: Controller
+    let area: CGSize
+    let size: CGSize
+    let across: Bool
+    @State private var hovered = false
+    @State private var dragging = false
+
+    var body: some View {
+        Capsule()
+            .fill(.white)
+            .frame(width: across ? 4 : 30, height: across ? 30 : 4)
+            .shadow(color: .black.opacity(0.4), radius: 1.5, y: 0.5)
+            .opacity(hovered || dragging ? 1 : 0)
+            .frame(width: across ? 12 : size.width, height: across ? size.height : 12)
+            .contentShape(Rectangle())
+            .onHover { entered in
+                hovered = entered
+                if entered {
+                    (across ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).set()
+                } else {
+                    NSCursor.arrow.set()
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .named("workspace-map"))
+                    .onChanged { value in
+                        if !dragging {
+                            controller.beginChange()
+                            dragging = true
+                        }
+                        let unit =
+                            across
+                            ? value.location.x / max(1, size.width) : value.location.y / max(1, size.height)
+                        let point = min(1, max(0, unit)) * (across ? area.width : area.height)
+                        controller.perform("divider \(Int(point.rounded()))")
+                    }
+                    .onEnded { _ in finish() }
+            )
+            .onTapGesture(count: 2) { controller.perform("ratio 50") }
+            .onDisappear {
+                finish()
+                if hovered { NSCursor.arrow.set() }
+            }
+            .help("Drag to resize the main pane, or double-click for equal halves")
+            .accessibilityHidden(true)
+    }
+
+    private func finish() {
+        if dragging { controller.endChange() }
+        dragging = false
     }
 }

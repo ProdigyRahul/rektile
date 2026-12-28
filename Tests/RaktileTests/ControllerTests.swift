@@ -80,3 +80,24 @@ struct ControllerTests {
         #expect(app.engine.tiles.count == 8)
     }
 }
+
+extension ControllerTests {
+    @Test func unsavedSliderChangeDoesNotOverwriteExternalEdits() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = SettingsStore(directory: directory)
+        let defaults = try ResolvedSettings.defaults().config
+        try store.save(defaults)
+        let app = try Controller(store: store, support: directory)
+        app.perform("gap 22")
+        var external = defaults
+        external.workspaces[0].name = "Research"
+        try store.save(external)
+        let expected = try Data(contentsOf: store.url)
+        app.flush()
+        #expect(try Data(contentsOf: store.url) == expected)
+        try app.reload()
+        #expect(app.windowName == "Research")
+        #expect(app.config.gap == defaults.gap)
+    }
+}

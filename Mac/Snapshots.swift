@@ -23,7 +23,12 @@
             window.alphaValue = 0
             window.orderFront(nil)
             defer { window.close() }
-            func render(_ name: String, dark: Bool = false, width: Int = 1120, height: Int = 630) throws {
+            func render(
+                _ name: String, dark: Bool = false, width: Int = 1120, height: Int = 630,
+                panel: NSPanel? = nil
+            ) throws {
+                let window: NSWindow = panel ?? window
+                guard let view = window.contentView else { throw SettingsError("Missing content view.") }
                 window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
                 window.setFrame(CGRect(x: 0, y: 0, width: width, height: height), display: true)
                 view.frame = CGRect(x: 0, y: 0, width: width, height: height)
@@ -46,12 +51,35 @@
             }
             try render("workspace")
             try render("workspace-dark", dark: true)
+            let panel = QuickPanel(controller: controller)
+            panel.alphaValue = 0
+            panel.orderFront(nil)
+            try render("quick-actions", width: 530, height: 394, panel: panel)
+            panel.close()
+            controller.perform("send 2")
+            controller.selectWorkspace(2)
+            try render("second-workspace", dark: true)
+            controller.perform("float")
+            try render("floating")
+            controller.resetPreview()
             controller.openSettings(.shortcuts)
             try render("shortcuts")
             controller.openSettings(.general)
             try render("general", dark: true)
             controller.openSettings(.rules)
             try render("rules")
+            try controller.editSettings { config in
+                config.rules = [
+                    AppRule(bundleID: "com.apple.Safari", behavior: .tile, workspace: 2),
+                    AppRule(bundleID: "com.apple.Preview", behavior: .float, workspace: nil),
+                    AppRule(bundleID: "com.apple.calculator", behavior: .ignore, workspace: nil),
+                ]
+            }
+            try render("rules-filled")
+            controller.selectWorkspace(1)
+            controller.mode = .waiting
+            try render("access", width: 1024, height: 576)
+            controller.cancelWaiting()
             controller.selectWorkspace(6)
             try render("empty")
             controller.selectWorkspace(1)

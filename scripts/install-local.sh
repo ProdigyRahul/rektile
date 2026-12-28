@@ -8,7 +8,18 @@ folder=${APPLICATIONS_DIR:-"$HOME/Applications"}
 destination="$folder/Raktile.app"
 mkdir -p "$folder"
 stage=$(mktemp -d "$folder/.raktile-install.XXXXXX")
-trap 'rm -rf "$stage"' EXIT
+cleanup() {
+    if [ -d "$stage/previous.app" ] && [ ! -e "$destination" ]; then
+        if ! mv "$stage/previous.app" "$destination"; then
+            printf 'Previous app retained at %s/previous.app\n' "$stage" >&2
+            return
+        fi
+    fi
+    rm -rf "$stage"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 ditto dist/Raktile.app "$stage/Raktile.app"
 ./scripts/check-bundle.sh "$stage/Raktile.app"
 

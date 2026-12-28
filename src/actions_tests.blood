@@ -242,3 +242,24 @@ test "join creates an independent pair and keeps focus" {
     assert m.clients[0].id == 3
     assert m.focused() == 3
 }
+
+test "map divider follows the pointer and respects ratio limits on both axes" {
+    let m = fixture(3)
+    assert run_cmd(mut m, "divider 700")
+    assert m.desks[0].ratio == 50
+    assert m.clients[0].frame.x + m.clients[0].frame.w + 5 == 600
+    assert run_cmd(mut m, "divider 0")
+    assert m.desks[0].ratio == 20
+    assert run_cmd(mut m, "divider 1500")
+    assert m.desks[0].ratio == 80
+    assert run_cmd(mut m, "layout wide")
+    assert run_cmd(mut m, "divider 450")
+    assert m.desks[0].ratio == 50
+    assert m.clients[0].frame.h == m.clients[2].frame.h
+    assert run_cmd(mut m, "zoom")
+    assert !run_cmd(mut m, "divider 300")
+    assert run_cmd(mut m, "layout grid")
+    assert !run_cmd(mut m, "divider 200")
+    assert parse("divider -1").is_none()
+    assert parse("divider 1000001").is_none()
+}

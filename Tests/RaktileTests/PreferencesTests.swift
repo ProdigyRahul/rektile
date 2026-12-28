@@ -58,3 +58,25 @@ import Testing
     #expect(!marker.matches(restarted, snapshot))
     #expect(!marker.matches(app, .init(rect: .zero, minimized: false, fullscreen: false)))
 }
+
+@Test func savesFollowConfigurationSymlinksAndLeaveExternalEditsAlone() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let actual = folder.appendingPathComponent("dotfile.json")
+    let store = SettingsStore(directory: folder)
+    try Data("{}".utf8).write(to: actual)
+    try FileManager.default.createSymbolicLink(at: store.url, withDestinationURL: actual)
+    let prior = try store.read()
+    var preferences = try prior.resolve().config
+    preferences.gap = 42
+    let first = try store.write(preferences, replacing: prior)
+    #expect(try store.load().config.gap == 42)
+    #expect(try FileManager.default.destinationOfSymbolicLink(atPath: store.url.path) == actual.path)
+    let external = Data(#"{"margin":9}"#.utf8)
+    try external.write(to: actual)
+    #expect(throws: SettingsStore.WriteError.changed) {
+        try store.write(preferences, replacing: first.revision)
+    }
+    #expect(try Data(contentsOf: actual) == external)
+}

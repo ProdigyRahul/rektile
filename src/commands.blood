@@ -32,6 +32,7 @@ pub enum Command {
     Resize(i64)
     Balance
     Ratio(i64)
+    Divider(i64)
     Gap(i64)
     Margin(i64)
     Smart(bool)
@@ -96,6 +97,11 @@ priv fn with_value(verb: str, s: str) -> Option<Command> {
         "raise" => {
             let id = std.num.parse_u64(s) ?? 0
             if id != 0 { .Some(.Raise(id)) } else { .None }
+        }
+        "divider" => {
+            let offset = std.num.parse_i64(s) ?? -1
+            if offset < 0 || offset > 1000000 { return .None }
+            .Some(.Divider(offset))
         }
         "gap" | "margin" | "ratio" => {
             let n = std.num.parse_i64(s) ?? -1
