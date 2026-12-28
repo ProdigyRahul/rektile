@@ -25,7 +25,7 @@ The optional [Omarchy for Mac profile](docs/reference/Omarchy.md) maps Super to 
 
 **Settings → Snapping** offers a searchable [Rectangle and Spectacle catalog](docs/reference/Rectangle.md). Keep the active keymap, add compatible Rectangle keys or switch to manual placement. The first snap preserves the old window state. Dragging to screen edges is opt-in.
 
-Use **Snapping → New** to create a placement or capture the current layout. The [Raycast comparison](docs/reference/Raycast.md) lists the matching commands, the grid picker, saved layouts, privacy choices and remaining differences. See the [benchmark method](Benchmarks/README.md) for reproducible Mac and Blood measurements.
+Use **Snapping → New** to create a placement or capture the current layout. The [Raycast comparison](docs/reference/Raycast.md) lists the matching commands, the grid picker, saved layouts, privacy choices and remaining differences. See the [measured results](docs/benchmarks/README.md) and [test protocol](Benchmarks/README.md) for the paired Mac comparison and Blood performance data.
 
 ## Keyboard controls
 
@@ -119,6 +119,7 @@ make preview
 | `make test` | Blood and Swift tests including CLI round trips and native controls |
 | `make test-release` | Run the native integration suite against the optimized Swift and Blood libraries |
 | `make test-ax` | Opt-in live integration tests against a disposable AppKit process |
+| `make test-local` | Run the UI, isolated Accessibility and control-surface tests together in debug and release. Set `RAKTILE_CHECK_PERSONAL=1` to also replay the local AeroSpace file in preview |
 | `make stress` | 1,024 seeds per randomized test in release mode |
 | `make bench` | Measure the Blood engine independently of macOS IPC |
 | `make bench-ui` | Time Quick Actions, shortcut invocation and native bridge calls in release mode |

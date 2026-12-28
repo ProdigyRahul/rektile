@@ -55,3 +55,17 @@ release,source,boundary,case,median_ns,p95_ns,checksum
 0.4.4,interaction-0.4.4.json,Swift release,bridge-workspace,1532,1768.5,49300
 0.4.4,interaction-0.4.4.json,Swift release,bridge-focus,1114,1121.0,6801
 0.4.4,interaction-0.4.4.json,Swift release,bridge-custom,1244,1370.0,1700000
+0.4.5,blood-0.4.5.txt,Blood only,custom_frame_1,168.3,172.2,
+0.4.5,blood-0.4.5.txt,Blood only,focus_12,57.5,61.3,
+0.4.5,blood-0.4.5.txt,Blood only,halves_12,276.2,280.4,
+0.4.5,blood-0.4.5.txt,Blood only,layout_cycle_12,271.9,279.0,
+0.4.5,blood-0.4.5.txt,Blood only,named_workspace_12,226.3,233.1,
+0.4.5,blood-0.4.5.txt,Blood only,nested_focus_12,141.4,144.8,
+0.4.5,blood-0.4.5.txt,Blood only,reconcile_32,757.8,823.0,
+0.4.5,interaction-0.4.5.json,Swift release,build-actions,81358,87764.0,90100
+0.4.5,interaction-0.4.5.json,Swift release,filter-seven-prefixes,1469308,1526170.5,68000
+0.4.5,interaction-0.4.5.json,Swift release,open-and-layout-panel,9035250,15152625.0,12720
+0.4.5,interaction-0.4.5.json,Swift release,invoke-focus,2753,3110.0,6800
+0.4.5,interaction-0.4.5.json,Swift release,bridge-workspace,1608,1694.0,49300
+0.4.5,interaction-0.4.5.json,Swift release,bridge-focus,1035,1148.5,6801
+0.4.5,interaction-0.4.5.json,Swift release,bridge-custom,1205,1304.0,1700000

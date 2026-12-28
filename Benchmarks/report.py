@@ -107,17 +107,28 @@ def verify(path):
         raise ValueError(f"Paired reports require both apps in {path}")
     if data["pressure"] != 1 or data["thermal"] > 1 or data["hostIdleFraction"] < 0.75:
         raise ValueError(f"Load gate failed in {path}")
+    if any(row["pressure"] != 1 for row in data["idle"]):
+        raise ValueError(f"Memory pressure changed while idle in {path}")
     cases = collections.defaultdict(list)
+    rounds = collections.Counter()
     for row in data["trials"]:
         if row["round"] < 0:
             continue
         pair = row["round"], row["name"]
         cases[pair].append(row)
+        rounds[row["round"]] += 1
+        if len(row["expected"]) != 4 or len(row["actual"]) != 4:
+            raise ValueError(f"Unexpected frame format in {path}, {pair}")
+        error = max(abs(a - b) for a, b in zip(row["expected"], row["actual"]))
+        if error != row["maxPointError"] or not math.isfinite(error):
+            raise ValueError(f"Inconsistent geometry data in {path}, {pair}")
         if row["status"] == "ok":
             if not 0 < row["firstChangeNs"] <= row["matchedNs"] <= row["usage"]["durationNs"]:
                 raise ValueError(f"Invalid timing in {path}, {pair}")
             if row["maxPointError"] > 1:
                 raise ValueError(f"Geometry exceeds tolerance in {path}, {pair}")
+    if set(rounds) != set(range(len(rounds))) or any(count != 24 for count in rounds.values()):
+        raise ValueError(f"Incomplete or nonconsecutive trial rounds in {path}")
     first = collections.defaultdict(collections.Counter)
     for (_, name), values in cases.items():
         if len(values) != 2 or {v["app"] for v in values} != set(PRODUCTS):

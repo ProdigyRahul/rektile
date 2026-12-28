@@ -29,3 +29,25 @@ The optional comparison requires an existing running copy of Raycast at `/Applic
 `Usage.c` samples macOS resource counters for the main process and identifiable product descendants. Process totals exclude the separate fixture. The footprint is the macOS physical memory charge. RSS also counts resident shared pages. Peak values are sampled peaks. CPU percentages use one logical core as 100%. Active CPU time covers the entire observation interval, including asynchronous follow-up work and unrelated background activity. The idle-adjusted column subtracts the measured idle rate across the interval. It can be noisy or negative. Wakeups, disk accounting, energy, CPU cycles and instructions are OS estimates. A zero can mean an unsupported counter.
 
 The CSV report separates main-process and product-family measurements. Raycast includes a launcher and background services. Do not interpret a family-level difference as the incremental cost of a single command. This experiment covers link-to-frame response on one Mac. It does not measure shortcut registration, cold launch of Raycast, native Spaces, or an entire desktop session. `make bench` measures Blood policy separately.
+
+## Repeat old and new versions in both orders
+
+Prepare the host for each revision in a separate checkout with `make setup bench-host`. Use the two resulting `.build/benchmarks/Raktile Benchmark.app` paths. The driver checks the host identifier and signatures. The temporary directory contains only copies of benchmark hosts. The regular installation and the two source builds remain untouched.
+
+```sh
+Benchmarks/crossover.sh "$old_host" "$new_host" "$PWD/.build/repeat"
+python3 Benchmarks/report.py .build/repeat/*.json --out .build/repeat
+```
+
+The crossover uses A/B/B/A order, eight rounds per session and ten seconds of idle sampling at each end by default. Each session includes the already running Raycast. A fresh test host path can change OS delivery time. Keep these sessions separate from the 20-round main experiments. A different path or cache state is a potential confounder.
+
+## Reproduce the engine and control-surface samples
+
+```sh
+blood bench --samples 21 --min-ms 40 --warmup-ms 150
+make bench-ui
+python3 -B Benchmarks/test_report.py
+python3 Benchmarks/report.py docs/benchmarks/raw/0.4.*.json --out docs/benchmarks
+```
+
+`make bench-ui` prints one JSON record after each `MEASUREMENT` marker. Each value is the per-iteration duration of a batch in nanoseconds. The first three batches are excluded. The UI suite constructs an offscreen panel and a fixed set of sample windows. It uses no global keyboard or mouse hooks. Supplementary `blood-VERSION.txt` and `interaction-VERSION.json` files in the input folder populate the separate microbenchmark table. Check that the action count and checksums agree before comparing releases.
