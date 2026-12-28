@@ -1,6 +1,6 @@
 # Three-way Mac window benchmark
 
-[0.4.12 results](../../docs/benchmarks/0.4.12/README.md) · [0.4.11 results](../../docs/benchmarks/0.4.11/README.md) · [0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.20.3-Beta](https://github.com/nikitabobko/AeroSpace/tree/6dde91ba43f62b407b2faf3739b837318266e077) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
+[Current results](../../docs/benchmarks/aerospace-0.23/README.md) · [0.4.12 results](../../docs/benchmarks/0.4.12/README.md) · [0.4.11 results](../../docs/benchmarks/0.4.11/README.md) · [0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.23.0-Beta](https://github.com/nikitabobko/AeroSpace/tree/fa7f7c087344477ddf13810760977c7b93fccb6b) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
 
 ## What runs
 
@@ -18,6 +18,8 @@ The driver starts each host itself. It applies the `LSEnvironment` values from t
 
 **Do not script the complete apps.** A temporary home directory does not isolate preferences, because macOS writes them through a system service for the signed-in account. The first launch of Rectangle offers to turn off window tiling in macOS, and accepting it changes the real setting.
 
+The reports up to 0.4.12 used AeroSpace 0.20.3-Beta. To repeat one of them, use the adapter and the pinned revision from the matching Rektile tag.
+
 ## Reproduce
 
 Use an unlocked Apple Silicon Mac with one display, Xcode, Python 3.10+, Git and an already-authorized test runner. Keep the Mac available for the whole test. The fixture will repeatedly bring its blank windows forward. Use a clean checkout, leave background applications in the same state between sessions and avoid typing during the run. A 1,728 × 996 point usable area at 2× scale matches the recorded run.
@@ -28,11 +30,12 @@ python3 -B Benchmarks/Comparison/build.py
 python3 -Bu Benchmarks/Comparison/run.py .build/compare/pilot --pilot
 python3 -Bu Benchmarks/Comparison/run.py .build/compare/results
 python3 -B Benchmarks/Comparison/report.py .build/compare/results --out .build/compare/tables
+python3 -B Benchmarks/Comparison/chart.py .build/compare/tables/summary.csv --out .build/compare/tables
 ```
 
 The build uses the pinned upstream revisions and their build dependencies. It builds everything in `.build/compare`. Each benchmark run starts a new host with an isolated home directory. The first build needs network access. For a partial build, select one or more of `aero rectangle rektile fixture` after `build.py`. Use `--resume` only when continuing the same run with unchanged code and machine settings. It preserves completed sessions. Use a fresh directory after a code change. If the display would sleep during the test, run the measurement command under `caffeinate -di`. A lost-focus session stops without writing results. Resume only when the Mac is available again.
 
-Compare installed package sizes separately with `python3 -B Benchmarks/Comparison/packages.py .build/compare/packages.json`. The default expects Rektile 0.4.9. Pass `--rektile-version` for a newer release. Use `--aerospace` or `--rektile` to provide a different path. Sizes sum ordinary files, excluding symbolic links.
+Compare installed package sizes separately with `python3 -B Benchmarks/Comparison/packages.py .build/compare/packages.json`. The defaults expect AeroSpace 0.23.0-Beta and Rektile 0.4.12. Pass `--aerospace-version` or `--rektile-version` for other releases. Use `--aerospace` or `--rektile` to provide a different path. Sizes sum ordinary files, excluding symbolic links.
 
 ## Protocol
 

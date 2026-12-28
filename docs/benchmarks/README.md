@@ -1,5 +1,7 @@
 # Window management on Apple M4 Pro
 
+The [current comparison](aerospace-0.23/README.md) measures Rektile 0.4.12 against AeroSpace 0.23.0-Beta and Rectangle 2.0.7. The [feature comparison](../Comparison.md) covers everything else.
+
 The [0.4.12 report](0.4.12/README.md) explains the smaller memory footprint and repeats the run of all three managers.
 
 The [0.4.11 report](0.4.11/README.md) compares workspaces, snaps and layouts with 0.4.10, repeats the run of all three managers and examines how precise the memory figures are.

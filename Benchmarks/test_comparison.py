@@ -5,7 +5,7 @@ import json
 import unittest
 from pathlib import Path
 
-from Comparison import changes, report
+from Comparison import changes, chart, report
 
 BENCHMARKS = Path(__file__).resolve().parent.parent / "docs/benchmarks"
 
@@ -58,9 +58,16 @@ class ComparisonTests(unittest.TestCase):
                 report.validate(run, "split", 2, "Rectangle")
 
     def test_complete_report(self):
-        for version in ("three-way", "0.4.10", "0.4.11", "0.4.12"):
+        for version in ("three-way", "0.4.10", "0.4.11", "0.4.12", "aerospace-0.23"):
             with self.subTest(version=version):
                 self.verify_report(BENCHMARKS / version)
+
+    def test_readme_chart_matches_the_published_summary(self):
+        with (BENCHMARKS / "aerospace-0.23/summary.csv").open(newline="") as file:
+            rows = list(csv.DictReader(file))
+        for theme in chart.THEMES:
+            saved = BENCHMARKS.parent / f"previews/latency-{theme}.svg"
+            self.assertEqual(saved.read_text(), chart.chart(rows, theme))
 
     def test_crossover(self):
         self.assertAlmostEqual(changes.percent(100, 75), -25)

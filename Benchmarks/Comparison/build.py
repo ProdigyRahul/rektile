@@ -9,7 +9,7 @@ import subprocess as sp
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 WORK = ROOT / ".build/compare"
-PINS = {"aero": ("nikitabobko/AeroSpace", "v0.20.3-Beta", "6dde91ba43f62b407b2faf3739b837318266e077"),
+PINS = {"aero": ("nikitabobko/AeroSpace", "v0.23.0-Beta", "fa7f7c087344477ddf13810760977c7b93fccb6b"),
         "rectangle": ("rxhanson/Rectangle", "v2.0.7", "78d51e5aee7859a84c5bf58d1f3556162832eca9")}
 
 
@@ -56,7 +56,6 @@ def sign(app):
 
 def aero():
     tree = checkout("aero")
-    run("./generate.sh", "--ignore-xcodeproj", "--build-version", "0.20.3-Beta", cwd=tree)
     folder = tree / "Sources/AppBundle"
     (folder / "Comparison.swift").write_text(COMMON + (HERE / "Aero.swift").read_text())
     shutil.copyfile(HERE / "AeroMain.swift", tree / "Sources/AeroSpaceApp/AeroSpaceApp.swift")
@@ -65,7 +64,7 @@ def aero():
          "guard pid == getppid(), nsApp.bundleIdentifier == \"app.rektile.benchmark.fixture\" else { return nil }"),
         ("for nsApp in NSWorkspace.shared.runningApplications {",
          "if let nsApp = NSRunningApplication(processIdentifier: getppid()) {"),
-        ("if nsApp.activationPolicy == .regular {", "if nsApp.activationPolicy == .accessory {"),
+        ("if nsApp.activationPolicy == .regular, let app", "if nsApp.activationPolicy == .accessory, let app"),
         ("if app.nsApp.activationPolicy != .regular {", "if app.nsApp.processIdentifier != getppid() {"),
     ])
     run("swift", "build", "-c", "release", "--product", "AeroSpaceApp", "-j", "5", cwd=tree)

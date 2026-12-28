@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Release the project under the MIT license, with a shorter README, a user guide, and contributing and security guidelines.
+- Compare features and performance with the current AeroSpace 0.23.0-Beta and Rectangle 2.0.7.
+
 ## 0.4.12 · 29 December 2026
 
 - Ask macOS for its space-efficient memory allocator when the app is opened. An idle session needs about 2 MiB less.

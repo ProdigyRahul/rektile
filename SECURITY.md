@@ -1,0 +1,14 @@
+# Security
+
+Please do not open a public issue for a vulnerability. Use **Security → Report a vulnerability** on GitHub, which keeps the report private until a fix is available. Include the version, the steps and what an attacker could do. Leave out window titles and other private data.
+
+Fixes go into the latest release. Older versions are not patched.
+
+## What Rektile can access
+
+- **Accessibility.** macOS gives Rektile permission to read and control other apps' windows. It uses that to find, move, resize, focus, minimize and close windows. You grant the permission yourself, and Rektile only acts on it after you start tiling.
+- **Local commands.** The app listens on a Unix socket in a private directory and accepts commands only from your macOS account. No command received through the socket can run a shell.
+- **Links.** `rektile://` links are off by default. When enabled, they can place a window or apply a saved layout. They cannot launch, close or minimize an app.
+- **Network.** The app makes no network connections. It does not record keystrokes or the screen, and it does not read window titles.
+
+Any way around these limits counts as a vulnerability.
