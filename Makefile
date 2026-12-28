@@ -1,4 +1,5 @@
 SHELL := /bin/sh
+export PATH := $(HOME)/.blood/bin:$(PATH)
 .DEFAULT_GOAL := app
 BLOOD ?= $(if $(wildcard $(HOME)/.blood/bin/blood),$(HOME)/.blood/bin/blood,blood)
 BLOOD_SOURCES := $(wildcard src/*.blood) package.blood package.lock
