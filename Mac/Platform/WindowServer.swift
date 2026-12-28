@@ -8,7 +8,9 @@ actor WindowServer {
         let id: UInt64
         let owner: ApplicationInfo
         let element: AXUIElement
-        let original: CGRect
+        var original: CGRect
+        var movedByRaktile = false
+        var suspended = false
         var last: WindowSnapshot
         var parked: ParkedFrame?
         var requested: CGRect?
@@ -40,6 +42,7 @@ actor WindowServer {
         }
 
         func restore() -> Bool {
+            guard movedByRaktile || parked != nil else { return true }
             guard var current = element.snapshot() else { return false }
             if parked?.minimized == true && current.minimized {
                 guard element.setFlag(kAXMinimizedAttribute, false) else { return false }
@@ -47,7 +50,12 @@ actor WindowServer {
             }
             guard !current.fullscreen else { return parked == nil }
             let result = element.place(original, from: current.rect)
-            if result { parked = nil }
+            if result {
+                movedByRaktile = false
+                parked = nil
+                adjusted = nil
+                requested = nil
+            }
             return result
         }
 
@@ -145,6 +153,10 @@ actor WindowServer {
                 if let previous {
                     entry = previous
                     entry.last = state
+                    if entry.suspended && !state.fullscreen && !state.minimized {
+                        entry.original = state.rect
+                        entry.suspended = false
+                    }
                 } else {
                     guard !state.minimized, !state.fullscreen, state.rect.width >= 120, state.rect.height >= 70,
                         window.movableWindow
@@ -177,6 +189,7 @@ actor WindowServer {
         entry.requested = nil
         entry.adjusted = nil
         var marker = entry.record(at: corner)
+        entry.movedByRaktile = true
         let moved = element.position(corner)
         let snapshot = element.snapshot() ?? entry.last
         entry.last = snapshot
@@ -209,6 +222,7 @@ actor WindowServer {
         {
             return true
         }
+        if !current.approximatelyEquals(frame) { entry.movedByRaktile = true }
         guard element.place(frame, from: current) else { return false }
         entry.parked = nil
         if !current.approximatelyEquals(frame) {
@@ -268,14 +282,20 @@ actor WindowServer {
         return report
     }
 
-    @discardableResult func restore() -> Set<String> {
+    @discardableResult func restore(keepIdentities: Bool = false) -> Set<String> {
         var refused: Set<String> = []
         for entry in entries.values {
-            if !entry.restore() { refused.insert(entry.owner.name) }
+            if entry.restore() {
+                entry.suspended = keepIdentities
+            } else {
+                refused.insert(entry.owner.name)
+            }
         }
         try? persist()
-        entries.removeAll()
-        pendingRecovery = journal.read()
+        if !keepIdentities {
+            entries.removeAll()
+            pendingRecovery = journal.read()
+        }
         return refused
     }
 }

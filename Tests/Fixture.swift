@@ -7,7 +7,7 @@ struct Fixture {
     @MainActor static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
-        let windows = (0..<4).map { index in
+        func makeWindow(_ index: Int) -> NSWindow {
             var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
             if index != 3 { style.insert(.resizable) }
             let window = NSWindow(
@@ -15,12 +15,29 @@ struct Fixture {
                 styleMask: style, backing: .buffered, defer: false)
             if index == 1 { window.minSize = NSSize(width: 400, height: 140) }
             window.isReleasedWhenClosed = false
-            window.title = "Raktile test \(index + 1)"
             window.animationBehavior = .none
             window.orderFront(nil)
             return window
         }
+
+        var windows = (0..<4).map(makeWindow)
+        let input = DispatchSource.makeReadSource(fileDescriptor: STDIN_FILENO, queue: .main)
+        input.setEventHandler {
+            var byte: UInt8 = 0
+            guard read(STDIN_FILENO, &byte, 1) == 1 else {
+                input.cancel()
+                return
+            }
+            switch byte {
+            case 43: windows.append(makeWindow(windows.count))  // +
+            case 45 where windows.count > 4: windows.removeLast().close()  // -
+            case 109: windows[0].miniaturize(nil)  // m
+            case 117: windows[0].deminiaturize(nil)  // u
+            default: break
+            }
+        }
+        input.activate()
         DispatchQueue.main.asyncAfter(deadline: .now() + 45) { app.terminate(nil) }
-        withExtendedLifetime(windows) { app.run() }
+        withExtendedLifetime(input) { app.run() }
     }
 }

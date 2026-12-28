@@ -101,13 +101,14 @@ struct SettingsStore {
 
     static var standard: Self {
         Self(
-            directory: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/raktile")
+            directory: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+                ".config/\(BuildInfo.directory)")
         )
     }
 
     static var support: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-            "Library/Application Support/Raktile")
+            "Library/Application Support/\(BuildInfo.name)")
     }
 
     func load() throws -> ResolvedSettings {

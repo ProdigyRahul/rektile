@@ -21,9 +21,13 @@ struct WorkspaceMap: View {
                 if tiles.isEmpty {
                     VStack(spacing: 10) {
                         Image(systemName: "macwindow.badge.plus").font(.system(size: 27))
-                        Text(controller.isLive ? "Open a window here" : "Add a preview window")
-                            .font(.system(size: 14, weight: .medium))
-                        if !controller.isLive {
+                        Text(
+                            controller.isPreview
+                                ? "Add a preview window"
+                                : (controller.isLive ? "Open a window here" : "Tiling paused")
+                        )
+                        .font(.system(size: 14, weight: .medium))
+                        if controller.isPreview {
                             Button("Add window") { controller.changePreviewCount(1) }
                                 .buttonStyle(PrimaryButton())
                         }

@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+bundle=$1
+identifier=${2:-app.raktile.mac}
+plist="$bundle/Contents/Info.plist"
+version=$(awk -F'"' '/^    version:/ {print $2}' package.blood)
+build=${BUILD_NUMBER:-2}
+codesign --verify --deep --strict "$bundle"
+test "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$identifier"
+test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
+test "$(plutil -extract CFBundleVersion raw "$plist")" = "$build"
+test "$(plutil -extract LSUIElement raw "$plist")" = true
+test -s "$bundle/Contents/Resources/Raktile.icns"
+test -s "$bundle/Contents/Resources/Sunrise.png"
+test -x "$bundle/Contents/MacOS/Raktile"
+test "$(lipo -archs "$bundle/Contents/MacOS/Raktile")" = arm64
+helper="$bundle/Contents/Helpers/raktile"
+test "$("$helper" --version)" = "raktile $version"
+"$helper" check-config examples/config.json
+"$helper" preview tall 3 | grep -Fq '"x":809,"y":455,"w":619,"h":433'
+printf 'Verified %s %s (%s)\n' "$identifier" "$version" "$build"

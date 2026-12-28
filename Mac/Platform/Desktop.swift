@@ -79,3 +79,15 @@ struct Inventory: Sendable {
     var labels: [UInt64: WindowLabel] = [:]
     var active: UInt64 = 0
 }
+
+/// The set of processes and work areas forms the desktop boundary. Tests
+/// can supply one fixture PID so no user application is ever contacted.
+@MainActor
+struct DesktopSource {
+    var displays: () -> [Display] = { Display.connected() }
+    var applications: () -> [ApplicationInfo] = { ApplicationInfo.running() }
+    var frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+    var activate: (pid_t) -> Void = { pid in
+        NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+    }
+}

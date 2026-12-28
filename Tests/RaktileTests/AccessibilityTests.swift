@@ -13,7 +13,7 @@ import Testing
 
 /// Only the runner starts this process. Discovery is bound to its fresh
 /// PID and never enumerates or modifies the user's applications.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["RAKTILE_AX_TEST"] == "1"))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["RAKTILE_AX_TEST"] == "1"))
 struct AccessibilityTests {
     @Test @MainActor func fixtureWindows() async throws {
         let executable = try #require(ProcessInfo.processInfo.environment["RAKTILE_FIXTURE"])
@@ -127,6 +127,97 @@ struct AccessibilityTests {
         for element in movable {
             let frame = try #require(element.snapshot()?.rect)
             #expect(scanned.seen.contains { $0.frame.rect.approximatelyEquals(frame) })
+        }
+    }
+}
+
+extension AccessibilityTests {
+    @MainActor private func eventually(_ condition: () -> Bool) async throws {
+        let clock = ContinuousClock()
+        let until = clock.now.advanced(by: .seconds(2))
+        while !condition(), clock.now < until { try await Task.sleep(for: .milliseconds(30)) }
+        try #require(condition())
+    }
+
+    @Test @MainActor func eventDrivenSession() async throws {
+        let executable = try #require(ProcessInfo.processInfo.environment["RAKTILE_FIXTURE"])
+        try #require(Accessibility.trusted)
+        let fixture = Process()
+        let input = Pipe()
+        fixture.standardInput = input
+        fixture.executableURL = URL(fileURLWithPath: executable)
+        try fixture.run()
+        defer {
+            if fixture.isRunning { fixture.terminate() }
+            fixture.waitUntilExit()
+        }
+        let pid = fixture.processIdentifier
+        let application = AXUIElement.application(pid)
+        try await eventually { application.windows?.count == 4 }
+        let info = ApplicationInfo(pid: pid, name: "Fixture", bundleID: "fixture", launched: 1, hidden: false)
+        let display = try #require(Display.connected().first)
+        let visible = display.usable.insetBy(dx: 40, dy: 60)
+        let area = Display(id: display.id, name: "Test", bounds: display.bounds, usable: visible)
+        let desktop = DesktopSource(
+            displays: { [area] }, applications: { [info] }, frontmost: { nil }, activate: { _ in })
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = SettingsStore(directory: directory)
+        let defaults = try ResolvedSettings.defaults()
+        var config = defaults.config
+        config.bindings = defaults.shortcuts.map { KeyOverride(command: $0.command, keys: "off") }
+        try store.save(config)
+        let controller = try Controller(store: store, support: directory, desktop: desktop)
+        defer {
+            controller.events.stop()
+            controller.hotkeys.stop()
+        }
+        let originals = application.windows?.filter(\.movableWindow).compactMap { $0.snapshot()?.rect } ?? []
+        try #require(originals.count == 3)
+        controller.start()
+        try await eventually { controller.isLive && controller.engine.tiles.count == 3 }
+        await controller.writeTask?.value
+        try #require(controller.conflicts.isEmpty)
+        try controller.dispatch("layout grid", activate: false)
+        await controller.writeTask?.value
+        try input.fileHandleForWriting.write(contentsOf: Data("+".utf8))
+        try await eventually { controller.engine.visibleTiles.count == 4 }
+        try input.fileHandleForWriting.write(contentsOf: Data("-".utf8))
+        try await eventually { controller.engine.visibleTiles.count == 3 }
+        try input.fileHandleForWriting.write(contentsOf: Data("m".utf8))
+        try await eventually { controller.engine.visibleTiles.count == 2 }
+        #expect(controller.engine.tiles.count == 3)
+        try input.fileHandleForWriting.write(contentsOf: Data("u".utf8))
+        try await eventually { controller.engine.visibleTiles.count == 3 }
+        for _ in 0..<5 {
+            try controller.dispatch("workspace 2", activate: false)
+            try controller.dispatch("workspace 1", activate: false)
+        }
+        await controller.writeTask?.value
+        #expect(controller.engine.page == 1)
+        #expect(controller.engine.visibleTiles.count == 3)
+        let sentID = controller.engine.selected
+        try controller.dispatch("send 2", activate: false)
+        await controller.writeTask?.value
+        controller.pause()
+        try await eventually { !controller.busy }
+        #expect(controller.mode == .paused)
+        #expect(!controller.isPreview)
+        #expect(controller.engine.tiles.first { $0.id == sentID }?.page == 2)
+        controller.start()
+        await controller.refreshTask?.value
+        await controller.writeTask?.value
+        #expect(controller.engine.visibleTiles.count == 2)
+        try controller.dispatch("workspace 2", activate: false)
+        await controller.writeTask?.value
+        #expect(controller.engine.selected == sentID)
+        #expect(controller.engine.visibleTiles.count == 1)
+        controller.pause()
+        try await eventually { !controller.busy }
+        await controller.shutDown()
+        for element in application.windows?.filter(\.movableWindow) ?? [] {
+            let frame = try #require(element.snapshot()?.rect)
+            #expect(originals.contains { $0.approximatelyEquals(frame) })
         }
     }
 }

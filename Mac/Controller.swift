@@ -19,6 +19,7 @@ final class Controller {
     var unreadableSettings = false
     var startsAtLogin = SMAppService.mainApp.status == .enabled
     var lockedPreview = false
+    private(set) var isPreview = true
     var section: Section = .workspace
     var settingsTab: SettingsTab = .shortcuts
     var message: String?
@@ -40,6 +41,7 @@ final class Controller {
     var permissionGranted: Bool { Accessibility.trusted }
     var configURL: URL { store.url }
 
+    @ObservationIgnored let desktop: DesktopSource
     @ObservationIgnored let store: SettingsStore
     @ObservationIgnored let server: WindowServer
     @ObservationIgnored let hotkeys = Hotkeys()
@@ -58,8 +60,11 @@ final class Controller {
     @ObservationIgnored var changingValue = false
     @ObservationIgnored var savedConfig: Preferences
 
-    init(store: SettingsStore = .standard, support: URL = SettingsStore.support, persistent: Bool = true) throws
-    {
+    init(
+        store: SettingsStore = .standard, support: URL = SettingsStore.support, persistent: Bool = true,
+        desktop: DesktopSource = .init()
+    ) throws {
+        self.desktop = desktop
         self.store = store
         self.persistent = persistent
         self.server = WindowServer(
@@ -81,7 +86,7 @@ final class Controller {
     }
 
     func resetPreview() {
-        guard !isLive else { return }
+        guard isPreview else { return }
         do {
             if lockedPreview { settings = try .defaults() }
             try showPreview()
@@ -105,7 +110,7 @@ final class Controller {
     }
 
     func changePreviewCount(_ delta: Int) {
-        guard !isLive else { return }
+        guard isPreview else { return }
         if delta > 0 {
             guard engine.visibleTiles.count < 12 else { return }
             preview.add(to: engine.page)
@@ -213,9 +218,12 @@ final class Controller {
             return
         }
         permissionTask?.cancel()
-        engine = config.makeEngine()
-        labels = [:]
-        history = History()
+        if isPreview {
+            engine = config.makeEngine()
+            labels = [:]
+            history = History()
+            isPreview = false
+        }
         mode = .live
         revision &+= 1
         events.start()
@@ -226,7 +234,7 @@ final class Controller {
 
     func cancelWaiting() {
         permissionTask?.cancel()
-        mode = .preview
+        mode = isPreview ? .preview : .paused
         onChange?()
     }
 
@@ -248,8 +256,7 @@ final class Controller {
         mode = .paused
         Task { [weak self] in
             guard let self else { return }
-            let errors = await self.server.restore()
-            do { try self.showPreview() } catch { self.notify(error.localizedDescription) }
+            let errors = await self.server.restore(keepIdentities: true)
             self.busy = false
             if !errors.isEmpty { self.notify("Couldn’t restore \(errors.sorted().joined(separator: ", ")).") }
             self.onChange?()
@@ -260,7 +267,7 @@ final class Controller {
         stopMonitoring()
         saveTask?.cancel()
         flush()
-        if persistent { _ = await server.restore() }
+        if !isPreview { _ = await server.restore() }
     }
 
     func registerShortcuts() {

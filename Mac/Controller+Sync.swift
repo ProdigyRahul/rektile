@@ -26,10 +26,10 @@ extension Controller {
             notify("Accessibility access was removed. Re-enable it to manage windows.")
             return
         }
-        let screens = Display.connected()
+        let screens = desktop.displays()
         guard !screens.isEmpty else { return }
-        let apps = ApplicationInfo.running()
-        let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let apps = desktop.applications()
+        let frontmost = desktop.frontmost()
         let currentRevision = revision
         events.watch(
             apps.filter { app in
@@ -107,7 +107,7 @@ extension Controller {
                 self.notify("Couldn’t arrange \(report.refused.sorted().joined(separator: ", ")).")
             }
             if let pid = report.focusPID {
-                NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+                self.desktop.activate(pid)
             }
         }
     }
@@ -196,6 +196,9 @@ extension Controller {
             } else if command != "status" {
                 try dispatch(command, activate: true)
             }
+            data["version"] = BuildInfo.version
+            data["build"] = BuildInfo.build
+            data["debug"] = BuildInfo.debug
             data["mode"] = mode.rawValue
             data["workspace"] = engine.page
             data["layout"] = engine.arrangement.name

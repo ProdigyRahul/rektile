@@ -93,7 +93,10 @@ private struct General: View {
                     if controller.perform("reload") { controller.notify("Settings reloaded.") }
                 }
             }
-            Text("~/.config/raktile/config.json").textSelection(.enabled).foregroundStyle(Ink.muted)
+            Text("~/.config/\(BuildInfo.directory)/config.json").textSelection(.enabled).foregroundStyle(
+                Ink.muted)
+            Spacer(minLength: 0)
+            Text(BuildInfo.label).font(.system(size: 12)).foregroundStyle(Ink.muted)
         }
         .disabled(controller.lockedPreview)
         .toggleStyle(.switch).controlSize(.small)

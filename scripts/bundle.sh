@@ -1,27 +1,51 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-binary=$1
+
+configuration=$1
+binary=$2
+version=$(awk -F'"' '/^    version:/ {print $2}' package.blood)
+build=${BUILD_NUMBER:-2}
 identity=${SIGN_IDENTITY:--}
+case "$configuration" in
+    release) name=Raktile; identifier=app.raktile.mac; cli=raktile ;;
+    debug) name="Raktile Debug"; identifier=app.raktile.mac.debug; cli=raktile-debug ;;
+    *) echo "Expected release or debug." >&2; exit 2 ;;
+esac
+case "$build" in
+    ''|0*|*[!0-9]*) echo 'BUILD_NUMBER must be a positive integer.' >&2; exit 2 ;;
+esac
+if [ "$(".build/$cli" --version)" != "raktile $version" ]; then
+    echo "The compiled CLI and package.blood versions differ." >&2
+    exit 1
+fi
+
 mkdir -p dist
 stage=$(mktemp -d dist/.bundle.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
-contents="$stage/Raktile.app/Contents"
+app="$stage/$name.app"
+contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$contents/Helpers"
 install -m 755 "$binary" "$contents/MacOS/Raktile"
-install -m 755 .build/raktile "$contents/Helpers/raktile"
+install -m 755 ".build/$cli" "$contents/Helpers/raktile"
 install -m 644 Resources/Info.plist "$contents/Info.plist"
 install -m 644 Resources/Sunrise.png .build/Raktile.icns "$contents/Resources/"
+plutil -replace CFBundleShortVersionString -string "$version" "$contents/Info.plist"
+plutil -replace CFBundleVersion -string "$build" "$contents/Info.plist"
+plutil -replace CFBundleIdentifier -string "$identifier" "$contents/Info.plist"
+plutil -replace CFBundleDisplayName -string "$name" "$contents/Info.plist"
+plutil -replace CFBundleName -string "$name" "$contents/Info.plist"
 plutil -lint "$contents/Info.plist"
 codesign --force --timestamp=none --sign "$identity" "$contents/Helpers/raktile"
-codesign --force --timestamp=none --options runtime --sign "$identity" "$stage/Raktile.app"
-codesign --verify --deep --strict "$stage/Raktile.app"
-if [ -e dist/Raktile.app ]; then
-    mv dist/Raktile.app "$stage/previous.app"
+codesign --force --timestamp=none --options runtime --sign "$identity" "$app"
+codesign --verify --deep --strict "$app"
+
+if [ -e "dist/$name.app" ]; then
+    mv "dist/$name.app" "$stage/previous.app"
 fi
-if ! mv "$stage/Raktile.app" dist/Raktile.app; then
-    if [ -e "$stage/previous.app" ]; then mv "$stage/previous.app" dist/Raktile.app; fi
+if ! mv "$app" "dist/$name.app"; then
+    if [ -e "$stage/previous.app" ]; then mv "$stage/previous.app" "dist/$name.app"; fi
     exit 1
 fi
-cp dist/Raktile.app/Contents/Helpers/raktile dist/raktile
-printf '%s\n' "Built dist/Raktile.app and dist/raktile"
+install -m 755 "dist/$name.app/Contents/Helpers/raktile" "dist/$cli"
+printf 'Built %s %s (%s) at dist/%s.app\n' "$name" "$version" "$build" "$name"

@@ -145,7 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panel.controller = controller
             panel.delegate = self
             panel.isReleasedWhenClosed = false
-            panel.title = "Raktile"
+            panel.title = BuildInfo.name
             panel.titleVisibility = .hidden
             panel.titlebarAppearsTransparent = true
             panel.minSize = NSSize(width: 1000, height: 576)

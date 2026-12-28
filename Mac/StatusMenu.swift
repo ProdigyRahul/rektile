@@ -34,6 +34,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        menu.addItem(withTitle: BuildInfo.label, action: nil, keyEquivalent: "")
         item("Quick actions…", "palette", symbol: "magnifyingglass", in: menu)
         item("Show Raktile", "show", symbol: "macwindow", in: menu)
         if manager.isLive {

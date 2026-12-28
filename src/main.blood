@@ -1,7 +1,11 @@
 namespace raktile
 
+// The release gate compares the compiled CLI, manifest and both app bundles.
+pub const VERSION: str = "0.2.0"
+
 priv const HELP: str = """
 Usage
+  raktile --version
   raktile preview LAYOUT COUNT [WIDTH HEIGHT]
   raktile check-config PATH | default-config
   raktile status | windows | show | palette | reload | pause | resume | undo | redo
@@ -15,7 +19,7 @@ Usage
   raktile gap 0..64 | margin 0..64 | ratio 20..80 | smart on|off
   raktile raise ID | swap ID ID | place ID WORKSPACE
 
-Preview and config tools work offline. Other commands control the menu bar app.
+Preview and config tools work offline. Use --debug before a command to talk to the debug app.
 """
 
 priv fn preview(args: Vec<str>) -> Option<str> {
@@ -76,6 +80,10 @@ priv fn cli(args: Vec<str>) -> u8
         std.sys.Stdio.write_out(HELP)?
         return 0
     }
+    if (args[0] == "--version" || args[0] == "-V") && args.len() == 1 {
+        std.sys.Stdio.write_out("raktile $VERSION\n")?
+        return 0
+    }
     if args[0] == "default-config" && args.len() == 1 {
         let .Ok(prefs) = try preferences("{}") else { return 1 }
         let result = std.json.encode(prefs.config)
@@ -105,13 +113,15 @@ priv fn cli(args: Vec<str>) -> u8
         std.sys.Stdio.write_out("$result\n")?
         return 0
     }
-    let command = std.text.join(args, " ")
+    let debug = args[0] == "--debug"
+    let command = if debug { std.text.join(args.slice(1, args.len()), " ") } else { std.text.join(args, " ") }
     if !is_remote(command) {
         std.sys.Stdio.eprintln("Unknown command or invalid argument. Run raktile help.")
         return 2
     }
     let home = std.sys.Env.var("HOME") ?? ""
-    let path = std.sys.Env.var("RAKTILE_SOCKET") ?? "$home/Library/Application Support/Raktile/control.sock"
+    let folder = if debug { "Raktile Debug" } else { "Raktile" }
+    let path = std.sys.Env.var("RAKTILE_SOCKET") ?? "$home/Library/Application Support/$folder/control.sock"
     let result = request(path, command) catch {
         std.sys.IoError { kind: .TimedOut, .. } => {
             std.sys.Stdio.eprintln("Raktile did not reply within five seconds.")

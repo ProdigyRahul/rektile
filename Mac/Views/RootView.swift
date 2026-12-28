@@ -191,18 +191,22 @@ private struct WorkspaceView: View {
                     }
                 }.menuStyle(.borderlessButton).fixedSize()
             } else {
-                Text(controller.isLive ? (controller.currentDisplay?.name ?? "Display") : "Preview")
-                    .sectionTitle()
+                Text(
+                    controller.isLive
+                        ? (controller.currentDisplay?.name ?? "Display")
+                        : (controller.isPreview ? "Preview" : "Paused")
+                )
+                .sectionTitle()
             }
             Spacer()
-            if !controller.isLive {
+            if controller.isPreview {
                 SymbolButton(symbol: "minus", title: "Remove selected preview window", size: 24) {
                     controller.changePreviewCount(-1)
                 }.disabled(model.selected == 0)
             }
             Text("\(model.visibleTiles.count) \(model.visibleTiles.count == 1 ? "window" : "windows")")
                 .monospacedDigit().foregroundStyle(Ink.muted)
-            if !controller.isLive {
+            if controller.isPreview {
                 SymbolButton(symbol: "plus", title: "Add preview window", size: 24) {
                     controller.changePreviewCount(1)
                 }.disabled(model.visibleTiles.count >= 12)
