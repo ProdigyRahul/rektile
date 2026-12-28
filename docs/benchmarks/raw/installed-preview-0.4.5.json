@@ -1,0 +1,22 @@
+{
+  "version": "0.4.5",
+  "mode": "preview",
+  "durationSeconds": 30.49,
+  "samples": 31,
+  "cpuOneCorePercent": 0.01312,
+  "rss": {
+    "min": 114950144,
+    "max": 121307136,
+    "median": 114950144
+  },
+  "footprint": {
+    "min": 43549608,
+    "max": 46564264,
+    "median": 43549608
+  },
+  "threads": {
+    "min": 6,
+    "max": 7,
+    "median": 6
+  }
+}

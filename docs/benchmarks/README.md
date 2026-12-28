@@ -16,7 +16,7 @@ Raktile 0.4.5 and the installed Raycast 2.18.1.0 placed the same disposable AppK
 | Statistic | Raktile 0.4.5 | Raycast 2.18.1.0 |
 | --- | ---: | ---: |
 | Median to first movement, ms | 25.72 | 21.12 |
-| Median to within 1 pt, ms | 28.18 | 22.65 |
+| Median to within 1 point, ms | 28.18 | 22.65 |
 | 95th percentile, ms | 36.75 | 29.20 |
 | 99th percentile, ms | 53.21 | 34.35 |
 | Mean, ms | 28.78 | 22.56 |
@@ -82,6 +82,10 @@ Main-process figures give the closest comparison of the apps performing the plac
 Memory is the median of sampled values unless marked peak. Physical footprint is the OS memory charge. Resident size includes shared memory. CPU times include follow-up work in the sampling window. The raw system counters are estimates and do not measure total battery impact. Zero disk counters do not establish that no filesystem calls occurred.
 
 The load gate saw 78.0% total CPU idle, normal memory pressure and a nominal thermal state. Total idle observation time was 41.79 s. The restricted Raktile host started and selected the fixture in 585.97 ms. This is one launch with setup. Raycast was already running and was never restarted, so no cold-launch comparison is available.
+
+### Installed application
+
+A separate [30.49-second sample](raw/installed-preview-0.4.5.json) of the installed 0.4.5 process with its control window open, the personal keymap selected and sample windows in preview measured **41.53 MiB physical footprint**, **109.63 MiB RSS**, six median threads and **0.013% of one CPU core**. This was a 31-reading idle check. Live tiling of private applications was never enabled. The lower footprint in the paired experiment comes from a different configuration with the control window closed and one managed fixture. Raycast’s visible UI was not measured in this check.
 
 The release bundle occupied 10.8 MiB on disk and Raycast occupied 281.8 MiB according to `du -sk`. Raycast includes a launcher and other functionality. App sizes are independent of the memory figures.
 
