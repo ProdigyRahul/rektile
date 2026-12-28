@@ -58,14 +58,14 @@ class ComparisonTests(unittest.TestCase):
                 report.validate(run, "split", 2, "Rectangle")
 
     def test_complete_report(self):
-        for version in ("three-way", "0.4.10", "0.4.11"):
+        for version in ("three-way", "0.4.10", "0.4.11", "0.4.12"):
             with self.subTest(version=version):
                 self.verify_report(BENCHMARKS / version)
 
     def test_crossover(self):
         self.assertAlmostEqual(changes.percent(100, 75), -25)
         self.assertIsNone(changes.percent(0, 1))
-        for version, earlier in (("0.4.10", "three-way"), ("0.4.11", "0.4.10")):
+        for version, earlier in (("0.4.10", "three-way"), ("0.4.11", "0.4.10"), ("0.4.12", "0.4.11")):
             with self.subTest(version=version):
                 directory = BENCHMARKS / version
                 sessions, deltas = changes.crossover(directory / "cross")
@@ -79,7 +79,7 @@ class ComparisonTests(unittest.TestCase):
                 })
 
     def test_snap_and_workspace_regression_checks(self):
-        for version in ("0.4.10", "0.4.11"):
+        for version in ("0.4.10", "0.4.11", "0.4.12"):
             directory = BENCHMARKS / version
             for case, attempts in (("snap", 576), ("workspace", 448)):
                 with self.subTest(version=version, case=case):

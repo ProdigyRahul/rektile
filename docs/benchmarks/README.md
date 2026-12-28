@@ -1,5 +1,7 @@
 # Window management on Apple M4 Pro
 
+The [0.4.12 report](0.4.12/README.md) explains the smaller memory footprint and repeats the run of all three managers.
+
 The [0.4.11 report](0.4.11/README.md) compares workspaces, snaps and layouts with 0.4.10, repeats the run of all three managers and examines how precise the memory figures are.
 
 The [0.4.10 report](0.4.10/README.md) includes an alternating 12-window comparison against 0.4.9, a fresh run of all three managers, and CPU and memory measurements.

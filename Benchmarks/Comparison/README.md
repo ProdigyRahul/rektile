@@ -1,6 +1,6 @@
 # Three-way Mac window benchmark
 
-[0.4.11 results](../../docs/benchmarks/0.4.11/README.md) · [0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.20.3-Beta](https://github.com/nikitabobko/AeroSpace/tree/6dde91ba43f62b407b2faf3739b837318266e077) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
+[0.4.12 results](../../docs/benchmarks/0.4.12/README.md) · [0.4.11 results](../../docs/benchmarks/0.4.11/README.md) · [0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.20.3-Beta](https://github.com/nikitabobko/AeroSpace/tree/6dde91ba43f62b407b2faf3739b837318266e077) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
 
 ## What runs
 
