@@ -58,8 +58,25 @@ extension InputProfile {
 }
 
 struct SnapLayer: Decodable, Equatable {
-    let items: [Shortcut]
+    private let resolved: [Shortcut]?
     let skipped: [String]
+    private enum CodingKeys: String, CodingKey {
+        case resolved = "items"
+        case skipped
+    }
+
+    init(items: [Shortcut]?, skipped: [String]) {
+        self.resolved = items
+        self.skipped = skipped
+    }
+
+    // Without bindings or plans, only the palette, grid and settings
+    // need the stock catalog. Share its immutable value on first use.
+    private static let unbound: [Shortcut] = {
+        (try? build(InputProfile(), against: []).resolved) ?? []
+    }()
+    var items: [Shortcut] { resolved ?? Self.unbound }
+    var isDeferred: Bool { resolved == nil }
 
     private static let catalog: [UInt8] = {
         guard let url = try? AppResource.url("Rectangle", "json"), let data = try? Data(contentsOf: url)
@@ -76,6 +93,13 @@ struct SnapLayer: Decodable, Equatable {
 
     static func resolve(_ input: InputProfile, against base: [Shortcut]) throws -> Self {
         try input.snapping.validate()
+        if !input.includesSnapKeys && (input.plans ?? []).isEmpty {
+            return SnapLayer(items: nil, skipped: [])
+        }
+        return try build(input, against: base)
+    }
+
+    private static func build(_ input: InputProfile, against base: [Shortcut]) throws -> Self {
         let occupied =
             input.keymap.manual ? [] : base.filter { $0.mode == "main" && $0.keys != "off" }.map(\.keys)
         let request = Request(
@@ -91,7 +115,8 @@ struct SnapLayer: Decodable, Equatable {
         }
         if n < 0 { throw SettingsError(String(decoding: output.prefix(Int(-n)), as: UTF8.self)) }
         let layer = try JSONDecoder().decode(Self.self, from: Data(output.prefix(Int(n))))
-        guard layer.items.allSatisfy({ $0.keys == "off" || Chord($0.keys) != nil }) else {
+        guard let bindings = layer.resolved, bindings.allSatisfy({ $0.keys == "off" || Chord($0.keys) != nil })
+        else {
             throw SettingsError("This shortcut needs an unsupported key.")
         }
         return layer

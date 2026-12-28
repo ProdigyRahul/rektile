@@ -120,7 +120,9 @@ final class Controller {
                 settingsIssue = loadError
             }
         }
-        if snapLayer.items.isEmpty { snapLayer = try SnapLayer.resolve(input, against: initial.shortcuts) }
+        if !persistent || loadError != nil {
+            snapLayer = try SnapLayer.resolve(input, against: initial.shortcuts)
+        }
         try showPreview()
         self.message = loadError ?? aero?.warnings.first
         hotkeys.onBinding = { [weak self] shortcut in self?.receiveShortcut(shortcut) }

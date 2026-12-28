@@ -41,6 +41,10 @@ struct AeroProfile: Decodable, Sendable {
         let bundle: String
         let workspace: String
         let floating: Bool
+        private enum CodingKeys: String, CodingKey {
+            case bundle, workspace, floating, more, conditions
+            case setLayout = "set_layout"
+        }
         let setLayout: Bool
         let more: Bool
         let conditions: [Condition]
@@ -71,6 +75,14 @@ struct AeroProfile: Decodable, Sendable {
     let onFocus: [String]
     let onMode: [String]
     let onStart: [String]
+    private enum CodingKeys: String, CodingKey {
+        case overrides, names, modes, shortcuts, pins, routes, inner, vertical, left, right, top, bottom
+        case padding, orientation, root, preset, unhide, flatten, opposite, mouse, watch, warnings, aliases
+        case focusMouse = "focus_mouse"
+        case onFocus = "on_focus"
+        case onMode = "on_mode"
+        case onStart = "on_start"
+    }
 
     var appRules: [AppRule] {
         var seen: Set<String> = []
@@ -105,7 +117,6 @@ struct AeroProfile: Decodable, Sendable {
         }
         if n < 0 { throw SettingsError(String(decoding: buffer.prefix(Int(-n)), as: UTF8.self)) }
         let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
         let profile = try decoder.decode(Self.self, from: Data(buffer.prefix(Int(n))))
         guard !profile.names.isEmpty, profile.names.count <= 128,
             profile.shortcuts.allSatisfy({ Chord($0.keys, modal: $0.mode != "main") != nil })

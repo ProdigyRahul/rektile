@@ -104,6 +104,24 @@ extension AXUIElement {
         return AXUIElementSetAttributeValue(self, kAXSizeAttribute as CFString, s) == .success
     }
 
+    /// Reshaping a tile on one display often grows one axis and shrinks
+    /// the other. Try the final origin and size directly. If the app
+    /// clamps either, retry from the measured frame with staged placement.
+    func reshapeTile(_ target: CGRect, from current: CGRect, in area: CGRect) -> WindowSnapshot? {
+        // Moving a full-height window down first can pin it against the
+        // Dock. Shrink its height first, or move up before growth.
+        let shorter = target.height < current.height
+        if shorter && !resize(target.size) { return nil }
+        if current.origin != target.origin && !position(target.origin) { return nil }
+        if !shorter && !resize(target.size) { return nil }
+        guard let actual = snapshot() else { return nil }
+        if actual.rect.approximatelyEquals(target) { return actual }
+        guard !actual.minimized, !actual.fullscreen,
+            place(target, from: actual.rect, visible: area)
+        else { return nil }
+        return snapshot()
+    }
+
     /// Shrink before moving across a screen edge, then request the final
     /// size on the destination screen. Some apps clamp to their own minimum.
     @discardableResult func place(_ target: CGRect, from actual: CGRect, visible: CGRect? = nil) -> Bool {

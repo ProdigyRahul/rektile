@@ -74,6 +74,20 @@ struct AccessibilityTests {
             #expect(end == lower)
             try #require(window.place(initial.rect, from: end))
         }
+        // A column becoming a wide bottom row must not pick up the Dock
+        // height, and the reverse placement must recover full height.
+        let column = CGRect(
+            x: usable.midX.rounded(), y: usable.minY,
+            width: floor(usable.width / 2), height: usable.height)
+        let height = max(64, floor(usable.height / 12))
+        let row = CGRect(x: usable.minX, y: usable.maxY - height, width: usable.width, height: height)
+        try #require(window.place(column, from: initial.rect, visible: usable))
+        let firstColumn = try #require(window.snapshot())
+        let bottomRow = try #require(window.reshapeTile(row, from: firstColumn.rect, in: usable))
+        #expect(bottomRow.rect.approximatelyEquals(row))
+        let restoredColumn = try #require(window.reshapeTile(column, from: bottomRow.rect, in: usable))
+        #expect(restoredColumn.rect.approximatelyEquals(column))
+        try #require(window.place(initial.rect, from: restoredColumn.rect))
         let layoutDisplay = Display(id: display.id, name: "Test", bounds: display.bounds, usable: area)
         // A failed preflight must leave outgoing windows visible and
         // untouched. A regular file cannot serve as a journal directory.

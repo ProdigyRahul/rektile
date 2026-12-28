@@ -5,6 +5,19 @@ import Testing
 
 @MainActor
 struct SnappingTests {
+    @Test func anUnboundCatalogIsAvailableOnDemand() throws {
+        let app = try Controller(persistent: false)
+        #expect(app.snapLayer.isDeferred)
+        #expect(app.snapLayer.items.count == 152)
+        #expect(app.snapLayer.items.allSatisfy { $0.keys == "off" })
+        try app.selectProfile(.rectangle)
+        #expect(!app.snapLayer.isDeferred)
+        #expect(app.snapLayer.items.contains { $0.keys != "off" })
+        try app.selectProfile(.aerospace)
+        #expect(app.snapLayer.isDeferred)
+        #expect(app.snapLayer.items.count == 152)
+    }
+
     @Test func manualPresetsKeepWindowsFreeAndRestoreOriginalGeometry() throws {
         let app = try Controller(persistent: false)
         for (preset, count, key) in [(Keymap.rectangle, 22, "ctrl+alt+left"), (.spectacle, 16, "alt+cmd+left")]

@@ -240,7 +240,7 @@ actor WindowServer {
         return true
     }
 
-    private func show(_ entry: Tracked, at frame: CGRect, visible: CGRect?) -> Bool {
+    private func show(_ entry: Tracked, at frame: CGRect, visible: CGRect?, tiled: Bool) -> Bool {
         let element = entry.element
         if entry.parked?.minimized == true {
             if element.flag(kAXMinimizedAttribute) && !element.setFlag(kAXMinimizedAttribute, false) {
@@ -255,10 +255,20 @@ actor WindowServer {
             entry.resumeFrame = nil
             return true
         }
-        if !current.approximatelyEquals(frame) { entry.movedByRektile = true }
-        guard element.place(frame, from: current, visible: visible) else { return false }
         if !current.approximatelyEquals(frame) {
-            let result = element.snapshot() ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)
+            entry.movedByRektile = true
+            let result: WindowSnapshot
+            if tiled, entry.parked == nil, let visible, visible.contains(current), visible.contains(frame),
+                (current.width - frame.width) * (current.height - frame.height) < 0
+            {
+                guard let measured = element.reshapeTile(frame, from: current, in: visible) else {
+                    return false
+                }
+                result = measured
+            } else {
+                guard element.place(frame, from: current, visible: visible) else { return false }
+                result = element.snapshot() ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)
+            }
             entry.last = result
             if entry.parked != nil, let visible, !visible.intersects(result.rect) { return false }
             entry.requested = frame
@@ -280,7 +290,7 @@ actor WindowServer {
 
     private func place(_ tile: Tile, _ entry: Tracked, screens: [WorkArea], report: inout Report) {
         let usable = screens.first(where: { $0.page == tile.page })?.area.rect
-        if !show(entry, at: tile.frame.rect, visible: usable) {
+        if !show(entry, at: tile.frame.rect, visible: usable, tiled: !tile.floating) {
             report.refused.insert(entry.owner.name)
         } else if (!tile.floating || tile.snap.page != 0)
             && entry.learnLimits(requested: tile.frame.rect, actual: entry.last.rect)
