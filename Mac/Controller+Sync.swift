@@ -18,6 +18,10 @@ extension Controller {
             edges.begin(self)
         }
         if immediately { wantsFocus = true }
+        // One layout can generate dozens of AX move/resize events. Keep
+        // the first deadline instead of cancelling one task per notification.
+        if reason == .frame && !immediately && frameScanPending { return }
+        frameScanPending = reason == .frame && !immediately
         let delay = immediately ? 0 : (reason == .screens ? 240 : wantsFocus ? 30 : 85)
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
@@ -26,6 +30,7 @@ extension Controller {
                 try? await Task.sleep(for: .milliseconds(50))
             }
             guard !Task.isCancelled else { return }
+            self?.frameScanPending = false
             await self?.scan()
         }
     }

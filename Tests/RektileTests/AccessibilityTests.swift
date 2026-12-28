@@ -312,8 +312,12 @@ extension AccessibilityTests {
         await controller.refreshTask?.value
         await controller.writeTask?.value
         let counts = (screenReads, appReads)
+        controller.scheduleScan(.frame)
+        let pending = try #require(controller.refreshTask)
         for _ in 0..<12 { controller.scheduleScan(.frame) }
+        #expect(controller.refreshTask == pending && !pending.isCancelled)
         await controller.refreshTask?.value
+        #expect(!controller.frameScanPending)
         await controller.writeTask?.value
         #expect(screenReads == counts.0 && appReads == counts.1)
         controller.scheduleScan(.screens)

@@ -62,6 +62,7 @@ final class Controller {
     @ObservationIgnored let persistent: Bool
     @ObservationIgnored var preview = PreviewDesktop()
     @ObservationIgnored var refreshTask: Task<Void, Never>?
+    @ObservationIgnored var frameScanPending = false
     @ObservationIgnored var permissionTask: Task<Void, Never>?
     @ObservationIgnored var writeTask: Task<Void, Never>?
     @ObservationIgnored var placingFocus = false
@@ -316,6 +317,8 @@ final class Controller {
             history = History()
             isPreview = false
             needsStartup = true
+            // Release unused allocator pages from profile import and preview setup once.
+            malloc_zone_pressure_relief(nil, 0)
         }
         mode = .live
         revision &+= 1
@@ -376,6 +379,7 @@ final class Controller {
         installedApps = []
         permissionTask?.cancel()
         refreshTask?.cancel()
+        frameScanPending = false
         writeTask?.cancel()
         placingFocus = false
         cancelPendingShortcuts()

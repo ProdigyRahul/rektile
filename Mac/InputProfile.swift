@@ -90,10 +90,14 @@ struct AeroProfile: Decodable, Sendable {
 
     static func parse(_ data: Data) throws -> Self {
         guard data.count <= 262_144 else { throw SettingsError("AeroSpace file exceeds 256 KiB.") }
-        var buffer = [UInt8](repeating: 0, count: 1_048_576)
-        let bytes = [UInt8](data)
-        let capacity = buffer.count
-        let n = rt_aero_profile(bytes, bytes.count, &buffer, capacity)
+        let capacity = 1_048_576
+        // Blood writes a prefix and returns its length. Avoid dirtying
+        // every page of the maximum output buffer for a small profile.
+        let buffer = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: capacity)
+        defer { buffer.deallocate() }
+        let n = data.withUnsafeBytes {
+            rt_aero_profile($0.bindMemory(to: UInt8.self).baseAddress, $0.count, buffer.baseAddress, capacity)
+        }
         let trap = blood_last_trap_code()
         guard trap == 0 else { throw EngineError.trap(trap) }
         guard n != 0, n <= capacity, n >= -capacity else {

@@ -78,10 +78,12 @@ struct ResolvedSettings: Decodable, Equatable, Sendable {
 
     static func parse(_ data: Data) throws -> Self {
         guard data.count <= 131_072 else { throw SettingsError("Settings exceed 128 KiB.") }
-        var output = [UInt8](repeating: 0, count: 262_144)
-        let size = output.count
-        let bytes = [UInt8](data)
-        let status = rt_preferences(bytes, bytes.count, &output, size)
+        let size = 262_144
+        let output = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: size)
+        defer { output.deallocate() }
+        let status = data.withUnsafeBytes {
+            rt_preferences($0.bindMemory(to: UInt8.self).baseAddress, $0.count, output.baseAddress, size)
+        }
         let trap = blood_last_trap_code()
         guard trap == 0 else { throw EngineError.trap(trap) }
         guard status != 0, status >= -size, status <= size else {

@@ -62,19 +62,28 @@ extension AXUIElement {
             && !flag(kAXModalAttribute) && settable(kAXPositionAttribute) && settable(kAXSizeAttribute)
     }
 
+    // An immutable array is safe to share across AX clients.
+    nonisolated(unsafe) private static let snapshotKeys =
+        [
+            kAXPositionAttribute, kAXSizeAttribute, kAXMinimizedAttribute, "AXFullScreen",
+        ] as CFArray
+
     /// Get bounds and state in one IPC round trip. AX can return per-field
     /// error objects, so check value types before unpacking either pointer.
     func snapshot() -> WindowSnapshot? {
-        let keys = [kAXPositionAttribute, kAXSizeAttribute, kAXMinimizedAttribute, "AXFullScreen"]
-        var values: CFArray?
-        guard AXUIElementCopyMultipleAttributeValues(self, keys as CFArray, [], &values) == .success,
-            let values = values as? [AnyObject], values.count == keys.count,
-            CFGetTypeID(values[0]) == AXValueGetTypeID(), CFGetTypeID(values[1]) == AXValueGetTypeID()
+        var raw: CFArray?
+        guard AXUIElementCopyMultipleAttributeValues(self, Self.snapshotKeys, [], &raw) == .success,
+            let raw, CFArrayGetCount(raw) == 4
+        else { return nil }
+        let values = raw as NSArray
+        let position = values[0] as AnyObject
+        let dimensions = values[1] as AnyObject
+        guard CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(dimensions) == AXValueGetTypeID()
         else { return nil }
         var point = CGPoint.zero
         var size = CGSize.zero
-        guard AXValueGetValue(values[0] as! AXValue, .cgPoint, &point),
-            AXValueGetValue(values[1] as! AXValue, .cgSize, &size),
+        guard AXValueGetValue(position as! AXValue, .cgPoint, &point),
+            AXValueGetValue(dimensions as! AXValue, .cgSize, &size),
             point.x.isFinite, point.y.isFinite, abs(point.x) < 1_000_000, abs(point.y) < 1_000_000,
             (1...1_000_000).contains(size.width), (1...1_000_000).contains(size.height)
         else { return nil }
