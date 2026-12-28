@@ -11,7 +11,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         defaults.register(defaults: ["NSStatusItem Preferred Position Item-0": min(310, rightWidth / 2)])
     }
     private let manager: Controller
-    private let menu = NSMenu()
+    let menu = NSMenu()
     private var displayedTitle: String?
     private var displayedTip: String?
 

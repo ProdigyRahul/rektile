@@ -37,13 +37,26 @@ Swift copies the model before a transaction and checks the Blood trap record bef
 
 ## macOS behavior
 
-The main actor owns presentation and command dispatch. A separate actor serializes window discovery, placement and restoration. Observers coalesce bursts of AX events. The fallback refresh runs every four seconds. A revision check prevents a stale refresh from overwriting newer commands. The adapter avoids unnecessary writes to windows whose actual size already matches the last accepted result.
+The main actor owns presentation and command dispatch. A separate actor serializes window discovery, placement and restoration. Observers coalesce bursts of AX events. A fallback refresh reads the windows of known applications every four seconds. Listing the applications blocks the main thread for about 10 ms, so it only follows a launch, exit, hide, wake, Space or display change, the first refresh after one, and every 32 seconds. After a focus event the app first asks for the focused window alone and stops there if that window is already selected. A revision check prevents a stale refresh from overwriting newer commands. The adapter avoids unnecessary writes to windows whose actual size already matches the last accepted result.
+
+Each resize makes the target app lay out and draw its window. Placement chooses an order of moving and resizing that needs only one, then measures the result. The measured frame wins over the reply, because a busy app can apply a request after it timed out.
+
+`Recovery.swift` writes the record of parked windows before moving them. It overwrites one open file with a single padded write. The record survives a crash of Rektile but is not flushed to disk, since the windows themselves do not survive a restart of the Mac.
 
 The app avoids private Space APIs and does not require changes to System Integrity Protection. Activation, native fullscreen, transient sheets and minimum-size handling vary between apps. An AX failure is not proof that a window closed. Treat timeouts and hidden windows conservatively.
 
 Global shortcuts use Carbon hotkey registration. No keystroke tap is installed. The local control server checks the peer UID, private directory ownership and permissions. Each connection carries one command of at most 4,096 UTF-8 bytes. A JSON envelope for a piped command is capped at 65,536 bytes and the stdin data at 32,768 bytes. Requests normally end at write-side EOF. Subscriptions send a newline and keep the connection open for events. No command received through the socket can run a shell.
 
 The Omarchy modifier-drag handler uses a mouse-only event mask. All imported profiles, the placement shelf and shortcut overrides are validated before a live replacement. Geometric URL actions are opt-in and require a live focused window. There is no URL path to launch, close or minimize an app. The private benchmark build only sees its own disposable fixture. Its compile-time entry point and scheme are excluded from regular builds.
+
+## Memory
+
+An idle session needs about 8 MiB, almost all of it in macOS frameworks. Measure the physical footprint, which Activity Monitor shows as Memory. Resident size also counts pages shared with other apps.
+
+- `LSEnvironment` in `Info.plist` sets `MallocSpaceEfficient`, which saves about 2 MiB. The variable is undocumented. macOS applies it only when it opens the app, not when the binary is started from a shell. The package check requires the key.
+- Nothing that only a window needs may be created at launch. The application menu follows the first window or panel. The preview wallpaper and app icons are released when the control window closes, and menu items after the menu closes.
+- Keep SF Symbols as symbol images in menus. Bitmap copies save another 1.3 MiB but lose the alignment AppKit gives to symbols.
+- A different signing identity alone can move the footprint by about 0.2 MiB with the default allocator. Compare smaller differences across several identities.
 
 ## Testing
 

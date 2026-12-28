@@ -14,6 +14,10 @@ These are **controlled source builds**. Each product's normal app entry point is
 
 The installed versions of AeroSpace and Rektile and the checksum-verified official Rectangle ZIP are used separately for the [package comparison](packages.py). That step inspects file metadata and signatures only.
 
+The driver starts each host itself. It applies the `LSEnvironment` values from that product's own `Info.plist`, as macOS does when it opens an app. Only Rektile sets one.
+
+**Do not script the complete apps.** A temporary home directory does not isolate preferences, because macOS writes them through a system service for the signed-in account. The first launch of Rectangle offers to turn off window tiling in macOS, and accepting it changes the real setting.
+
 ## Reproduce
 
 Use an unlocked Apple Silicon Mac with one display, Xcode, Python 3.10+, Git and an already-authorized test runner. Keep the Mac available for the whole test. The fixture will repeatedly bring its blank windows forward. Use a clean checkout, leave background applications in the same state between sessions and avoid typing during the run. A 1,728 × 996 point usable area at 2× scale matches the recorded run.

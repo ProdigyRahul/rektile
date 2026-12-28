@@ -94,6 +94,23 @@ extension QuickPanelTests {
         #expect(defaults.double(forKey: key) == 150)
     }
 
+    @Test func menuItemsAreReleasedAfterClosingButNotWhileReopened() async throws {
+        _ = NSApplication.shared
+        let status = StatusMenu(manager: try Controller(persistent: false))
+        status.menuNeedsUpdate(status.menu)
+        let count = status.menu.numberOfItems
+        #expect(count > 5)
+        status.menuDidClose(status.menu)
+        // The chosen action is still being sent at this point.
+        #expect(status.menu.numberOfItems == count)
+        status.menuNeedsUpdate(status.menu)
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(status.menu.numberOfItems == count)
+        status.menuDidClose(status.menu)
+        try await Task.sleep(for: .milliseconds(1200))
+        #expect(status.menu.numberOfItems == 0)
+    }
+
     @Test func registeredCarbonEventRoutesOnlyToTheMatchingAction() throws {
         _ = NSApplication.shared
         let hotkeys = Hotkeys()
