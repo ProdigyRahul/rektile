@@ -4,7 +4,7 @@ A keyboard-driven tiling window manager for Apple Silicon Macs running macOS 15 
 
 [![Raktile workspace preview](docs/previews/workspace.png)](docs/previews/workspace.png)
 
-[Dark appearance](docs/previews/workspace-dark.png) · [Quick Actions](docs/previews/quick-actions.png) · [Shortcuts](docs/previews/shortcuts.png)
+[Dark appearance](docs/previews/workspace-dark.png) · [Quick Actions](docs/previews/quick-actions.png) · [Shortcuts](docs/previews/shortcuts.png) · [Groups](docs/previews/group.png) · [Snapping](docs/previews/snapping.png) · [Layout editor](docs/previews/layout-editor.png)
 
 ## Try it on a Mac
 
@@ -24,6 +24,8 @@ Choose a profile under **Shortcuts → Keymap**. Raktile uses nine workspaces by
 The optional [Omarchy for Mac profile](docs/reference/Omarchy.md) maps Super to Control–Command and adds groups, a scratchpad, pinning, a scrolling layout and modifier drags.
 
 **Settings → Snapping** offers a searchable [Rectangle and Spectacle catalog](docs/reference/Rectangle.md). Keep the active keymap, add compatible Rectangle keys or switch to manual placement. The first snap preserves the old window state. Dragging to screen edges is opt-in.
+
+Use **Snapping → New** to create a placement or capture the current layout. The [Raycast comparison](docs/reference/Raycast.md) lists the matching commands, the grid picker, saved layouts, privacy choices and remaining differences. See the [benchmark method](Benchmarks/README.md) for reproducible Mac and Blood measurements.
 
 ## Keyboard controls
 
@@ -74,9 +76,13 @@ rt="$HOME/Applications/Raktile.app/Contents/Helpers/raktile"
 "$rt" join right
 "$rt" follow 3
 "$rt" undo
+"$rt" snap left-half
+"$rt" snap restore
+"$rt" snap custom center 65% 80% 0 0
+"$rt" list-windows --all --format '%{app-name} %{workspace}'
 ```
 
-`preview`, `default-config` and `check-config PATH` run offline. The remaining desktop commands operate on the current mode of the running app. A successful command acknowledges a model update. Physical window changes run asynchronously. Commands return 0 for success, 1 for a connection or runtime failure and 2 for invalid input. Use `--debug` before a desktop command to address Raktile Debug.
+`preview`, `default-config`, `check-config PATH` and `check-aerospace PATH` run offline. The remaining desktop commands operate on the current mode of the running app. A successful command acknowledges a model update. Physical window changes run asynchronously. Commands return 0 for success, 1 for a connection or runtime failure and 2 for invalid input. Use `--debug` before a desktop command to address Raktile Debug.
 
 ## Configuration
 
@@ -89,7 +95,9 @@ dist/raktile reload
 
 See [the example](examples/config.json) for workspace names, app rules and shortcut overrides. The app validates the complete document before applying it. If the file changed since Raktile loaded it, automatic saving stops. Reload to adopt the file and discard pending in-app changes. Unknown fields, duplicate bindings, conflicting keys and out-of-range values fail validation. Gap and margin values range from 0 to 64 logical points. Main pane ratios range from 20 to 80 percent.
 
-Rules match exact bundle identifiers. New windows can tile, float or go to a workspace. Ignored apps are excluded. Putting a rule on an already open window does not retroactively route it. Window order and workspace assignments belong to the live session. Names, preferred layouts, ratios, gaps, rules and shortcut changes survive a restart.
+Native app rules match exact bundle identifiers. Imported AeroSpace rules can also use ordered predicates and regular expressions. New windows can tile, float or go to a workspace. Ignored apps are excluded. Putting a rule on an already open window does not retroactively route it. Window order and workspace assignments belong to the live session. Names, preferred layouts, ratios, gaps, rules and shortcut changes survive a restart.
+
+The selected keymap, shortcut additions, custom placements and saved layouts live in `~/.config/raktile/profile.json`. The file is created on the first change. User-provided TOML files are read-only inputs. Neither configuration nor saved layouts are synchronized remotely.
 
 ## Building
 
@@ -109,14 +117,17 @@ make preview
 | `make run` | Install the release in `~/Applications` and open it |
 | `make engine` | Blood check, lint and tests |
 | `make test` | Blood and Swift tests including CLI round trips and native controls |
+| `make test-release` | Run the native integration suite against the optimized Swift and Blood libraries |
 | `make test-ax` | Opt-in live integration tests against a disposable AppKit process |
 | `make stress` | 1,024 seeds per randomized test in release mode |
 | `make bench` | Measure the Blood engine independently of macOS IPC |
+| `make bench-ui` | Time Quick Actions, shortcut invocation and native bridge calls in release mode |
+| `make bench-ax` | Time window placement on a dedicated AppKit fixture. See the [comparison procedure](Benchmarks/README.md) |
 | `make snapshots` | Render sample views to `.build/previews` |
 | `make verify` | Lint, tests, stress, both bundles and signature checks |
 | `make release` | Verify the installer, ZIP, DMG and SHA-256 checksums in `dist/releases` |
 
-Use `make native cli` before invoking SwiftPM directly. The build creates the C header and both versions of the static library. Read the [engineering notes](docs/Engineering.md) before changing the bridge or the native adapter.
+Use the Makefile targets for both Swift builds and tests. They refresh Swift compilation when the native interface or archive changes. The build creates the C header and both versions of the static library. Read the [engineering notes](docs/Engineering.md) before changing the bridge or the native adapter.
 
 ## Privacy and recovery
 
