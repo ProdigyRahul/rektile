@@ -1,0 +1,19 @@
+namespace raktile
+
+test "AeroSpace precedence, grouping and quoted literals" {
+    let plan = expression("false || true && (echo 'A | B' | workspace --stdin next); mode main")?
+    assert plan.len() == 9
+    assert plan[2].text == "echo A | B"
+    assert plan[4].kind == "|"
+    assert plan[5].kind == "&&"
+    assert plan[6].kind == "||"
+    assert plan[8].kind == ";"
+    assert plan[8].left == 6
+}
+
+test "the expression evaluator does not accept system shells or malformed scripts" {
+    for value in ["", "(foo", "foo)", "foo &&", "foo & bar", "foo || || bar",
+                  "exec-and-forget echo 1", "eval eval true", "open '"] {
+        assert (try expression(value)).is_err()
+    }
+}

@@ -7,6 +7,7 @@ import Foundation
 final class ControlServer {
     typealias Handler = @MainActor @Sendable (String) -> String
     private var source: DispatchSourceRead?
+    let subscriptions = Subscriptions()
 
     func start(directory: URL, handler: @escaping Handler) throws {
         guard source == nil else { return }
@@ -59,6 +60,7 @@ final class ControlServer {
         let work = DispatchQueue(label: "Raktile.control", qos: .userInitiated)
         let source = DispatchSource.makeReadSource(fileDescriptor: listener, queue: work)
         let slots = DispatchSemaphore(value: 4)
+        let hub = subscriptions
         source.setEventHandler { @Sendable in
             let client = accept(listener, nil, nil)
             guard client >= 0 else { return }
@@ -71,11 +73,8 @@ final class ControlServer {
                 return
             }
             DispatchQueue.global(qos: .userInitiated).async {
-                defer {
-                    close(client)
-                    slots.signal()
-                }
-                Self.handle(client, handler: handler)
+                defer { slots.signal() }
+                Self.handle(client, hub: hub, handler: handler)
             }
         }
         source.setCancelHandler { @Sendable in
@@ -88,11 +87,14 @@ final class ControlServer {
     }
 
     func stop() {
+        subscriptions.stop()
         source?.cancel()
         source = nil
     }
 
-    private nonisolated static func handle(_ client: Int32, handler: @escaping Handler) {
+    private nonisolated static func handle(_ client: Int32, hub: Subscriptions, handler: @escaping Handler) {
+        var transferred = false
+        defer { if !transferred { close(client) } }
         var one: Int32 = 1
         var timeout = timeval(tv_sec: 2, tv_usec: 0)
         _ = fcntl(client, F_SETFL, 0)
@@ -102,16 +104,25 @@ final class ControlServer {
         }
         let start = DispatchTime.now().uptimeNanoseconds
         var request = [UInt8]()
-        var buffer = [UInt8](repeating: 0, count: 129)
-        while request.count <= 128 {
+        var buffer = [UInt8](repeating: 0, count: 4097)
+        while request.count <= 65536 {
             let count = recv(client, &buffer, buffer.count, 0)
             if count == 0 { break }
             guard count > 0, DispatchTime.now().uptimeNanoseconds - start < 2_000_000_000 else { return }
             request.append(contentsOf: buffer.prefix(count))
+            if request.last == 10 {
+                request.removeLast()
+                break
+            }
         }
-        guard (1...128).contains(request.count), let command = String(bytes: request, encoding: .utf8),
+        guard (1...65536).contains(request.count), let command = String(bytes: request, encoding: .utf8),
             !command.contains("\0")
         else { return }
+        if command == "subscribe" || command.hasPrefix("subscribe ") {
+            transferred = DispatchQueue.main.sync { hub.attach(fd: client, request: command) }
+            return
+        }
+        guard command.hasPrefix("{") || command.utf8.count <= 4096 else { return }
         let response = DispatchQueue.main.sync { handler(command) } + "\n"
         let bytes = Array(response.utf8)
         bytes.withUnsafeBytes { data in

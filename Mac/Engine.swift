@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import RaktileBlood
 
@@ -62,17 +63,89 @@ enum EngineError: LocalizedError, Equatable {
 /// Swift owns the storage, Blood owns the policy. Copies are cheap until
 /// mutated. Keep the old value for undo and discard a failed transaction.
 struct Engine {
-    var session = raktile_Session(current: 1, previous: 1, gap: 10, margin: 12, smart: false, serial: 0)
+    var session = raktile_Session(
+        current: 1, previous: 1, gap: 10, margin: 12, smart: false, pending: 0, branches: 0,
+        serial: 0, last_window: 0, last_page: 0)
+    var policy = raktile_Policy(
+        aero: false, normalize: true, opposite: true, padding: 30, vertical: -1,
+        top: -1, right: -1, bottom: -1, primary: 0, builtin: 0)
+    private(set) var names = (1...9).map(String.init)
+    private var screenNames: [String] = []
+    private(set) var groups: [raktile_Branch] = []
+    var pages: [UInt64] { names.indices.map { UInt64($0 + 1) } }
+    func key(_ page: UInt64) -> String {
+        guard page > 0 && page <= UInt64(names.count) else { return String(page) }
+        return names[Int(page) - 1]
+    }
+
+    static func emptyDesk(layout: UInt64 = 0, automatic: Bool = false) -> Workspace {
+        Workspace(
+            layout: layout, ratio: 56, focused: 0, zoomed: 0, next_axis: 0, effective: layout,
+            owner: 0, pinned: false, automatic: automatic, no_outer: false)
+    }
+    mutating func configure(_ profile: AeroProfile) {
+        names = profile.names
+        session.gap = profile.inner
+        session.margin = profile.left
+        session.smart = false
+        policy = raktile_Policy(
+            aero: true, normalize: profile.flatten, opposite: profile.opposite,
+            padding: profile.padding, vertical: profile.vertical, top: profile.top,
+            right: profile.right, bottom: profile.bottom, primary: 0, builtin: 0)
+        let layout: UInt64 = (profile.root == "accordion" ? 6 : 2) + (profile.orientation == "vertical" ? 1 : 0)
+        desks = Array(
+            repeating: Self.emptyDesk(layout: layout, automatic: profile.orientation == "auto"),
+            count: names.count)
+    }
+
+    mutating func assign(_ displays: [Display], pins: [AeroProfile.Pin]) {
+        let ordered = displays.sortedForTiling
+        screenNames = ordered.map { $0.name.replacingOccurrences(of: "\n", with: " ") }
+        policy.primary = displays.first?.id ?? 0
+        policy.builtin = displays.first(where: { $0.builtIn })?.id ?? 0
+        for index in desks.indices {
+            if desks[index].pinned || !displays.contains(where: { $0.id == desks[index].owner }) {
+                desks[index].owner = 0
+                desks[index].pinned = false
+            }
+        }
+        for pin in pins {
+            guard let index = names.firstIndex(of: pin.workspace),
+                let target = displays.resolve(pin.patterns)
+            else { continue }
+            desks[index].owner = target.id
+            desks[index].pinned = true
+        }
+        let assigned = Set(desks.filter(\.pinned).map(\.owner))
+        let needed = max(0, ordered.count - assigned.count - desks.filter { !$0.pinned }.count)
+        if needed > 0 {
+            for n in 1...128 where !names.contains(String(n)) {
+                if names.count >= 128 || desks.filter({ !$0.pinned }).count >= ordered.count - assigned.count {
+                    break
+                }
+                names.append(String(n))
+                desks.append(Self.emptyDesk(layout: 2, automatic: true))
+            }
+        }
+    }
     var desks = Array(
-        repeating: Workspace(layout: 0, ratio: 56, focused: 0, zoomed: 0, next_axis: 0, effective: 0), count: 9)
+        repeating: Engine.emptyDesk(), count: 9)
     private(set) var screens: [WorkArea] = []
     private(set) var tiles: [Tile] = []
 
     var page: UInt64 { session.current }
     var workspace: Workspace { desks[Int(page) - 1] }
     var selected: UInt64 { workspace.focused }
-    var arrangement: Arrangement { Arrangement(rawValue: workspace.layout) ?? .tall }
+    var arrangement: Arrangement {
+        workspace.layout == 7 ? .accordion : Arrangement(rawValue: workspace.layout) ?? .tall
+    }
     var effective: Arrangement { Arrangement(rawValue: workspace.effective) ?? arrangement }
+    func arrangement(for page: UInt64) -> Arrangement {
+        guard page > 0 && page <= desks.count else { return .tall }
+        let layout = desks[Int(page) - 1].layout
+        return layout == 7 ? .accordion : Arrangement(rawValue: layout) ?? .tall
+    }
+
     var currentScreen: WorkArea? { screens.first { $0.page == page } }
     var visibleTiles: [Tile] { tiles.filter { $0.page == page && !$0.sleeping } }
     var visiblePages: Set<UInt64> { Set(screens.map(\.page)) }
@@ -99,7 +172,23 @@ struct Engine {
     mutating func execute(_ command: String) throws {
         guard !command.isEmpty else { throw EngineError.invalidCommand }
         var next = self
-        try next.step(observations: [], active: 0, command: Array(command.utf8))
+        let bytes = Array(command.utf8)
+        if policy.aero
+            && (command.hasPrefix("workspace ") || command.hasPrefix("move-") || command.hasPrefix("summon-"))
+        {
+            var nameBytes = [UInt8](repeating: 0, count: 96)
+            let n = rt_destination(bytes, bytes.count, &nameBytes, 96)
+            guard blood_last_trap_code() == 0 else { throw EngineError.invalidCommand }
+            if n > 0 {
+                let name = String(decoding: nameBytes.prefix(Int(n)), as: UTF8.self)
+                if !names.contains(name) {
+                    guard names.count < 128 else { throw EngineError.capacity }
+                    next.names.append(name)
+                    next.desks.append(Self.emptyDesk(layout: 2, automatic: true))
+                }
+            }
+        }
+        try next.step(observations: [], active: 0, command: bytes)
         self = next
     }
 
@@ -110,16 +199,23 @@ struct Engine {
         tiles.append(contentsOf: repeatElement(Tile(), count: capacity - count))
         let screenCount = screens.count
         let workspaceCount = desks.count
+        let groupCapacity = groups.count + 1
+        groups.append(raktile_Branch())
+        let pageLabels = Array(names.joined(separator: "\n").utf8)
+        let monitorLabels = Array(screenNames.joined(separator: "\n").utf8)
         let status = rt_step(
             &session, &desks, workspaceCount, &screens, screenCount, &tiles, capacity, UInt64(count),
-            observations, observations.count, active, command, command.count)
+            observations, observations.count, active, command, command.count,
+            &policy, &groups, groupCapacity, pageLabels, pageLabels.count, monitorLabels, monitorLabels.count)
         let trap = blood_last_trap_code()
         guard trap == 0 else { throw EngineError.trap(trap) }
         switch status {
         case -2: throw EngineError.invalidCommand
         case -3: throw EngineError.unavailable
         case -4: throw EngineError.capacity
-        case 1...Int64(capacity + 1): tiles.removeLast(capacity + 1 - Int(status))
+        case 1...Int64(capacity + 1):
+            tiles.removeLast(capacity + 1 - Int(status))
+            groups.removeLast(groupCapacity - Int(session.branches))
         default: throw EngineError.invalidState
         }
     }

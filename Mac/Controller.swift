@@ -8,6 +8,9 @@ final class Controller {
     enum Section { case workspace, settings }
     enum SettingsTab { case shortcuts, rules, general }
 
+    var input = InputProfile()
+    var aero: AeroProfile?
+    var bindingMode = "main"
     var engine: Engine
     var labels: [UInt64: WindowLabel] = [:]
     var displays: [Display] = []
@@ -27,11 +30,12 @@ final class Controller {
     var recording: String?
     var onShow: (() -> Void)?
     var onPalette: (() -> Void)?
+    var onBinding: ((Shortcut) -> Void)?
     var onChange: (() -> Void)?
 
     var isLive: Bool { mode == .live }
     var config: Preferences { settings.config }
-    var windowName: String { config.name(for: engine.page) }
+    var windowName: String { workspaceTitle(engine.page) }
     var currentDisplay: Display? { displays.first { $0.id == engine.currentScreen?.id } }
     var hasCompetitor: Bool {
         ["bobko.aerospace", "org.amethyst.Amethyst", "com.amethyst.Amethyst"].contains {
@@ -54,6 +58,11 @@ final class Controller {
     @ObservationIgnored var writeTask: Task<Void, Never>?
     @ObservationIgnored var saveTask: Task<Void, Never>?
     @ObservationIgnored var messageTask: Task<Void, Never>?
+    @ObservationIgnored var inCallback = false
+    @ObservationIgnored var needsStartup = false
+    @ObservationIgnored var profileRevision: Date?
+    @ObservationIgnored var pointerTask: Task<Void, Never>?
+    @ObservationIgnored var shortcutDepth = 0
     @ObservationIgnored var revision: UInt64 = 0
     @ObservationIgnored var suppressFocusUntil: TimeInterval = 0
     @ObservationIgnored var wantsFocus = false
@@ -64,7 +73,7 @@ final class Controller {
 
     init(
         store: SettingsStore = .standard, support: URL = SettingsStore.support, persistent: Bool = true,
-        desktop: DesktopSource = .init()
+        desktop: DesktopSource = .init(controlsPointer: true)
     ) throws {
         self.desktop = desktop
         self.store = store
@@ -86,9 +95,13 @@ final class Controller {
         self.engine = initial.config.makeEngine()
         self.fileRevision = revision
         self.settingsIssue = loadError
+        if persistent {
+            do { try loadProfile() } catch { loadError = error.localizedDescription }
+        }
         try showPreview()
-        self.message = loadError
-        hotkeys.onCommand = { [weak self] action in self?.perform(action, activate: true) }
+        self.message = loadError ?? aero?.warnings.first
+        hotkeys.onBinding = { [weak self] shortcut in self?.trigger(shortcut, activate: true) }
+        events.hide = { [weak self] app in self?.handleHide(app) }
         events.change = { [weak self] reason in self?.scheduleScan(reason) }
     }
 
@@ -101,16 +114,23 @@ final class Controller {
     }
 
     private func showPreview() throws {
-        engine = config.makeEngine()
+        engine = makeEngine()
         preview = PreviewDesktop()
         history = History()
         displays = [PreviewDesktop.display]
         try syncPreview()
     }
 
-    private func syncPreview() throws {
+    func syncPreview() throws {
+        engine.assign([PreviewDesktop.display], pins: aero?.pins ?? [])
+        let known = engine.names.count
+        let observations = preview.windows.seen.map { source in
+            var copy = source
+            if Int(copy.route) > known { copy.route = 1 }
+            return copy
+        }
         try engine.observe(
-            preview.windows.seen, areas: [PreviewDesktop.display.workArea], active: preview.windows.active)
+            observations, areas: [PreviewDesktop.display.workArea], active: preview.windows.active)
         labels = preview.windows.labels
         history = History()
         onChange?()
@@ -144,7 +164,7 @@ final class Controller {
 
     func selectWorkspace(_ number: UInt64) {
         section = .workspace
-        perform("workspace \(number)")
+        perform("workspace \(engine.key(number))")
     }
 
     func beginChange() {
@@ -166,6 +186,25 @@ final class Controller {
     }
 
     func dispatch(_ action: String, activate: Bool) throws {
+        if try dispatchHostCommand(action, activate: activate) { return }
+        if action.hasPrefix("mode ") {
+            try enterMode(String(action.dropFirst(5)))
+            return
+        }
+        if action.hasPrefix("profile ") {
+            guard let keymap = Keymap(rawValue: String(action.dropFirst(8))) else {
+                throw EngineError.invalidCommand
+            }
+            try selectProfile(keymap)
+            return
+        }
+        if let verb = action.split(separator: " ").first,
+            ["close", "close-all-windows-but-current", "macos-native-minimize", "macos-native-fullscreen"]
+                .contains(String(verb))
+        {
+            try performNative(action)
+            return
+        }
         switch action {
         case "palette":
             onPalette?()
@@ -200,6 +239,8 @@ final class Controller {
                 history.record(old)
             }
         }
+        followMonitor(from: old.currentScreen?.id)
+        if old.selected != engine.selected { callback(aero?.on_focus ?? []) }
         captureSettings()
         revision &+= 1
         if isLive { apply(focus: activate || action == "zoom" || engine.effective == .accordion) }
@@ -226,14 +267,16 @@ final class Controller {
         }
         permissionTask?.cancel()
         if isPreview {
-            engine = config.makeEngine()
+            engine = makeEngine()
             labels = [:]
             history = History()
             isPreview = false
+            needsStartup = true
         }
         mode = .live
         revision &+= 1
         events.start()
+        trackPointer()
         registerShortcuts()
         scheduleScan(.structure, immediately: true)
         onChange?()
@@ -248,7 +291,10 @@ final class Controller {
     private func stopMonitoring() {
         revision &+= 1
         events.stop()
+        pointerTask?.cancel()
+        pointerTask = nil
         hotkeys.stop()
+        bindingMode = "main"
         conflicts = []
         wantsFocus = false
         permissionTask?.cancel()
@@ -279,7 +325,7 @@ final class Controller {
 
     func registerShortcuts() {
         guard isLive, recording == nil else { return }
-        conflicts = hotkeys.replace(settings.shortcuts)
+        conflicts = hotkeys.replace(currentShortcuts)
         if !conflicts.isEmpty { notify("Some shortcuts are in use. Review Shortcuts in Settings.") }
     }
 

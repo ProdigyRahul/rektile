@@ -40,8 +40,7 @@ final class ActionSearch {
     init(_ controller: Controller) {
         let engine = controller.engine
         let labels = controller.labels
-        let shortcuts = controller.settings.shortcuts
-        let config = controller.config
+        let shortcuts = controller.currentShortcuts
         var choices: [ActionItem] = []
         let active = engine.tiles.filter { !$0.sleeping }
         let order = active.filter { $0.page == engine.page } + active.filter { $0.page != engine.page }
@@ -52,7 +51,8 @@ final class ActionSearch {
             let title = siblings.count > 1 ? "\(app.name) \(number + 1)" : app.name
             choices.append(
                 ActionItem(
-                    command: "raise \(tile.id)", title: title, detail: config.name(for: tile.page), app: app))
+                    command: "raise \(tile.id)", title: title, detail: controller.workspaceTitle(tile.page),
+                    app: app))
         }
         for layout in Arrangement.allCases {
             let action = "layout \(layout.name)"
@@ -72,8 +72,10 @@ final class ActionSearch {
             if action.hasSuffix("-screen") && engine.screens.count < 2 { continue }
             if engine.selected == 0 && ["Move", "Focus"].contains(item.group) { continue }
             var title = item.title
-            if let n = UInt64(action.split(separator: " ").last ?? ""), (1...9).contains(n) {
-                let name = config.name(for: n)
+            if controller.aero == nil, let n = UInt64(action.split(separator: " ").last ?? ""),
+                (1...9).contains(n)
+            {
+                let name = controller.workspaceTitle(n)
                 title = action.hasPrefix("send") ? "Send to \(name)" : name
             }
             let icon: String
@@ -84,7 +86,9 @@ final class ActionSearch {
             case "Layout": icon = "rectangle.split.2x1"
             default: icon = "macwindow"
             }
-            choices.append(ActionItem(command: action, title: title, shortcut: item.keys, icon: icon))
+            if !choices.contains(where: { $0.command == action }) {
+                choices.append(ActionItem(command: action, title: title, shortcut: item.keys, icon: icon))
+            }
         }
         choices.append(ActionItem(command: "settings", title: "Settings", icon: "gearshape"))
         items = choices
@@ -247,6 +251,8 @@ final class QuickPanel: NSPanel {
         if item.command == "settings" {
             manager.openSettings(.general)
             manager.onShow?()
+        } else if let binding = manager.currentShortcuts.first(where: { $0.command == item.command }) {
+            manager.trigger(binding, activate: true)
         } else {
             manager.perform(item.command, activate: true)
         }

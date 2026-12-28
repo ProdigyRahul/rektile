@@ -1,0 +1,175 @@
+import AppKit
+
+extension Controller {
+    var shortcuts: [Shortcut] { aero?.shortcuts ?? settings.shortcuts }
+    var currentShortcuts: [Shortcut] { shortcuts.filter { $0.mode == bindingMode } }
+    var workspaceKey: String { engine.key(engine.page) }
+
+    func workspaceTitle(_ page: UInt64) -> String {
+        if aero != nil || page > UInt64(config.workspaces.count) {
+            let name = engine.key(page)
+            return name.count <= 2 ? "Workspace \(name)" : name
+        }
+        return config.name(for: page)
+    }
+
+    var effectiveRules: [AppRule] {
+        let extra = aero?.appRules ?? []
+        return config.rules.filter { ($0.workspace ?? 0) <= engine.names.count }
+            + extra.filter { rule in !config.rules.contains { $0.bundleID == rule.bundleID } }
+    }
+
+    func makeEngine() -> Engine {
+        var value = config.makeEngine()
+        if let aero { value.configure(aero) }
+        return value
+    }
+
+    func loadProfile() throws {
+        let chosen = try store.loadProfile()
+        let imported = try AeroProfile.load(chosen.keymap)
+        input = chosen
+        aero = imported
+    }
+
+    func selectProfile(_ source: Keymap) throws {
+        let imported = try AeroProfile.load(source)
+        var choice = input
+        choice.keymap = source
+        try useProfile(choice, imported: imported)
+    }
+
+    /// Prepare a new model before releasing the old keymap. Transfer
+    /// identities by workspace name so that changing profiles does not
+    /// assign a different meaning to a slot like 0 or A.
+    func useProfile(_ choice: InputProfile, imported: AeroProfile?, save: Bool = true) throws {
+        var next = config.makeEngine()
+        if let imported { next.configure(imported) }
+        let activeDisplays = displays.isEmpty ? [PreviewDesktop.display] : displays
+        next.assign(activeDisplays, pins: imported?.pins ?? [])
+        let observed = engine.tiles.map { tile in
+            let key = engine.key(tile.page)
+            let route = next.names.firstIndex(of: key).map { UInt64($0 + 1) } ?? 0
+            return ObservedWindow(
+                id: tile.id, frame: tile.home, route: route, app: tile.app,
+                floating: tile.floating, sleeping: tile.sleeping,
+                min_width: tile.min_width, min_height: tile.min_height)
+        }
+        let ordered = imported == nil ? activeDisplays : activeDisplays.sortedForTiling
+        try next.observe(observed, areas: ordered.map(\.workArea), active: 0)
+        if next.names.contains(workspaceKey) { try next.execute("workspace " + workspaceKey) }
+        if engine.selected != 0 && next.tiles.contains(where: { $0.id == engine.selected && !$0.sleeping }) {
+            try next.execute("raise \(engine.selected)")
+        }
+        if save && persistent { try store.saveProfile(choice) }
+        input = choice
+        aero = imported
+        engine = next
+        history = History()
+        bindingMode = "main"
+        recording = nil
+        revision &+= 1
+        registerShortcuts()
+        trackPointer()
+        if isLive {
+            apply(focus: false)
+            scheduleScan(.structure)
+        }
+        if let warning = imported?.warnings.first { notify(warning) }
+        onChange?()
+    }
+
+    func enterMode(_ name: String) throws {
+        guard name == "main" || aero?.modes.contains(name) == true else {
+            throw SettingsError("Unknown binding mode.")
+        }
+        bindingMode = name
+        registerShortcuts()
+        if name != "main"
+            && !currentShortcuts.contains(where: {
+                $0.sequence.contains("mode main") && !conflicts.contains($0.title)
+            })
+        {
+            bindingMode = "main"
+            registerShortcuts()
+            throw SettingsError("This mode needs an available shortcut to return to Main.")
+        }
+        callback(aero?.on_mode ?? [])
+        onChange?()
+    }
+
+    func invoke(_ shortcut: Shortcut, activate: Bool, requireCurrent: Bool = true) throws {
+        guard !requireCurrent || shortcut.mode == bindingMode else { throw EngineError.unavailable }
+        guard shortcutDepth < 8 else { throw EngineError.invalidCommand }
+        onBinding?(shortcut)
+        shortcutDepth += 1
+        defer { shortcutDepth -= 1 }
+        var firstError: Error?
+        // Always finish the chain. A failed join at a workspace boundary
+        // still needs to run a trailing mode-main command.
+        for command in shortcut.sequence {
+            do {
+                if command.contains(";") || command.contains("|") || command.contains("&&") {
+                    _ = try evaluate(command, activate: activate)
+                } else {
+                    try dispatch(command, activate: activate)
+                }
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        if let firstError { throw firstError }
+    }
+
+    func trigger(_ shortcut: Shortcut, activate: Bool) {
+        do { try invoke(shortcut, activate: activate) } catch {
+            if (error as? EngineError) != .unavailable { notify(error.localizedDescription) }
+        }
+    }
+
+    func handleLocalKey(_ event: NSEvent) -> Bool {
+        guard !isLive, section == .workspace, recording == nil,
+            let chord = Chord(keyCode: event.keyCode, flags: event.modifierFlags, modal: bindingMode != "main"),
+            let action = currentShortcuts.first(where: { $0.keys == chord.name }),
+            action.command != "pause"
+        else { return false }
+        trigger(action, activate: false)
+        return true
+    }
+
+    func performNative(_ command: String) throws {
+        let args = command.split(separator: " ").map(String.init)
+        guard let verb = args.first else { throw EngineError.invalidCommand }
+        let window: UInt64
+        if let i = args.firstIndex(of: "--window-id") {
+            guard i + 1 < args.count, let number = UInt64(args[i + 1]) else { throw EngineError.invalidCommand }
+            window = number
+        } else {
+            window = engine.selected
+        }
+        guard engine.tiles.contains(where: { $0.id == window && !$0.sleeping }) else {
+            throw EngineError.unavailable
+        }
+        let ids =
+            verb == "close-all-windows-but-current"
+            ? engine.visibleTiles.filter { $0.id != window }.map(\.id) : [window]
+        guard !ids.isEmpty else { return }
+        if isPreview {
+            if verb == "macos-native-fullscreen" {
+                try dispatch("fullscreen --no-outer-gaps", activate: false)
+            } else {
+                for id in ids { preview.remove(id) }
+                try syncPreview()
+            }
+            return
+        }
+        guard isLive else { throw SettingsError("Resume tiling to control windows.") }
+        let quit = args.contains("--quit-if-last-window")
+        Task { [weak self] in
+            guard let self, self.isLive else { return }
+            let failures = await self.server.performNative(verb, ids: ids, quitLast: quit)
+            if !failures.isEmpty { self.notify("Some windows didn’t accept this action.") }
+            self.scheduleScan(.structure)
+        }
+    }
+}

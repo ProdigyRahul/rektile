@@ -1,6 +1,7 @@
 namespace raktile
 
 pub const WORKSPACES: u64 = 9
+pub const MAX_DESKS: u64 = 128
 pub const MAX_WINDOWS: u64 = 1024
 
 // Plain records are also the native host boundary. No operating-system
@@ -13,7 +14,11 @@ pub struct Session {
     pub gap: i64 = 10
     pub margin: i64 = 12
     pub smart: bool = false
+    pub pending: u8 = 0
+    pub branches: u32 = 0
     pub serial: u64 = 0
+    pub last_window: u64 = 0
+    pub last_page: u64 = 0
 }
 
 @derive(Copy, Eq, Show)
@@ -33,6 +38,10 @@ pub struct Desk {
     pub zoomed: u64 = 0
     pub next_axis: u64 = 0
     pub effective: u64 = 0
+    pub owner: u64 = 0
+    pub pinned: bool = false
+    pub automatic: bool = false
+    pub no_outer: bool = false
 }
 
 /// One internal binary split lives just before each non-leading tile.
@@ -57,6 +66,10 @@ pub struct Client {
     pub sleeping: bool = false
     pub min_width: i32 = 0
     pub min_height: i32 = 0
+    pub app: u32 = 0
+    pub parent: u64 = 0
+    pub size: i64 = 0
+    pub recency: u64 = 0
     pub weight: i64 = 100
     pub cut: Cut = Cut {}
 }
@@ -69,13 +82,45 @@ pub struct Observation {
     pub id: u64
     pub frame: Rect
     pub route: u64 = 0
+    pub app: u32 = 0
     pub floating: bool = false
     pub sleeping: bool = false
     pub min_width: i32 = 0
     pub min_height: i32 = 0
 }
 
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct Policy {
+    pub aero: bool = false
+    pub normalize: bool = true
+    pub opposite: bool = true
+    pub padding: i32 = 30
+    pub vertical: i32 = -1
+    pub top: i32 = -1
+    pub right: i32 = -1
+    pub bottom: i32 = -1
+    pub primary: u64 = 0
+    pub builtin: u64 = 0
+}
+
+/// Internal nodes use the same width/height weights as leaves. Parent
+/// zero denotes the root of the named workspace, not a global root.
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct Branch {
+    pub id: u64
+    pub page: u64
+    pub parent: u64 = 0
+    pub style: u64 = 2
+    pub size: i64 = 0
+}
+
 pub struct Model {
+    pub policy: Policy = Policy {}
+    pub names: Vec<str> = []
+    pub monitors: Vec<str> = []
+    pub groups: Vec<Branch> = []
     pub session: Session = Session {}
     pub desks: Vec<Desk>
     pub screens: Vec<Screen>

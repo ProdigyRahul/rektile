@@ -1,0 +1,390 @@
+namespace raktile
+
+/// Normalize flags once for the socket, keyboard profiles and preview.
+/// Window IDs and workspace names are intentionally separate types.
+priv struct Request {
+    priv verb: str
+    priv args: Vec<str> = []
+    priv window: u64 = 0
+    priv workspace: str = ""
+    priv index: Option<u64> = .None
+    priv boundary: str = ""
+    priv wrap: bool = false
+    priv follow: bool = false
+    priv fail_noop: bool = false
+    priv fail_full: bool = false
+    priv swap_focus: bool = false
+    priv ignore_floating: bool = false
+    priv cross: bool = false
+    priv no_gaps: bool = false
+    priv root: bool = false
+    priv back: bool = false
+    priv next_window: bool = false
+    priv literal: bool = false
+}
+
+priv fn request_of(text: str) -> Option<Request> {
+    if text.is_empty() || text.len() > 4096 || text.contains("\n") || text.contains("\r") { return .None }
+    let parts = text.split(" ")
+    if parts.is_empty() { return .None }
+    let r = Request { verb: parts[0].clone() }
+    let i = 1u64
+    while i < parts.len() {
+        let word = parts[i]
+        i += 1
+        if word.is_empty() { continue }
+        if r.literal || !word.starts_with("--") {
+            r.args.push(word.clone())
+            continue
+        }
+        match word {
+            "--" => r.literal = true
+            "--focus-follows-window" => r.follow = true
+            "--fail-if-noop" => r.fail_noop = true
+            "--fail-if-fullscreen" => r.fail_full = true
+            "--fail-if-macos-native-fullscreen" | "--no-stdin" => {}
+            "--no-outer-gaps" => r.no_gaps = true
+            "--swap-focus" => r.swap_focus = true
+            "--auto-back-and-forth" => r.back = true
+            "--wrap-around" => r.wrap = true
+            "--root" => r.root = true
+            "--for-next-detected-window" => r.next_window = true
+            "--ignore-floating" => r.ignore_floating = true
+            "--window-id" | "--workspace" | "--dfs-index" | "--boundaries" | "--boundaries-action" => {
+                if i >= parts.len() { return .None }
+                let value = parts[i]
+                i += 1
+                if word == "--window-id" {
+                    r.window = std.num.parse_u64(value) ?? 0
+                    if r.window == 0 { return .None }
+                } else if word == "--workspace" {
+                    r.workspace = value.clone()
+                } else if word == "--dfs-index" {
+                    let n = std.num.parse_u64(value) ?? std.u64.MAX
+                    if n == std.u64.MAX { return .None }
+                    r.index = .Some(n)
+                } else if word == "--boundaries" {
+                    if value != "workspace" && value != "all-monitors-outer-frame" { return .None }
+                    r.cross = value == "all-monitors-outer-frame"
+                } else {
+                    r.boundary = value.clone()
+                    if value == "wrap-around-the-workspace" || value == "wrap-around-all-monitors" { r.wrap = true }
+                }
+            }
+            _ => return .None
+        }
+    }
+    .Some(move r)
+}
+
+priv fn matches_style(code: u64, floating: bool, name: str) -> bool {
+    match name {
+        "tiling" => !floating
+        "floating" => floating
+        "tiles" => !floating && (code == 2 || code == 3)
+        "accordion" => !floating && code >= 6
+        "horizontal" => !floating && horizontal(code)
+        "vertical" => !floating && !horizontal(code)
+        "h_tiles" => !floating && code == 2
+        "v_tiles" => !floating && code == 3
+        "h_accordion" => !floating && code == 6
+        "v_accordion" => !floating && code == 7
+        _ => false
+    }
+}
+
+priv fn change_layout(mut m: Model, req: Request, page: u64, id: u64) -> bool {
+    if req.args.is_empty() { return false }
+    if req.next_window {
+        if req.args.len() != 1 || (req.args[0] != "floating" && req.args[0] != "tiling") { return false }
+        m.session.pending = if req.args[0] == "floating" { 2 } else { 1 }
+        return true
+    }
+    let index = m.index(id)
+    let parent = 0u64
+    let floating = false
+    if !req.root && index is .Some(i) {
+        parent = m.clients[i].parent
+        floating = m.clients[i].floating
+    }
+    let style = style_of(m, page, parent)
+    for option in req.args {
+        if matches_style(style, floating, option) { continue }
+        if option == "floating" || option == "tiling" {
+            if req.root || index.is_none() { return false }
+            return m.toggle_float(id)
+        }
+        let next: u64 = match option {
+            "h_tiles" => 2
+            "v_tiles" => 3
+            "h_accordion" => 6
+            "v_accordion" => 7
+            "tiles" => if horizontal(style) { 2 } else { 3 }
+            "accordion" => if horizontal(style) { 6 } else { 7 }
+            "horizontal" => if style >= 6 { 6 } else { 2 }
+            "vertical" => if style >= 6 { 7 } else { 3 }
+            _ => return false
+        }
+        if floating { let _ = m.toggle_float(id) }
+        set_style(mut m, page, parent, next)
+        m.desks[page - 1].zoomed = 0
+        return true
+    }
+    !req.fail_noop
+}
+
+priv fn monitor_action(mut m: Model, req: Request, page: u64, id: u64) -> bool {
+    let active = m.screen(m.session.current) ?? 0
+    let source = m.screen(page) ?? (m.monitor_index(m.desks[page - 1].owner) ?? active)
+    for arg in req.args {
+        let .Some(index) = screen_target(m, source, arg, req.wrap) else { continue }
+        if req.fail_noop && source == index { return false }
+        let target = m.screens[index].page
+        match req.verb {
+            "focus-monitor" => { m.activate(target); return true }
+            "move-workspace-to-monitor" => return m.relocate(page, index, m.session.current == page)
+            "move-node-to-monitor" => return m.transfer(id, target, req.follow)
+            _ => return false
+        }
+    }
+    false
+}
+
+priv fn send_application(mut m: Model, id: u64, target: u64, follow: bool) -> bool {
+    let .Some(index) = m.index(id) else { return false }
+    let app = m.clients[index].app
+    if app == 0 { return m.transfer(id, target, follow) }
+    let ids = [c.id for c in m.clients if c.app == app && !c.sleeping]
+    for window in ids {
+        if !m.transfer(window, target, false) { return false }
+    }
+    m.desks[target - 1].focused = id
+    if follow { return m.focus(id) }
+    true
+}
+
+priv fn workspace_action(mut m: Model, req: Request, page: u64, id: u64) -> bool {
+    let name = std.text.join(req.args, " ")
+    let dest = if !req.literal && (name == "next" || name == "prev") {
+        page_cycle(m, page, name == "next", req.wrap)
+    } else { m.page_number(name) }
+    let .Some(target) = dest else { return false }
+    if page == target && req.fail_noop { return false }
+    match req.verb {
+        "workspace" => {
+            let to = if req.back && target == page { m.session.previous } else { target }
+            m.activate(to)
+            true
+        }
+        "summon-workspace" => {
+            let screen = m.screen(m.session.current) ?? 0
+            m.relocate(target, screen, true)
+        }
+        "move-node-to-workspace" | "send" | "follow" => m.transfer(id, target, req.follow || req.verb == "follow")
+        "move-app-to-workspace" => send_application(mut m, id, target, req.follow)
+        _ => false
+    }
+}
+
+priv fn next_in_order(m: Model, index: u64, forward: bool, wrap: bool, ignore_floating: bool) -> Option<u64> {
+    let items = m.indices(m.clients[index].page, !ignore_floating)
+    let at = items.index_of(index) ?? items.len()
+    if at == items.len() || (!wrap && ((forward && at + 1 == items.len()) || (!forward && at == 0))) { return .None }
+    .Some(items[cycle_index(at, items.len(), forward)])
+}
+
+priv fn navigation(mut m: Model, req: Request, page: u64, id: u64) -> bool {
+    if req.verb == "focus" && req.index is .Some(index) {
+        let items = m.indices(page, !req.ignore_floating)
+        if index >= items.len() { return false }
+        let target = m.clients[items[index]].id
+        return m.focus(target)
+    }
+    if req.verb == "focus" && req.window != 0 && req.args.is_empty() { return m.focus(id) }
+    if req.args.len() != 1 { return false }
+    let .Some(i) = m.index(id) else { return false }
+    if m.clients[i].sleeping { return false }
+    let verb = req.verb
+    let arg = req.args[0]
+    if req.fail_full && m.desks[page - 1].zoomed == id { return false }
+    let dest: Option<u64> = .None
+    if arg == "dfs-prev" || arg == "dfs-next" {
+        dest = next_in_order(m, i, arg == "dfs-next", req.wrap, req.ignore_floating)
+    } else {
+        let .Some(dir) = direction(arg) else { return false }
+        if verb == "join-with" { return join_neighbor(mut m, i, dir) }
+        if verb == "move" && tree_move(mut m, i, dir, false) { return true }
+        if verb != "move" {
+            if !req.ignore_floating && (m.clients[i].floating || m.indices(page, false).len() != m.indices(page, true).len()) {
+                if m.neighbor(dir, false) is .Some(window) { dest = m.index(window) }
+            }
+            if dest.is_none() && adjacent(m, i, dir, req.wrap && !req.cross) is .Some(other) {
+                dest = .Some(other.item.leader)
+            }
+        }
+        if dest.is_none() && req.cross {
+            let source = m.screen(page) ?? 0
+            if screen_neighbor(m, source, dir, req.wrap) is .Some(screen) {
+                let target = m.screens[screen].page
+                if verb == "move" { return m.transfer(id, target, true) }
+                m.activate(target)
+                return true
+            }
+        }
+        if verb == "move" && (req.boundary == "" || req.boundary == "create-implicit-container") {
+            if m.clients[i].floating { return false }
+            return implicit_move(mut m, i, dir)
+        }
+    }
+    let .Some(target) = dest else { return req.boundary != "fail" && verb != "swap" && verb != "join-with" }
+    let neighbor = m.clients[target].id
+    if verb == "focus" { return m.focus(neighbor) }
+    if verb != "swap" { return false }
+    let focused = m.focused()
+    if !m.exchange(id, neighbor) { return false }
+    return m.focus(if req.swap_focus { neighbor } else { focused })
+}
+
+priv fn aero_run(mut m: Model, req: Request) -> bool {
+    let verb = req.verb
+    let current = m.session.current
+    let page = current
+    if !req.workspace.is_empty() {
+        let .Some(n) = m.page_number(req.workspace) else { return false }
+        page = n
+    }
+    let id = m.desks[page - 1].focused
+    if req.window != 0 {
+        let .Some(i) = m.index(req.window) else { return false }
+        page = m.clients[i].page
+        id = req.window
+    }
+    let index = m.index(id)
+    match verb {
+        "workspace" | "send" | "follow" | "move-node-to-workspace" | "move-app-to-workspace" | "summon-workspace" =>
+            workspace_action(mut m, req, page, id)
+        "place" => {
+            if req.args.len() != 2 { return false }
+            let source = std.num.parse_u64(req.args[0]) ?? 0
+            let .Some(target) = m.page_number(req.args[1]) else { return false }
+            m.transfer(source, target, false)
+        }
+        "focus-monitor" | "move-node-to-monitor" | "move-workspace-to-monitor" => monitor_action(mut m, req, page, id)
+        "workspace-back-and-forth" => {
+            let last = m.session.previous
+            if last == current { return false }
+            m.activate(last)
+            true
+        }
+        "focus-back-and-forth" => {
+            let previous = m.session.last_window
+            let prior_page = m.session.last_page
+            if previous != 0 { return m.focus(previous) }
+            if !m.has_page(prior_page) { return false }
+            m.activate(prior_page)
+            true
+        }
+        "fullscreen" => {
+            if id == 0 || req.args.len() > 1 { return false }
+            let zoomed = m.desks[page - 1].zoomed == id
+            let enable = if req.args.is_empty() { !zoomed } else {
+                if req.args[0] != "on" && req.args[0] != "off" { return false }
+                req.args[0] == "on"
+            }
+            if req.fail_noop && enable == zoomed { return false }
+            m.desks[page - 1].zoomed = if enable { id } else { 0 }
+            m.desks[page - 1].no_outer = enable && req.no_gaps
+            true
+        }
+        "focus" | "move" | "swap" | "join-with" => navigation(mut m, req, page, id)
+        "layout" => change_layout(mut m, req, page, id)
+        "resize" => {
+            let .Some(i) = index else { return false }
+            if req.args.len() != 2 { return false }
+            let dim = req.args[0]
+            if dim != "width" && dim != "height" && dim != "smart" && dim != "smart-opposite" { return false }
+            let str_value = req.args[1]
+            let raw = if str_value.starts_with("+") { str_value[1..str_value.len()].clone() } else { str_value.clone() }
+            let n = std.num.parse_i64(raw) ?? std.i64.MAX
+            if n < -1000000 || n > 1000000 { return false }
+            let absolute = !str_value.starts_with("+") && !str_value.starts_with("-")
+            resize_branch(mut m, i, dim, n, absolute)
+        }
+        "balance-sizes" => {
+            for client in mut m.clients {
+                if client.page == page { client.size = 0; client.weight = 100 }
+            }
+            for group in mut m.groups { if group.page == page { group.size = 0 } }
+            m.desks[page - 1].ratio = 50
+            true
+        }
+        "flatten-workspace-tree" => {
+            flatten_tree(mut m, page)
+            if !tree_style(m.desks[page - 1].layout) { set_style(mut m, page, 0, 2) }
+            true
+        }
+        "split" => {
+            let .Some(i) = index else { return false }
+            if req.args.len() != 1 { return false }
+            tree_split(mut m, i, req.args[0])
+        }
+        _ => false
+    }
+}
+
+pub fn Model.command(mut m: Model, text: str) -> bool {
+    let .Some(req) = request_of(text) else { return false }
+    let legacy = parse(text)
+    let is_layout = req.verb == "layout" && req.args.len() == 1 && req.args[0] != "accordion"
+    let simple = req.verb == "place" || (req.verb == "swap" && req.args.len() == 2) ||
+        (req.verb == "focus" && (text == "focus next" || text == "focus prev")) ||
+        (req.verb == "workspace" && (text == "workspace back" || text.ends_with("-screen"))) ||
+        (req.verb == "send" && text.ends_with("-screen"))
+    let scoped = req.verb == "workspace" || req.verb == "send" || req.verb == "follow" ||
+        req.verb == "focus" || req.verb == "move" || req.verb == "layout"
+    if legacy is .Some(cmd) && (!m.policy.aero || !scoped || simple || is_layout) {
+        if req.verb == "layout" && m.policy.aero { flatten_tree(mut m, m.session.current) }
+        return m.apply(cmd)
+    }
+    if !aero_run(mut m, req) { return false }
+    m.arrange()
+    true
+}
+
+priv fn aero_verb(text: str) -> bool {
+    let .Some(r) = request_of(text) else { return false }
+    match r.verb {
+        "workspace" | "move-node-to-workspace" | "move-app-to-workspace" | "summon-workspace" |
+        "workspace-back-and-forth" | "focus-back-and-forth" | "focus-monitor" | "move-node-to-monitor" |
+        "move-workspace-to-monitor" | "fullscreen" | "focus" | "move" | "swap" | "join-with" |
+        "layout" | "resize" | "balance-sizes" | "flatten-workspace-tree" | "split" | "place" => true
+        _ => false
+    }
+}
+
+/// Allocate a named desk only for commands that can address an arbitrary
+/// workspace. The caller stages the extra record and rolls it back on error.
+@export("rt_destination")
+pub fn desired_name(command: [u8], mut buffer: [u8]) -> u64 {
+    if command.len() > 4096 { return 0 }
+    let text = std.text.from_utf8_slice(command) ?? ""
+    let .Some(req) = request_of(text) else { return 0 }
+    match req.verb {
+        "workspace" | "summon-workspace" | "move-node-to-workspace" | "move-app-to-workspace" => {}
+        _ => return 0
+    }
+    let name = std.text.join(req.args, " ")
+    if !req.literal && (name == "next" || name == "prev" || name == "back" || name.ends_with("-screen")) { return 0 }
+    if name.is_empty() || name.len() > 96 || name.len() > buffer.len() { return 0 }
+    std.slice.copy_bytes(mut buffer, name)
+}
+
+@export("rt_chord")
+pub fn binding_key(raw: [u8], preset: [u8], mut out: [u8]) -> u64 {
+    if raw.len() > 96 || preset.len() > 32 { return 0 }
+    let key = std.text.from_utf8_slice(raw) ?? ""
+    let layout = std.text.from_utf8_slice(preset) ?? ""
+    let value = aero_keys(key, "secondary", layout) ?? ""
+    if value.len() > out.len() { return 0 }
+    std.slice.copy_bytes(mut out, value)
+}

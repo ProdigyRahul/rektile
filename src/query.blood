@@ -1,0 +1,187 @@
+namespace raktile
+
+/// The adapter supplies strings for native window facts. Filtering,
+/// interpolation and the public types of JSON columns live here.
+priv struct Projection {
+    priv format: str = ""
+    priv json: bool = false
+    priv count: bool = false
+    priv filters: Vec<(str, str)> = []
+    priv family: str
+}
+
+priv fn standard_columns(family: str) -> str {
+    match family {
+        "list-apps" => "%{app-pid}%{right-padding} | %{app-bundle-id}%{right-padding} | %{app-name}"
+        "list-monitors" => "%{monitor-id}%{right-padding} | %{monitor-name}"
+        "list-modes" => "%{mode-id}"
+        "list-workspaces" => "%{workspace}"
+        "list-bindings" => "%{mode-id}%{right-padding} | %{binding}%{right-padding} | %{command}"
+        "list-windows" => "%{window-id}%{right-padding} | %{app-name}%{right-padding} | %{window-title}"
+        _ => ""
+    }
+}
+
+priv fn query_options(command: str) -> Projection fails { ConfigError } {
+    let words = command.split(" ")
+    if words.is_empty() { fail .Invalid("Expected a list command.") }
+    let p = Projection { family: words[0].clone() }
+    let i = 1u64
+    while i < words.len() {
+        let flag = words[i]
+        i += 1
+        match flag {
+            "--all" | "" => {}
+            "--json" => p.json = true
+            "--count" => p.count = true
+            "--focused" | "--visible" | "--empty" | "--current" | "--mouse" | "--macos-native-hidden" => {
+                let no = i < words.len() && words[i] == "no"
+                if no || (i < words.len() && words[i] == "yes") { i += 1 }
+                p.filters.push((flag[2..flag.len()].clone(), if no { "false" } else { "true" }))
+            }
+            "--pid" | "--app-bundle-id" | "--monitor" | "--workspace" | "--mode" | "--format" => {
+                let start = i
+                while i < words.len() && !words[i].starts_with("--") { i += 1 }
+                if start == i { fail .Invalid("Missing filter value.") }
+                let value = std.text.join(words.slice(start, i), " ")
+                if flag == "--format" { p.format = move value }
+                else { p.filters.push((flag[2..flag.len()].clone(), move value)) }
+            }
+            _ => fail .Invalid("Unknown list option.")
+        }
+    }
+    if p.count && (p.json || !p.format.is_empty()) { fail .Invalid("Use --count by itself.") }
+    if p.format.is_empty() { p.format = standard_columns(p.family) }
+    if p.format.is_empty() { fail .Invalid("Unknown list command.") }
+    p
+}
+
+priv fn includes(row: Map<str, str>, key: str, value: str) -> bool {
+    if key == "workspace" || key == "monitor" {
+        let field = if key == "workspace" { "workspace" } else { "monitor-id" }
+        if (row.get(field) ?? "") == value { return true }
+        for choice in value.split(" ") {
+            if choice == "all" || (row.get(field) ?? "") == choice { return true }
+            if choice == "focused" && (row.get("$key-is-focused") ?? "") == "true" { return true }
+            if choice == "visible" && (row.get("$key-is-visible") ?? "") == "true" { return true }
+            if choice == "mouse" && (row.get("monitor-is-mouse") ?? "") == "true" { return true }
+            if choice == "main" && (row.get("monitor-is-main") ?? "") == "true" { return true }
+            if key == "monitor" && (row.get("monitor-name") ?? "") == choice { return true }
+        }
+        return false
+    }
+    let field = match key {
+        "pid" => "app-pid"
+        "mode" => "mode-id"
+        "empty" => "workspace-is-empty"
+        "mouse" => "monitor-is-mouse"
+        "visible" => "workspace-is-visible"
+        "macos-native-hidden" => "app-is-hidden"
+        "current" | "focused" => "focused"
+        _ => key.clone()
+    }
+    (row.get(field) ?? "") == value
+}
+
+priv fn columns(format: str) -> Vec<(str, str)> fails { ConfigError } {
+    let tokens: Vec<(str, str)> = []
+    let pieces = format.split("%{")
+    for i in 0..pieces.len() {
+        let part = pieces[i]
+        if i == 0 {
+            if !part.is_empty() { tokens.push(("", part.clone())) }
+            continue
+        }
+        let end = part.find("}") ?? part.len()
+        if end == part.len() || end == 0 { fail .Invalid("Invalid format placeholder.") }
+        tokens.push((part[0..end].clone(), part[end + 1..part.len()].clone()))
+    }
+    tokens
+}
+
+priv fn primitive(key: str, value: str) -> str {
+    if key == "window-id" || key == "app-pid" || key == "monitor-id" || key == "monitor-appkit-nsscreen-screens-id" ||
+        key == "window-x" || key == "window-y" || key == "window-width" || key == "window-height" {
+        let n = std.num.parse_i64(value) ?? 0
+        return "$n"
+    }
+    if key.contains("-is-") || key == "focused" { return if value == "true" { "true" } else { "false" } }
+    std.json.encode(value)
+}
+
+priv fn format_rows(command: str, rows: Vec<Map<str, str>>) -> str fails { ConfigError } {
+    let options = query_options(command)?
+    let items: Vec<u64> = []
+    for i in 0..rows.len() {
+        let keep = for filter in options.filters {
+            if !includes(rows[i], filter.0, filter.1) { break false }
+        } else { true }
+        if keep { items.push(i) }
+    }
+    if options.count { return "${items.len()}\n" }
+    let keys = columns(options.format)?
+    let widths = Vec.filled<u64>(keys.len(), 0)
+    for item in items {
+        for i in 0..keys.len() {
+            let key = keys[i].0
+            if key == "" || key == "right-padding" || key == "tab" || key == "newline" { continue }
+            let .Some(value) = rows[item].get_view(key) else { fail .Invalid("Unknown or unavailable column: $key.") }
+            if value.len() > widths[i] { widths[i] = value.len() }
+        }
+    }
+    let out = if options.json { "[" } else { "" }
+    for j in 0..items.len() {
+        let row = rows[items[j]]
+        if options.json {
+            if j > 0 { out.push(",") }
+            out.push("{")
+        }
+        let emitted: Set<str> = Set.new()
+        let padding = 0u64
+        for i in 0..keys.len() {
+            let key = keys[i].0
+            if options.json {
+                if key.is_empty() || key == "tab" || key == "newline" || key == "right-padding" { continue }
+                if !emitted.insert(key.clone()) { continue }
+                if emitted.len() > 1 { out.push(",") }
+                out.push(std.json.encode(key))
+                out.push(":")
+                out.push(primitive(key, row.get(key) ?? ""))
+            } else {
+                match key {
+                    "" => {}
+                    "tab" => out.push("\t")
+                    "newline" => out.push("\n")
+                    "right-padding" => { for _ in 0..padding { out.push(" ") } }
+                    _ => {
+                        let value = row.get(key) ?? ""
+                        padding = widths[i] - value.len()
+                        out.push(value)
+                    }
+                }
+                out.push(keys[i].1)
+            }
+            if out.len() > 1048576 { fail .Invalid("Result exceeds 1 MiB. Narrow the query.") }
+        }
+        out.push(if options.json { "}" } else { "\n" })
+    }
+    if options.json { out.push("]\n") }
+    out
+}
+
+@export("rt_query")
+pub fn query(input: [u8], action: [u8], mut output: [u8]) -> i64 {
+    if input.len() > 8388608 || action.len() > 4096 { return 0 }
+    let command = std.text.from_utf8_slice(action) ?? ""
+    let .Ok(rows) = try std.json.decode_bytes<Vec<Map<str, str>>>(input) else { return 0 }
+    let data = format_rows(command, rows) catch {
+        ConfigError.Invalid(message) => {
+            if message.len() > output.len() { return 0 }
+            let _ = std.slice.copy_bytes(mut output, message)
+            return -message.len().to_i64()
+        }
+    }
+    if data.len() > output.len() { return 0 }
+    let _ = std.slice.copy_bytes(mut output, data)
+    data.len().to_i64() + 1
+}

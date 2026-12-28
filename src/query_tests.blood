@@ -1,0 +1,16 @@
+namespace raktile
+
+test "AeroSpace queries support projections, typed JSON and whitespace padding" {
+    let items = std.json.decode<Vec<Map<str,str>>>(r#"[{"window-id":"7","app-name":"Editor","workspace":"0","focused":"true"},{"window-id":"92","app-name":"Browser","workspace":"A","focused":"false"}]"#)?
+    assert format_rows("list-windows --workspace 0 --count", items)? == "1\n"
+    assert format_rows("list-windows --focused --format %{window-id} %{app-name}", items)? == "7 Editor\n"
+    let response = format_rows("list-windows --json --format %{window-id}%{app-name}", items)?
+    assert response.trim() == r#"[{"window-id":7,"app-name":"Editor"},{"window-id":92,"app-name":"Browser"}]"#
+    assert (try format_rows("list-windows --count --json", items)).is_err()
+}
+
+test "listing workspaces combines monitor scope and emptiness" {
+    let items = std.json.decode<Vec<Map<str,str>>>(r#"[{"workspace":"2","monitor-is-focused":"true","workspace-is-empty":"true"},{"workspace":"0","monitor-is-focused":"true","workspace-is-empty":"false"}]"#)?
+    assert format_rows("list-workspaces --monitor focused --empty no", items)? == "0\n"
+    assert format_rows("list-workspaces --monitor focused --empty", items)? == "2\n"
+}

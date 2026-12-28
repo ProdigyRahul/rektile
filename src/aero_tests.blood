@@ -1,0 +1,261 @@
+namespace raktile
+
+priv fn aero_fixture(n: u64) -> Model {
+    let m = Model.new(Rect { x: -1200, y: 32, w: 1200, h: 900 })
+    m.policy = Policy { aero: true, vertical: 8 }
+    m.session.gap = 8
+    m.session.margin = 8
+    m.names = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "A", "Research"]
+    m.desks = Vec.filled(m.names.len(), Desk { layout: 2 })
+    m.attach()
+    let tiles = [Observation { id: i + 1, app: if i < 2 { 11 } else { 22 }, frame: Rect { x: -1160, y: 90, w: 650, h: 510 } } for i in 0..n]
+    m.observe(tiles, 1)
+    m
+}
+
+test "import named modes, command lists, gaps, display fallback and app routing" {
+    let config = read_aero("""
+        config-version = 2
+        persistent-workspaces = ["1", "2", "0"]
+        gaps.inner.horizontal = 8
+        gaps.outer.top = 14
+        [workspace-to-monitor-force-assignment]
+        1 = "built-in"
+        2 = ["External", "secondary", 1]
+        [mode.main.binding]
+        cmd-0 = "workspace 0"
+        cmd-ctrl-2 = "move-node-to-workspace --focus-follows-window 2"
+        alt-r = "mode resize"
+        [mode.resize.binding]
+        h = "resize width -50"
+        esc = ["balance-sizes", "mode main"]
+        [[on-window-detected]]
+        if.app-id = "org.example.Sample"
+        run = "move-node-to-workspace 0"
+        """)?
+    assert config.names == ["1", "2", "0"]
+    assert config.modes == ["main", "resize"]
+    assert config.pins[1].patterns == ["External", "secondary", "1"]
+    assert config.shortcuts[1].keys == "ctrl+cmd+2"
+    assert config.shortcuts[3].keys == "h"
+    assert config.shortcuts[4].then == ["mode main"]
+    assert config.routes[0].workspace == "0"
+    assert config.inner == 8 && config.top == 14
+    assert config.warnings.is_empty()
+}
+
+test "aero profiles never register ordinary typing keys globally or run a shell" {
+    assert (try read_aero("[mode.main.binding]\nx = 'balance-sizes'")).is_err()
+    let safe = read_aero("[mode.main.binding]\nalt-enter = 'exec-and-forget echo test'")?
+    assert safe.shortcuts.is_empty()
+    assert safe.warnings.len() == 1
+    assert aero_keys("alt-ctrl-f19", "main", "qwerty")? == "ctrl+alt+f19"
+    assert aero_keys("alt-h", "main", "dvorak")? == "alt+j"
+    assert aero_keys("alt-p", "main", "colemak")? == "alt+r"
+}
+
+test "workspace zero is distinct, send stays and follow moves focus" {
+    let m = aero_fixture(4)
+    assert m.command("move-node-to-workspace 0")
+    assert m.session.current == 1
+    assert m.focused() == 2
+    assert m.command("workspace 0")
+    assert m.session.current == 10
+    assert m.focused() == 1
+    assert m.command("workspace-back-and-forth")
+    assert m.session.current == 1
+    assert m.command("move-node-to-workspace --focus-follows-window 0")
+    assert m.focused() == 2
+    assert m.indices(10, true).len() == 2
+    assert m.command("workspace A")
+    assert m.session.current == 11
+    assert m.command("workspace --auto-back-and-forth A")
+    assert m.session.current == 10
+    assert m.command("workspace Research")
+    assert !m.command("workspace --fail-if-noop Research")
+    assert m.command("workspace --wrap-around next")
+    assert m.session.current == 10
+}
+
+test "moving an entire app gathers its windows and leaves unrelated windows" {
+    let m = aero_fixture(4)
+    assert m.command("move-node-to-workspace --window-id 2 3")
+    assert m.command("move-app-to-workspace --focus-follows-window 0")
+    assert m.focused() == 1
+    assert m.indices(10, true).len() == 2
+    assert m.indices(1, true).len() == 2
+    for c in m.clients { assert c.page == (if c.app == 11 { 10u64 } else { 1u64 }) }
+}
+
+test "focus history, explicit ID, DFS order, and wrapping" {
+    let m = aero_fixture(3)
+    assert m.command("focus right")
+    assert m.focused() == 2
+    assert m.command("focus-back-and-forth")
+    assert m.focused() == 1
+    assert m.command("focus --window-id 3")
+    assert !m.command("focus --boundaries-action fail right")
+    assert m.command("focus --wrap-around right")
+    assert m.focused() == 1
+    assert m.command("focus --dfs-index 2")
+    assert m.focused() == 3
+    assert m.command("focus dfs-prev")
+    assert m.focused() == 2
+    assert m.command("swap --swap-focus left")
+    assert m.focused() == 1
+    assert m.clients[0].id == 2
+}
+
+test "join uses the opposite axis and move exits and reenters the container" {
+    let m = aero_fixture(4)
+    assert m.command("focus --window-id 3")
+    assert m.command("join-with right")
+    assert m.groups.len() == 1
+    assert m.groups[0].style == 3
+    assert m.clients[2].frame.x == m.clients[3].frame.x
+    assert m.clients[3].frame.y > m.clients[2].frame.y
+    assert m.command("focus --window-id 2")
+    assert m.command("move right")
+    assert m.clients[2].id == 2
+    assert m.clients[2].parent == m.clients[1].parent
+    assert m.command("move left")
+    assert m.clients[1].id == 2
+    assert m.clients[1].parent == 0
+    assert m.command("flatten-workspace-tree")
+    assert m.groups.is_empty()
+    assert m.command("move up")
+    assert m.desks[0].layout == 3
+    assert m.clients[0].id == 2
+    assert m.groups.len() == 1
+    assert m.groups[0].style == 2
+}
+
+test "smart size increments, absolute sizes, balance and vertical mode" {
+    let m = aero_fixture(3)
+    let before = m.clients[0].frame.w
+    assert m.command("resize smart +50")
+    assert m.clients[0].frame.w == before + 50
+    assert m.command("resize width -50")
+    assert m.clients[0].frame.w == before
+    assert m.command("resize width 500")
+    assert m.clients[0].frame.w == 496
+    assert m.command("balance-sizes")
+    assert m.clients[0].frame.w == before
+    assert m.command("layout tiles horizontal vertical")
+    assert m.desks[0].layout == 3
+    let height = m.clients[0].frame.h
+    assert m.command("resize height +50")
+    assert m.clients[0].frame.h == height + 50
+    assert m.command("layout accordion horizontal vertical")
+    assert m.desks[0].layout == 7
+    assert m.clients[0].frame.h == 854
+    assert m.command("layout accordion horizontal vertical")
+    assert m.desks[0].layout == 6
+    assert m.command("layout tiles horizontal vertical")
+    assert m.desks[0].layout == 2
+}
+
+test "fullscreen ignores margins only when requested, float toggles and next detection" {
+    let m = aero_fixture(2)
+    assert m.command("fullscreen --no-outer-gaps")
+    assert m.clients[0].frame == m.screens[0].area
+    assert m.command("fullscreen off")
+    assert m.command("fullscreen on")
+    assert m.clients[0].frame == m.screens[0].area.inset(8)
+    assert m.command("focus right")
+    assert m.desks[0].zoomed == 0
+    assert m.command("layout floating tiling")
+    assert m.clients[1].floating
+    assert m.command("layout floating tiling")
+    assert !m.clients[1].floating
+    assert m.command("layout --for-next-detected-window floating")
+    let obs = [Observation { id: i + 1, frame: Rect { x: -100, w: 600, h: 400 } } for i in 0..4]
+    m.observe(obs, 3)
+    let third = m.index(3) ?? 0
+    let fourth = m.index(4) ?? 0
+    assert m.clients[third].id == 3 && m.clients[third].floating
+    assert m.clients[fourth].id == 4 && !m.clients[fourth].floating
+}
+
+test "forced screens, directional traversal, follow and workspace migration" {
+    let m = aero_fixture(3)
+    m.screens.push(Screen { id: 2, area: Rect { x: 0, y: 0, w: 1920, h: 1080 } })
+    m.screens.push(Screen { id: 3, area: Rect { x: 1920, y: -100, w: 1000, h: 1600 } })
+    m.desks[0].owner = 1
+    m.desks[0].pinned = true
+    m.desks[3].owner = 2
+    m.desks[3].pinned = true
+    m.desks[6].owner = 3
+    m.desks[6].pinned = true
+    m.desks[6].automatic = true
+    m.attach()
+    assert m.screens[1].page == 4 && m.screens[2].page == 7
+    assert m.desks[6].layout == 3
+    assert !m.command("move-workspace-to-monitor --wrap-around next")
+    assert m.command("move-node-to-monitor --focus-follows-window --wrap-around right")
+    assert m.session.current == 4 && m.focused() == 1
+    assert m.command("focus-monitor --wrap-around right")
+    assert m.session.current == 7
+    assert m.command("focus-monitor --wrap-around right")
+    assert m.session.current == 1
+    assert m.command("workspace 2")
+    assert m.command("move-workspace-to-monitor next")
+    assert m.screens[1].page == 2
+    assert m.screens[0].page == 1
+    assert m.command("focus-monitor 3")
+    assert m.command("summon-workspace 2")
+    assert m.screens[2].page == 2
+    assert m.session.current == 2
+}
+
+test "custom physical key aliases and current app detection syntax" {
+    let p = read_aero("""
+        key-mapping.key-notation-to-key-code = { custom = "h" }
+        on-focus-changed = ["move-mouse window-lazy-center"]
+        focus-follows-mouse.enabled = true
+        [mode.main.binding]
+        alt-custom = "focus left"
+        [[on-window-detected]]
+        if = "test %{app-bundle-id} = org.example.Sample"
+        run = ["layout floating", "move-node-to-workspace Docs"]
+        """)?
+    assert p.shortcuts[0].keys == "alt+h"
+    assert p.focus_mouse
+    assert p.on_focus.len() == 1
+    assert p.routes[0].floating && p.routes[0].workspace == "Docs"
+}
+
+test "nested navigation preserves membership and visible extents across 3 displays" (seed: u64) {
+    let m = aero_fixture(8)
+    m.screens.push(Screen { id: 2, area: Rect { w: 1920, h: 1080 } })
+    m.screens.push(Screen { id: 3, area: Rect { x: 1920, y: -100, w: 1080, h: 1920 } })
+    m.attach()
+    m.arrange()
+    let commands = ["focus right", "focus left", "move right", "move left", "move up", "move down",
+        "join-with right", "join-with up", "join-with down", "join-with left", "layout floating tiling",
+        "resize smart +50", "resize width -50", "resize height +50", "resize smart-opposite -50",
+        "workspace-back-and-forth", "focus-back-and-forth", "workspace 1", "workspace 2",
+        "move-node-to-monitor --focus-follows-window --wrap-around next",
+        "move-workspace-to-monitor --wrap-around prev", "move-node-to-workspace 1",
+        "layout tiles horizontal vertical", "layout accordion horizontal vertical", "flatten-workspace-tree",
+        "balance-sizes", "swap --wrap-around right", "focus --wrap-around dfs-next", "fullscreen",
+        "summon-workspace 2", "workspace 0", "focus --window-id 1", "focus --window-id 6"]
+    let state = seed % 2147483646 + 1
+    for _ in 0..96 {
+        state = state * 48271 % 2147483647
+        let _ = m.command(commands[state % commands.len()])
+        assert valid_state(m)
+        assert m.clients.len() == 8
+        assert m.screen(m.session.current).is_some()
+        for i in 0..m.screens.len() {
+            let screen = m.screens[i]
+            assert m.screen(screen.page) == .Some(i)
+            for c in m.clients {
+                if c.page == screen.page && !c.sleeping {
+                    assert c.frame.valid()
+                    assert c.frame.intersection(screen.area) == c.frame.w * c.frame.h
+                }
+            }
+        }
+    }
+}

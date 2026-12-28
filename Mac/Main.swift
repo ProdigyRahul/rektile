@@ -28,18 +28,16 @@ enum RaktileMain {
 final class ControlWindow: NSWindow {
     weak var controller: Controller?
 
+    override func keyDown(with event: NSEvent) {
+        if !(firstResponder is NSTextView) && controller?.handleLocalKey(event) == true { return }
+        super.keyDown(with: event)
+    }
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard let controller, controller.recording == nil else {
             return super.performKeyEquivalent(with: event)
         }
-        if !controller.isLive && controller.section == .workspace && !(firstResponder is NSTextView),
-            let input = Chord(keyCode: event.keyCode, flags: event.modifierFlags),
-            let action = controller.settings.shortcuts.first(where: { $0.keys == input.name })?.command,
-            action != "pause"
-        {
-            controller.perform(action)
-            return true
-        }
+        if !(firstResponder is NSTextView) && controller.handleLocalKey(event) { return true }
         return super.performKeyEquivalent(with: event)
     }
 }
@@ -91,7 +89,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 self.quickPanel = panel
                 panel.present()
             }
-            manager.onChange = { [weak menu] in menu?.refresh() }
+            let subscriptions = control.subscriptions
+            subscriptions.controller = manager
+            manager.onBinding = { [weak subscriptions] shortcut in subscriptions?.triggered(shortcut) }
+            manager.onChange = { [weak menu, weak subscriptions] in
+                menu?.refresh()
+                subscriptions?.refresh()
+            }
             installApplicationMenu()
             let autoStart =
                 !sandbox && UserDefaults.standard.bool(forKey: "autoResume") && !manager.unreadableSettings

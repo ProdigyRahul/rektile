@@ -30,10 +30,14 @@ struct Inspector: View {
                     Text("Tile size")
                     Spacer()
                     SymbolButton(symbol: "minus", title: "Shrink selected tile") {
-                        controller.perform("shrink")
+                        controller.perform(controller.aero != nil ? "resize smart -50" : "shrink")
                     }
-                    SymbolButton(symbol: "plus", title: "Grow selected tile") { controller.perform("grow") }
-                    SymbolButton(symbol: "equal", title: "Balance tiles") { controller.perform("balance") }
+                    SymbolButton(symbol: "plus", title: "Grow selected tile") {
+                        controller.perform(controller.aero != nil ? "resize smart +50" : "grow")
+                    }
+                    SymbolButton(symbol: "equal", title: "Balance tiles") {
+                        controller.perform(controller.aero != nil ? "balance-sizes" : "balance")
+                    }
                 }
                 .frame(height: 43)
                 .disabled(model.arrangement == .accordion || model.selected == 0)
@@ -48,12 +52,7 @@ struct Inspector: View {
                         Button("Focus window") { controller.perform("raise \(tile.id)", activate: true) }
                         Button("Move to next display") { controller.perform("send next-screen") }
                             .disabled(model.screens.count <= 1)
-                        Divider()
-                        ForEach(1...9, id: \.self) { index in
-                            Button("Move to \(controller.config.name(for: UInt64(index)))") {
-                                controller.perform("send \(index)")
-                            }.disabled(UInt64(index) == model.page)
-                        }
+                        WindowDestinations(controller: controller, id: tile.id)
                     } label: {
                         Image(systemName: "ellipsis").frame(width: 24, height: 22)
                             .contentShape(Rectangle())

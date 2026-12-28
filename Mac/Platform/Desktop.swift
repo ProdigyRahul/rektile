@@ -5,6 +5,7 @@ struct Display: Sendable, Identifiable {
     let name: String
     let bounds: CGRect
     let usable: CGRect
+    var builtIn = false
 
     var workArea: WorkArea { WorkArea(id: id, area: Frame(usable), page: 0) }
 
@@ -23,7 +24,8 @@ struct Display: Sendable, Identifiable {
             return Display(
                 id: number.uint64Value, name: screen.localizedName,
                 bounds: accessibilityRect(screen.frame, primaryTop: primaryTop),
-                usable: accessibilityRect(screen.visibleFrame, primaryTop: primaryTop))
+                usable: accessibilityRect(screen.visibleFrame, primaryTop: primaryTop),
+                builtIn: CGDisplayIsBuiltin(number.uint32Value) != 0)
         }
     }
 }
@@ -84,10 +86,42 @@ struct Inventory: Sendable {
 /// can supply one fixture PID so no user application is ever contacted.
 @MainActor
 struct DesktopSource {
+    var controlsPointer = false
     var displays: () -> [Display] = { Display.connected() }
     var applications: () -> [ApplicationInfo] = { ApplicationInfo.running() }
     var frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     var activate: (pid_t) -> Void = { pid in
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+    }
+}
+
+extension Array where Element == Display {
+    var sortedForTiling: [Display] {
+        sorted {
+            if $0.bounds.minX == $1.bounds.minX { return $0.bounds.minY < $1.bounds.minY }
+            return $0.bounds.minX < $1.bounds.minX
+        }
+    }
+
+    func resolve(_ patterns: [String]) -> Display? {
+        let ordered = sortedForTiling
+        for pattern in patterns {
+            let match: Display?
+            switch pattern {
+            case "main": match = first
+            case "secondary": match = count == 2 ? last : nil
+            case "built-in": match = first(where: { $0.builtIn })
+            default:
+                if let index = Int(pattern) {
+                    match = index > 0 && index <= count ? ordered[index - 1] : nil
+                } else {
+                    match = ordered.first {
+                        $0.name.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+                    }
+                }
+            }
+            if let match { return match }
+        }
+        return nil
     }
 }

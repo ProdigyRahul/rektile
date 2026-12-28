@@ -1,0 +1,73 @@
+namespace raktile
+
+priv fn key_name(name: str) -> str {
+    match std.text.ascii_lower_str(name) {
+        "enter" => "return"
+        "esc" => "escape"
+        "backtick" => "grave"
+        "leftsquarebracket" => "leftbracket"
+        "rightsquarebracket" => "rightbracket"
+        _ => std.text.ascii_lower_str(name)
+    }
+}
+
+priv fn physical_key(key: str, preset: str) -> str fails { ConfigError } {
+    if preset == "qwerty" { return key.clone() }
+    let base = "minus equal q w e r t y u i o p leftbracket rightbracket backslash a s d f g h j k l semicolon quote z x c v b n m comma period slash"
+    let map = match preset {
+        "dvorak" => "leftbracket rightbracket quote comma period p y f g c r l slash equal backslash a o e u i d h t n s minus semicolon q j k x b m w v z"
+        "colemak" => "minus equal q w f p g j l u y semicolon leftbracket rightbracket backslash a r s t d h n e i o quote z x c v b k m comma period slash"
+        _ => fail .Invalid("Unknown keyboard preset.")
+    }
+    let table = map.split(" ")
+    let i = table.index_of(key) ?? table.len()
+    if i == table.len() { return key.clone() }
+    base.split(" ")[i].clone()
+}
+
+priv fn aero_keys(name: str, mode: str, preset: str) -> str fails { ConfigError } {
+    let parts = name.split("-")
+    if parts.is_empty() || parts.len() > 5 { fail .Invalid("Invalid binding in $mode.") }
+    let key = physical_key(key_name(parts[parts.len() - 1]), preset)?
+    let shortcut = ""
+    for i in 0..parts.len() - 1 {
+        shortcut.push(parts[i])
+        shortcut.push("+")
+    }
+    shortcut.push(key)
+    // Unmodified keys are scoped to a secondary mode, never the normal
+    // typing context. This keeps letters out of the global main keymap.
+    if mode != "main" && parts.len() == 1 && valid_key(key) { return shortcut }
+    let .Some(value) = canonical_keys(shortcut) else { fail .Invalid("Invalid key $name in $mode.") }
+    value
+}
+
+priv fn describe_action(action: str) -> (str, str) {
+    let parts = action.split(" ")
+    let target = parts[parts.len() - 1]
+    let follow = action.contains("--focus-follows-window")
+    match parts[0] {
+        "workspace" => ("Workspaces", "Workspace $target")
+        "move-node-to-workspace" => ("Workspaces", if follow { "Move and follow to $target" } else { "Send to workspace $target" })
+        "workspace-back-and-forth" => ("Workspaces", "Last workspace")
+        "move-workspace-to-monitor" => ("Displays", "Move workspace to $target display")
+        "focus-monitor" => ("Displays", "Focus display $target")
+        "move-node-to-monitor" => ("Displays", if follow { "Move and follow $target" } else { "Send to display $target" })
+        "focus" => ("Focus", "Focus $target")
+        "focus-back-and-forth" => ("Focus", "Last window")
+        "move" => ("Move", "Move $target")
+        "swap" => ("Move", "Swap $target")
+        "join-with" => ("Move", "Join $target")
+        "resize" if parts.len() >= 3 => ("Resize", "Resize ${parts[parts.len() - 2]} $target")
+        "mode" => ("Modes", if target == "main" { "Return to main mode" } else { "Enter $target mode" })
+        "layout" if action.contains("floating") => ("Layout", "Float or tile")
+        "layout" if action.contains("accordion") => ("Layout", "Accordion or rotate")
+        "layout" if action.contains("tiles") => ("Layout", "Tiles or rotate")
+        "fullscreen" => ("Layout", "Toggle fullscreen")
+        "balance-sizes" => ("Layout", "Balance sizes")
+        "flatten-workspace-tree" => ("Layout", "Flatten workspace tree")
+        "reload-config" => ("Raktile", "Reload configuration")
+        "close-all-windows-but-current" => ("Windows", "Close other windows on workspace")
+        _ => ("Commands", action.clone())
+    }
+}

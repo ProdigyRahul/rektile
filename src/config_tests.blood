@@ -38,7 +38,7 @@ test "configuration fails closed on typos, duplicate rules and shortcut collisio
 }
 
 test "shortcut validation prevents bare typing keys, repeats and unknown keys" {
-    for invalid in ["x", "shift+x", "ctrl+ctrl+p", "ctrl++l", "m+cmd", "alt+EXIT", "alt+f19"] {
+    for invalid in ["x", "shift+x", "ctrl+ctrl+p", "ctrl++l", "m+cmd", "alt+EXIT", "alt+f21"] {
         assert canonical_keys(invalid).is_none()
     }
     assert canonical_keys("cmd+shift+alt+right") == .Some("alt+shift+cmd+right")

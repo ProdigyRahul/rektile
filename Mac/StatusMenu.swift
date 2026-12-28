@@ -27,7 +27,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     func refresh() {
-        status.button?.title = manager.isLive ? " \(manager.engine.page)" : ""
+        let label = manager.bindingMode == "main" ? manager.workspaceKey : manager.bindingMode.capitalized
+        status.button?.title = manager.isLive ? " " + String(label.prefix(12)) : ""
         status.button?.toolTip = manager.isLive ? "Raktile • \(manager.windowName)" : "Raktile"
         status.button?.setAccessibilityLabel("Raktile")
     }
@@ -43,13 +44,34 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             item(manager.mode == .paused ? "Resume tiling" : "Start tiling", "start", symbol: "play", in: menu)
         }
         menu.addItem(.separator())
+        if manager.bindingMode != "main" {
+            item("Leave \(manager.bindingMode) mode", "mode main", symbol: "escape", in: menu)
+        }
         let desks = NSMenu()
-        for page: UInt64 in 1...9 {
+        for page in manager.engine.pages {
             item(
-                manager.config.name(for: page), "workspace \(page)", checked: page == manager.engine.page,
+                manager.workspaceTitle(page), "workspace \(manager.engine.key(page))",
+                checked: page == manager.engine.page,
                 in: desks)
         }
         submenu(manager.windowName, symbol: "rectangle.3.group", items: desks, in: menu)
+        if manager.engine.selected != 0 {
+            for (title, verb) in [
+                ("Send window", "move-node-to-workspace"),
+                ("Move and follow", "move-node-to-workspace --focus-follows-window"),
+                ("Move all app windows", "move-app-to-workspace"),
+            ] {
+                let options = NSMenu()
+                for page in manager.engine.pages
+                where page != manager.engine.page || verb == "move-app-to-workspace" {
+                    item(manager.workspaceTitle(page), verb + " " + manager.engine.key(page), in: options)
+                }
+                submenu(
+                    title,
+                    symbol: verb == "move-app-to-workspace" ? "macwindow.on.rectangle" : "arrow.right.square",
+                    items: options, in: menu)
+            }
+        }
         let layouts = NSMenu()
         for layout in Arrangement.allCases {
             item(

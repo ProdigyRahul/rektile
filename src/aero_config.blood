@@ -1,0 +1,259 @@
+namespace raktile
+
+/// The import is declarative. External shell commands are never evaluated
+/// while reading a third-party configuration file.
+@derive(std.Json)
+pub struct MonitorPin {
+    pub workspace: str
+    pub patterns: Vec<str>
+}
+
+@derive(std.Json)
+pub struct AeroRule {
+    pub bundle: str
+    pub workspace: str = ""
+    pub floating: bool = false
+}
+
+@derive(std.Json)
+pub struct AeroProfile {
+    pub names: Vec<str> = []
+    pub modes: Vec<str> = []
+    pub shortcuts: Vec<Shortcut> = []
+    pub pins: Vec<MonitorPin> = []
+    pub routes: Vec<AeroRule> = []
+    pub inner: i64 = 0
+    pub vertical: i64 = 0
+    pub left: i64 = 0
+    pub top: i64 = 0
+    pub right: i64 = 0
+    pub bottom: i64 = 0
+    pub padding: i64 = 30
+    pub orientation: str = "auto"
+    pub root: str = "tiles"
+    pub preset: str = "qwerty"
+    pub unhide: bool = false
+    pub flatten: bool = true
+    pub opposite: bool = true
+    pub mouse: str = ""
+    pub watch: bool = false
+    pub warnings: Vec<str> = []
+    pub aliases: Map<str, str> = Map.new()
+    pub focus_mouse: bool = false
+    pub on_focus: Vec<str> = []
+    pub on_mode: Vec<str> = []
+    pub on_start: Vec<str> = []
+}
+
+priv fn strings(value: toml.Value) -> Vec<str> fails { ConfigError } {
+    let result: Vec<str> = []
+    match value {
+        .Str(v) => result.push(v.clone())
+        .Int(n) => result.push("$n")
+        .Array(values) => {
+            for item in values {
+                match item {
+                    .Str(v) => result.push(v.clone())
+                    .Int(n) => result.push("$n")
+                    _ => fail .Invalid("Expected an array of names or commands.")
+                }
+            }
+        }
+        _ => fail .Invalid("Expected a name, command, or list of commands.")
+    }
+    result
+}
+
+priv fn table(value: toml.Value) -> Vec<toml.Entry> {
+    match move value.clone() {
+        .Table(entries) => move entries
+        _ => []
+    }
+}
+
+priv fn add_workspace(mut names: Vec<str>, name: str) fails { ConfigError } {
+    if name.is_empty() || name.len() > 96 || name.contains("\n") || name.contains("\r") || name.trim() != name {
+        fail .Invalid("Workspace names must be nonempty and fit on a single line.")
+    }
+    if names.contains(name) { return }
+    if names.len() >= MAX_DESKS { fail .Invalid("Too many named workspaces.") }
+    names.push(name.clone())
+}
+
+priv fn read_gaps(mut profile: AeroProfile, doc: toml.Value) fails { ConfigError } {
+    if doc.get_table("gaps") is .Some(gaps) {
+        if gaps.get_table("inner") is .Some(inner) {
+            profile.inner = inner.get_int("horizontal") ?? 0
+            profile.vertical = inner.get_int("vertical") ?? 0
+        }
+        if gaps.get_table("outer") is .Some(outer) {
+            profile.left = outer.get_int("left") ?? 0
+            profile.top = outer.get_int("top") ?? 0
+            profile.right = outer.get_int("right") ?? 0
+            profile.bottom = outer.get_int("bottom") ?? 0
+        }
+    }
+    for gap in [profile.inner, profile.vertical, profile.left, profile.top, profile.right, profile.bottom, profile.padding] {
+        if gap < 0 || gap > 4096 { fail .Invalid("Unsupported gap or accordion padding.") }
+    }
+}
+
+priv fn add_binding(mut profile: AeroProfile, mode: str, name: str, value: toml.Value) fails { ConfigError } {
+    let words = name.split("-")
+    let last = words[words.len() - 1]
+    let keys = if profile.aliases.get_view(last) is .Some(raw) {
+        let prefix = name[0..name.len() - last.len()]
+        aero_keys("$prefix$raw", mode, "qwerty")?
+    } else { aero_keys(name, mode, profile.preset)? }
+    let actions = strings(value)?
+    if actions.is_empty() { fail .Invalid("Empty binding in mode $mode.") }
+    for action in actions {
+        if action.contains("exec-") || action.starts_with("eval ") || action.contains("\n") {
+            profile.warnings.push("Skipped external command on $name in $mode.")
+            return
+        }
+        let words = action.split(" ")
+        if words.len() > 1 && (words[0] == "workspace" || words[0] == "move-node-to-workspace") {
+            let target = words[words.len() - 1]
+            if target != "next" && target != "prev" && !target.starts_with("-") {
+                add_workspace(mut profile.names, target)?
+            }
+        }
+    }
+    for other in profile.shortcuts {
+        if mode == other.mode && keys == other.keys { fail .Invalid("Duplicate key $name in $mode.") }
+    }
+    let action = actions[0].clone()
+    let (group, title) = describe_action(action)
+    let tail = actions.slice(1, actions.len())
+    profile.shortcuts.push(Shortcut {
+        mode: mode.clone(), command: move action, group: move group,
+        title: move title, keys: move keys, then: move tail
+    })
+}
+
+priv fn read_routes(mut profile: AeroProfile, doc: toml.Value) fails { ConfigError } {
+    if doc.get_table("workspace-to-monitor-force-assignment") is .Some(map) {
+        for entry in table(map) {
+            let patterns = strings(entry.value)?
+            add_workspace(mut profile.names, entry.key)?
+            profile.pins.push(MonitorPin { workspace: entry.key.clone(), patterns: move patterns })
+        }
+    }
+    let .Some(rules) = doc.get_array("on-window-detected") else { return }
+    for rule in rules {
+        let bundle = if rule.get_table("if") is .Some(condition) {
+            if table(condition).len() == 1 { condition.get_str("app-id") ?? "" } else { "" }
+        } else if rule.get_str("if") is .Some(predicate) {
+            let words = predicate.split(" ")
+            if words.len() == 4 && words[0] == "test" && words[1] == "%{app-bundle-id}" && words[2] == "=" {
+                words[3].clone()
+            } else { "" }
+        } else { "" }
+        if bundle.is_empty() {
+            profile.warnings.push("Skipped a window condition without an exact app ID.")
+            continue
+        }
+        let .Some(run) = rule.get("run") else { continue }
+        let route = AeroRule { bundle: move bundle }
+        for action in strings(run)? {
+            let prefix = "move-node-to-workspace "
+            if action.starts_with(prefix) {
+                let target = action[prefix.len()..action.len()].trim()
+                add_workspace(mut profile.names, target)?
+                route.workspace = move target
+            } else if action == "layout floating" {
+                route.floating = true
+            } else {
+                profile.warnings.push("Unsupported app rule action was skipped.")
+            }
+        }
+        if route.floating || !route.workspace.is_empty() { profile.routes.push(move route) }
+    }
+}
+
+pub fn read_aero(text: str) -> AeroProfile fails { ConfigError } {
+    if text.len() > 262144 { fail .Invalid("AeroSpace file exceeds 256 KiB.") }
+    let doc = toml.parse(text) catch {
+        toml.Error { line, col, .. } => fail .Invalid("Invalid TOML at line $line, column $col.")
+    }
+    let version = doc.get_int("config-version") ?? 1
+    if version != 1 && version != 2 { fail .Invalid("Unsupported AeroSpace configuration version.") }
+    let profile = AeroProfile {}
+    profile.padding = doc.get_int("accordion-padding") ?? 30
+    profile.orientation = doc.get_str("default-root-container-orientation") ?? "auto"
+    profile.root = doc.get_str("default-root-container-layout") ?? "tiles"
+    profile.unhide = doc.get_bool("automatically-unhide-macos-hidden-apps") ?? false
+    profile.flatten = doc.get_bool("enable-normalization-flatten-containers") ?? true
+    profile.opposite = doc.get_bool("enable-normalization-opposite-orientation-for-nested-containers") ?? true
+    profile.watch = doc.get_bool("auto-reload-config") ?? false
+    if profile.orientation != "auto" && profile.orientation != "horizontal" && profile.orientation != "vertical" {
+        fail .Invalid("Invalid root container orientation.")
+    }
+    if profile.root != "tiles" && profile.root != "accordion" { fail .Invalid("Invalid root layout.") }
+    if doc.get_table("key-mapping") is .Some(mapping) {
+        profile.preset = mapping.get_str("preset") ?? "qwerty"
+        if mapping.get_table("key-notation-to-key-code") is .Some(overrides) {
+            for entry in table(overrides) {
+                let .Str(value) = entry.value else { fail .Invalid("Invalid keyboard alias.") }
+                if entry.key.contains("-") || !valid_key(key_name(value)) { fail .Invalid("Invalid keyboard alias.") }
+                profile.aliases.insert(entry.key.clone(), value.clone())
+            }
+        }
+    }
+    if doc.get("persistent-workspaces") is .Some(list) {
+        for name in strings(list)? { add_workspace(mut profile.names, name)? }
+    }
+    if doc.get("on-focused-monitor-changed") is .Some(callback) {
+        for value in strings(callback)? {
+            if value == "move-mouse monitor-lazy-center" || value == "move-mouse monitor-force-center" {
+                profile.mouse = value.clone()
+            } else { profile.warnings.push("Skipped a custom monitor callback.") }
+        }
+    }
+    if doc.get_table("focus-follows-mouse") is .Some(mouse) { profile.focus_mouse = mouse.get_bool("enabled") ?? false }
+    let supported: Vec<str> = ["move-mouse", "workspace", "layout", "balance-sizes", "mode", "focus-monitor"]
+    for field in ["on-focus-changed", "on-mode-changed", "after-startup-command"] {
+        let .Some(raw) = doc.get(field) else { continue }
+        for command in strings(raw)? {
+            if command.is_empty() { continue }
+            let verb = command.split(" ")[0].clone()
+            if command.contains("exec-") || command.contains("quit-server") ||
+                !supported.contains(verb) {
+                profile.warnings.push("Skipped an unsupported or external callback.")
+                continue
+            }
+            if field == "on-focus-changed" { profile.on_focus.push(command.clone()) }
+            else if field == "on-mode-changed" { profile.on_mode.push(command.clone()) }
+            else { profile.on_start.push(command.clone()) }
+        }
+    }
+    read_gaps(mut profile, doc)?
+    let .Some(groups) = doc.get_table("mode") else { fail .Invalid("Missing [mode.main.binding].") }
+    for group in table(groups) {
+        let .Some(bindings) = group.value.get_table("binding") else { continue }
+        profile.modes.push(group.key.clone())
+        for entry in table(bindings) { add_binding(mut profile, group.key, entry.key, entry.value)? }
+    }
+    if !profile.modes.contains("main") { fail .Invalid("Missing [mode.main.binding].") }
+    if profile.names.is_empty() { profile.names.push("1") }
+    read_routes(mut profile, doc)?
+    profile
+}
+
+@export("rt_aero_profile")
+pub fn load_aero(input: [u8], mut output: [u8]) -> i64 {
+    if input.len() > 262144 { return 0 }
+    let text = std.text.from_utf8_slice(input) ?? ""
+    let parsed = read_aero(text) catch {
+        ConfigError.Invalid(message) => {
+            if message.len() > output.len() { return 0 }
+            let _ = std.slice.copy_bytes(mut output, message)
+            return -message.len().to_i64()
+        }
+    }
+    let data = std.json.encode(parsed)
+    if data.len() > output.len() { return 0 }
+    let _ = std.slice.copy_bytes(mut output, data)
+    data.len().to_i64()
+}

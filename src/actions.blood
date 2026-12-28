@@ -5,7 +5,7 @@ priv fn resolve(m: Model, dest: Destination) -> u64 {
     match dest {
         .Number(page) => page
         .Back => m.session.previous
-        .Next | .Previous => cycle_index(current - 1, WORKSPACES, dest is .Next) + 1
+        .Next | .Previous => cycle_index(current - 1, m.desks.len(), dest is .Next) + 1
         .NextScreen | .PreviousScreen => {
             let i = m.screen(current) ?? 0
             let next = cycle_index(i, m.screens.len(), dest is .NextScreen)
@@ -16,6 +16,7 @@ priv fn resolve(m: Model, dest: Destination) -> u64 {
 
 priv fn set_layout(mut m: Model, code: u64) {
     let page = m.session.current - 1
+    m.desks[page].automatic = false
     m.desks[page].layout = code
     m.desks[page].zoomed = 0
 }

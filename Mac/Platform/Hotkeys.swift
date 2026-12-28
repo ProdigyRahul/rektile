@@ -12,12 +12,21 @@ struct Chord: Equatable, Hashable {
         "leftbracket": 33, "i": 34, "p": 35, "return": 36, "l": 37, "j": 38, "quote": 39,
         "k": 40, "semicolon": 41, "backslash": 42, "comma": 43, "slash": 44, "n": 45, "m": 46,
         "period": 47, "tab": 48, "space": 49, "grave": 50, "escape": 53,
+        "backspace": 51, "forwarddelete": 117, "pageup": 116, "pagedown": 121, "home": 115, "end": 119,
+        "sectionsign": 10, "keypadclear": 71, "keypaddecimalmark": 65, "keypaddivide": 75, "keypadenter": 76,
+        "keypadequal": 81, "keypadminus": 78, "keypadmultiply": 67, "keypadplus": 69,
+        "keypad0": 82, "keypad1": 83, "keypad2": 84, "keypad3": 85, "keypad4": 86,
+        "keypad5": 87, "keypad6": 88, "keypad7": 89, "keypad8": 91, "keypad9": 92,
+        "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100,
+        "f9": 101, "f10": 109, "f11": 103, "f12": 111, "f13": 105, "f14": 107, "f15": 113,
+        "f16": 106, "f17": 64, "f18": 79, "f19": 80, "f20": 90,
         "left": 123, "right": 124, "down": 125, "up": 126,
     ]
     private static let glyphs: [String: String] = [
         "ctrl": "⌃", "alt": "⌥", "shift": "⇧", "cmd": "⌘", "return": "↩", "tab": "⇥",
         "backslash": "\\", "slash": "/", "equal": "=", "minus": "−", "space": "Space", "escape": "Esc",
         "period": ".", "comma": ",", "semicolon": ";", "leftbracket": "[", "rightbracket": "]",
+        "backspace": "⌫", "forwarddelete": "⌦", "pageup": "⇞", "pagedown": "⇟", "home": "↖", "end": "↘",
         "quote": "'", "grave": "`", "left": "←", "right": "→", "up": "↑", "down": "↓",
     ]
     private static let modifiers: [(String, NSEvent.ModifierFlags, UInt32)] = [
@@ -36,7 +45,7 @@ struct Chord: Equatable, Hashable {
         return keys.split(separator: "+").map { glyphs[String($0)] ?? $0.uppercased() }
     }
 
-    init?(_ name: String) {
+    init?(_ name: String, modal: Bool = false) {
         let parts = name.components(separatedBy: "+")
         guard let key = parts.last, let code = Self.physicalKeys[key] else { return nil }
         var mask: UInt32 = 0
@@ -44,16 +53,16 @@ struct Chord: Equatable, Hashable {
             guard let modifier = Self.modifiers.first(where: { $0.0 == part }) else { return nil }
             mask |= modifier.2
         }
-        guard mask & ~UInt32(shiftKey) != 0 else { return nil }
+        guard modal || mask & ~UInt32(shiftKey) != 0 else { return nil }
         self.code = code
         self.flags = mask
         self.name = name
     }
 
-    init?(keyCode: UInt16, flags: NSEvent.ModifierFlags) {
+    init?(keyCode: UInt16, flags: NSEvent.ModifierFlags, modal: Bool = false) {
         guard let key = Self.physicalKeys.first(where: { $0.value == keyCode })?.key else { return nil }
         let modifiers = Self.modifiers.filter { flags.contains($0.1) }.map(\.0)
-        self.init((modifiers + [key]).joined(separator: "+"))
+        self.init((modifiers + [key]).joined(separator: "+"), modal: modal)
     }
 }
 
@@ -62,7 +71,8 @@ final class Hotkeys {
     private static let signature: UInt32 = 0x524B_544C
     private var handler: EventHandlerRef?
     private var registrations: [EventHotKeyRef] = []
-    private var actions: [UInt32: String] = [:]
+    private var actions: [UInt32: Shortcut] = [:]
+    var onBinding: ((Shortcut) -> Void)?
     var onCommand: ((String) -> Void)?
 
     func replace(_ shortcuts: [Shortcut]) -> [String] {
@@ -83,7 +93,8 @@ final class Hotkeys {
                     guard id.signature == Hotkeys.signature, let action = registry.actions[id.id] else {
                         return OSStatus(eventNotHandledErr)
                     }
-                    registry.onCommand?(action)
+                    registry.onBinding?(action)
+                    registry.onCommand?(action.command)
                     return noErr
                 }
             },
@@ -92,7 +103,7 @@ final class Hotkeys {
 
         var conflicts: [String] = []
         for (index, shortcut) in shortcuts.enumerated() where shortcut.keys != "off" {
-            guard let chord = Chord(shortcut.keys) else {
+            guard let chord = Chord(shortcut.keys, modal: shortcut.mode != "main") else {
                 conflicts.append(shortcut.title)
                 continue
             }
@@ -102,7 +113,7 @@ final class Hotkeys {
                 chord.code, chord.flags, identifier, GetApplicationEventTarget(), 0, &ref)
             if status == noErr, let ref {
                 registrations.append(ref)
-                actions[identifier.id] = shortcut.command
+                actions[identifier.id] = shortcut
             } else {
                 conflicts.append(shortcut.title)
             }

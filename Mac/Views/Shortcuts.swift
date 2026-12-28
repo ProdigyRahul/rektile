@@ -3,42 +3,79 @@ import SwiftUI
 struct ShortcutList: View {
     let controller: Controller
     let search: String
+    @State private var selectedMode = "main"
 
     private var matches: [Shortcut] {
-        controller.settings.shortcuts.filter {
-            search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)
-                || $0.keys.localizedCaseInsensitiveContains(search)
-                || $0.command.localizedCaseInsensitiveContains(search)
+        controller.shortcuts.filter { item in
+            if search.isEmpty { return item.mode == selectedMode }
+            return item.title.localizedCaseInsensitiveContains(search)
+                || item.keys.localizedCaseInsensitiveContains(search)
+                || item.sequence.joined(separator: " ").localizedCaseInsensitiveContains(search)
+                || item.mode.localizedCaseInsensitiveContains(search)
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Default modifiers").foregroundStyle(Ink.muted)
+                Text("Keymap").foregroundStyle(Ink.muted)
                 Picker(
-                    "Default modifiers",
+                    "Keymap",
                     selection: Binding(
-                        get: { controller.config.modifier },
-                        set: { value in
-                            do { try controller.editSettings { $0.modifier = value } } catch {
-                                controller.notify(error.localizedDescription)
-                            }
+                        get: { controller.input.keymap },
+                        set: { source in
+                            do {
+                                try controller.selectProfile(source)
+                                selectedMode = "main"
+                            } catch { controller.notify(error.localizedDescription) }
                         })
                 ) {
-                    Text("⌃ Control  ⌥ Option").tag("ctrl+alt")
-                    Text("⌥ Option").tag("alt")
-                    Text("⌃ Control  ⌘ Command").tag("ctrl+cmd")
+                    ForEach(Keymap.allCases) { source in Text(source.title).tag(source) }
                 }
                 .labelsHidden().fixedSize()
                 Spacer()
-                if !controller.config.bindings.isEmpty {
-                    Button("Restore defaults") {
-                        do { try controller.editSettings { $0.bindings = [] } } catch {
-                            controller.notify(error.localizedDescription)
+                if let profile = controller.aero {
+                    if search.isEmpty {
+                        Picker("Mode", selection: $selectedMode) {
+                            ForEach(profile.modes, id: \.self) { name in
+                                Text(name.capitalized).tag(name)
+                            }
+                        }.labelsHidden().pickerStyle(.segmented).fixedSize()
+                    }
+                    if controller.input.keymap == .personal {
+                        SymbolButton(symbol: "arrow.clockwise", title: "Reload AeroSpace config") {
+                            controller.perform("reload-config")
+                            selectedMode = "main"
+                        }
+                    }
+                } else {
+                    Text("Modifiers").foregroundStyle(Ink.muted)
+                    Picker(
+                        "Default modifiers",
+                        selection: Binding(
+                            get: { controller.config.modifier },
+                            set: { value in
+                                do { try controller.editSettings { $0.modifier = value } } catch {
+                                    controller.notify(error.localizedDescription)
+                                }
+                            })
+                    ) {
+                        Text("⌃ Control  ⌥ Option").tag("ctrl+alt")
+                        Text("⌥ Option").tag("alt")
+                        Text("⌃ Control  ⌘ Command").tag("ctrl+cmd")
+                    }
+                    .labelsHidden().fixedSize()
+                    if !controller.config.bindings.isEmpty {
+                        Button("Restore defaults") {
+                            do { try controller.editSettings { $0.bindings = [] } } catch {
+                                controller.notify(error.localizedDescription)
+                            }
                         }
                     }
                 }
+            }
+            if let message = controller.aero?.warnings.first {
+                Label(message, systemImage: "exclamationmark.circle").foregroundStyle(Ink.muted).lineLimit(1)
             }
             if !controller.conflicts.isEmpty {
                 Label("In use by another app or macOS", systemImage: "exclamationmark.circle")
@@ -51,7 +88,12 @@ struct ShortcutList: View {
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
-                        ForEach(["Focus", "Move", "Layout", "Workspaces", "Raktile"], id: \.self) { group in
+                        ForEach(
+                            [
+                                "Focus", "Move", "Resize", "Layout", "Workspaces", "Displays", "Windows",
+                                "Modes", "Raktile", "Commands",
+                            ], id: \.self
+                        ) { group in
                             let items = matches.filter { $0.group == group }
                             if !items.isEmpty {
                                 Text(group).sectionTitle().frame(maxWidth: .infinity, alignment: .leading)
@@ -85,7 +127,12 @@ private struct ShortcutRow: View {
                     .help("This shortcut is in use. Click the keys to change it.")
             }
             Spacer()
-            if isRecording {
+            if controller.aero != nil {
+                if binding.mode != "main" {
+                    Text(binding.mode.capitalized).font(.system(size: 12)).foregroundStyle(Ink.muted)
+                }
+                Keycaps(keys: binding.keys).help(binding.sequence.joined(separator: " → "))
+            } else if isRecording {
                 Text("Press a shortcut").foregroundStyle(Ink.accent)
                     .background(
                         Recorder { value in

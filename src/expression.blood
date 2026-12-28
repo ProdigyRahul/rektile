@@ -1,0 +1,97 @@
+namespace raktile
+
+// Parse the window manager's expression grammar only. No interpolation
+// of shell variables, glob expansion, command substitution or system shell.
+@derive(std.Json)
+pub struct Operation {
+    pub kind: str
+    pub left: u64 = 0
+    pub right: u64 = 0
+    pub text: str = ""
+}
+
+priv fn precedence(c: u8, next: u8) -> u64 {
+    if c == ';' { return 1 }
+    if c == '|' && next == '|' { return 2 }
+    if c == '&' && next == '&' { return 3 }
+    if c == '|' { return 4 }
+    0
+}
+
+priv fn build_expr(mut out: Vec<Operation>, text: str, depth: u64) -> u64 fails { ConfigError } {
+    if text.is_empty() || depth > 64 || out.len() > 256 { fail .Invalid("Invalid or oversized expression.") }
+    let nested = 0u64
+    let quoted = 0u8
+    let weakest = 5u64
+    let split_at = 0u64
+    let pos = 0u64
+    while pos < text.len() {
+        let c = text.byte(pos)
+        let after = if pos + 1 < text.len() { text.byte(pos + 1) } else { 0u8 }
+        if c == '\\' && quoted != 39 {
+            if pos + 1 == text.len() { fail .Invalid("Incomplete escape.") }
+            pos += 2
+            continue
+        }
+        if quoted != 0 {
+            if c == quoted { quoted = 0 }
+        } else if c == '"' || c == 39 {
+            quoted = c
+        } else if c == '(' {
+            nested += 1
+        } else if c == ')' {
+            if nested == 0 { fail .Invalid("Unbalanced parentheses.") }
+            nested -= 1
+        } else if nested == 0 {
+            let rank = precedence(c, after)
+            if rank > 0 && rank <= weakest {
+                weakest = rank
+                split_at = pos
+            }
+            if rank == 2 || rank == 3 { pos += 1 }
+            if rank == 0 && c == '&' { fail .Invalid("Use && to sequence successful commands.") }
+        }
+        pos += 1
+    }
+    if nested != 0 || quoted != 0 { fail .Invalid("Unclosed quote or parenthesis.") }
+    if weakest == 5 {
+        if text.starts_with("(") && text.ends_with(")") {
+            return build_expr(mut out, text[1..text.len() - 1].trim(), depth + 1)?
+        }
+        let words = text.replace("\"", "").replace("'", "")
+        if words.starts_with("exec-and-forget") || words.starts_with("eval ") {
+            fail .Invalid("External or recursive evaluation is not available inside an expression.")
+        }
+        out.push(Operation { kind: "command", text: move words })
+    } else {
+        let width = if weakest == 2 || weakest == 3 { 2u64 } else { 1u64 }
+        let left = build_expr(mut out, text[0..split_at].trim(), depth + 1)?
+        let right = build_expr(mut out, text[split_at + width..text.len()].trim(), depth + 1)?
+        out.push(Operation { kind: text[split_at..split_at + width].clone(), left, right })
+    }
+    out.len() - 1
+}
+
+pub fn expression(text: str) -> Vec<Operation> fails { ConfigError } {
+    if text.len() > 4096 || text.contains("\n") || text.contains("\r") { fail .Invalid("Expression too long or multiline.") }
+    let out: Vec<Operation> = []
+    let _ = build_expr(mut out, text.trim(), 0)?
+    out
+}
+
+@export("rt_expression")
+pub fn expression_plan(input: [u8], mut output: [u8]) -> i64 {
+    if input.len() > 4096 { return 0 }
+    let text = std.text.from_utf8_slice(input) ?? ""
+    let operations = expression(text) catch {
+        ConfigError.Invalid(message) => {
+            if message.len() > output.len() { return 0 }
+            let _ = std.slice.copy_bytes(mut output, message)
+            return -message.len().to_i64()
+        }
+    }
+    let encoded = std.json.encode(operations)
+    if encoded.len() > output.len() { return 0 }
+    let _ = std.slice.copy_bytes(mut output, encoded)
+    encoded.len().to_i64()
+}

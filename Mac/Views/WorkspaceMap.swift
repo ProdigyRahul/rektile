@@ -85,13 +85,7 @@ struct WorkspaceMap: View {
                             controller.perform("raise \(tile.id)")
                             controller.perform("zoom")
                         }
-                        Menu("Move to workspace") {
-                            ForEach(1...9, id: \.self) { page in
-                                Button(controller.config.name(for: UInt64(page))) {
-                                    controller.perform("place \(tile.id) \(page)")
-                                }.disabled(UInt64(page) == model.page)
-                            }
-                        }
+                        WindowDestinations(controller: controller, id: tile.id)
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(controller.labels[tile.id]?.name ?? "Window")
@@ -251,5 +245,39 @@ private struct MapDivider: View {
     private func finish() {
         if dragging { controller.endChange() }
         dragging = false
+    }
+}
+
+struct WindowDestinations: View {
+    let controller: Controller
+    let id: UInt64
+
+    var body: some View {
+        Divider()
+        destinations("Send window", "move-node-to-workspace")
+        destinations("Move and follow", "move-node-to-workspace --focus-follows-window")
+        destinations("Move all app windows", "move-app-to-workspace")
+        if controller.engine.screens.count > 1 {
+            Menu("Move to display") {
+                ForEach(controller.engine.screens, id: \.id) { screen in
+                    let name = controller.displays.first { $0.id == screen.id }?.name ?? "Display"
+                    Button(name) {
+                        controller.perform(
+                            "move-node-to-workspace --window-id \(id) \(controller.engine.key(screen.page))")
+                    }
+                    .disabled(screen.page == controller.engine.page)
+                }
+            }
+        }
+    }
+
+    private func destinations(_ title: String, _ command: String) -> some View {
+        Menu(title) {
+            ForEach(controller.engine.pages, id: \.self) { page in
+                Button(controller.workspaceTitle(page)) {
+                    controller.perform("\(command) --window-id \(id) \(controller.engine.key(page))")
+                }.disabled(page == controller.engine.page && command != "move-app-to-workspace")
+            }
+        }
     }
 }

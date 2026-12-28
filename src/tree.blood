@@ -1,0 +1,241 @@
+namespace raktile
+
+// The client list is in depth-first order. Branches own no windows. Each
+// child points upward, so removing a node never invalidates an array index
+// stored in the host. Styles 2/3 are tiles and 6/7 are accordion.
+priv fn tree_style(code: u64) -> bool { code == 2 || code == 3 || code == 6 || code == 7 }
+priv fn horizontal(code: u64) -> bool { code == 2 || code == 6 }
+priv fn axis(dir: Direction) -> bool { dir is .Left | .Right }
+priv fn positive(dir: Direction) -> bool { dir is .Down | .Right }
+priv fn reversed(style: u64) -> u64 { if horizontal(style) { style + 1 } else { style - 1 } }
+
+priv fn branch_index(m: Model, id: u64) -> Option<u64> {
+    if id != 0 {
+        for i in 0..m.groups.len() { if m.groups[i].id == id { return .Some(i) } }
+    }
+    .None
+}
+
+priv fn parent_of(m: Model, id: u64) -> u64 {
+    let .Some(i) = branch_index(m, id) else { return 0 }
+    m.groups[i].parent
+}
+
+priv fn style_of(m: Model, page: u64, parent: u64) -> u64 {
+    let .Some(i) = branch_index(m, parent) else { return m.desks[page - 1].layout }
+    m.groups[i].style
+}
+
+priv fn branch(mut m: Model, page: u64, parent: u64, style: u64) -> u64 {
+    m.session.serial += 1
+    let id = m.session.serial
+    m.groups.push(Branch { id, page, parent, style })
+    id
+}
+
+priv fn belongs(m: Model, group: u64, parent: u64) -> bool {
+    if parent == 0 { return true }
+    let current = group
+    for _ in 0..=m.groups.len() {
+        if current == parent { return true }
+        if current == 0 { break }
+        current = parent_of(m, current)
+    }
+    false
+}
+
+@derive(Copy, Show)
+priv struct Slot {
+    priv first: u64
+    priv last: u64
+    priv leader: u64
+    priv child: u64 = 0
+}
+
+priv fn siblings(m: Model, page: u64, parent: u64) -> Vec<Slot> {
+    let result: Vec<Slot> = []
+    for i in 0..m.clients.len() {
+        let item = m.clients[i]
+        if item.page != page || item.floating || item.sleeping { continue }
+        if item.parent == parent {
+            result.push(Slot { first: i, last: i, leader: i })
+            continue
+        }
+        if !belongs(m, item.parent, parent) { continue }
+        let child = item.parent
+        for _ in 0..m.groups.len() {
+            let above = parent_of(m, child)
+            if above == parent { break }
+            child = above
+        }
+        let n = result.len()
+        if n > 0 && result[n - 1].child == child {
+            result[n - 1].last = i
+            let leader = result[n - 1].leader
+            if item.id == m.desks[page - 1].focused ||
+                (m.clients[leader].id != m.desks[page - 1].focused && item.recency > m.clients[leader].recency) {
+                result[n - 1].leader = i
+            }
+        } else {
+            result.push(Slot { first: i, last: i, leader: i, child })
+        }
+    }
+    result
+}
+
+priv fn slot_for(items: [Slot], index: u64) -> Option<u64> {
+    for i in 0..items.len() {
+        if items[i].first <= index && index <= items[i].last { return .Some(i) }
+    }
+    .None
+}
+
+priv fn slot_size(m: Model, item: Slot) -> i64 {
+    if branch_index(m, item.child) is .Some(i) { return m.groups[i].size }
+    m.clients[item.first].size
+}
+
+priv fn set_size(mut m: Model, slot: Slot, points: i64) {
+    if branch_index(m, slot.child) is .Some(i) {
+        m.groups[i].size = points
+    } else {
+        m.clients[slot.first].size = points
+    }
+}
+
+priv fn balance_branch(mut m: Model, parent: u64, page: u64) {
+    for window in mut m.clients {
+        if window.page == page && window.parent == parent { window.size = 0 }
+    }
+    for item in mut m.groups {
+        if item.page == page && item.parent == parent { item.size = 0 }
+    }
+}
+
+priv fn flatten_tree(mut m: Model, page: u64) {
+    for window in mut m.clients {
+        if window.page == page {
+            window.parent = 0
+            window.size = 0
+            window.weight = 100
+        }
+    }
+    m.groups.retain { item => item.page != page }
+}
+
+priv fn normalize_tree(mut m: Model) {
+    let i = 0u64
+    while i < m.groups.len() {
+        let group = m.groups[i]
+        let count = 0u64
+        for other in m.groups { if other.parent == group.id { count += 1 } }
+        for window in m.clients { if window.parent == group.id { count += 1 } }
+        if count == 0 || (m.policy.normalize && count == 1) {
+            for other in mut m.groups {
+                if other.parent == group.id {
+                    other.parent = group.parent
+                    other.size = group.size
+                }
+            }
+            for window in mut m.clients {
+                if window.parent == group.id {
+                    window.parent = group.parent
+                    window.size = group.size
+                }
+            }
+            let _ = m.groups.try_remove(i)
+            i = 0
+        } else { i += 1 }
+    }
+}
+
+priv fn work_box(m: Model, area: Rect, solo: bool) -> Rect {
+    if m.session.smart && solo { return area }
+    let margin = m.session.margin
+    if !m.policy.aero { return area.inset(margin) }
+    let left = std.num.min(margin, area.w - 1)
+    let right = std.num.min(if m.policy.right >= 0 { m.policy.right.to_i64() } else { margin }, area.w - left - 1)
+    let top = std.num.min(if m.policy.top >= 0 { m.policy.top.to_i64() } else { margin }, area.h - 1)
+    let bottom = std.num.min(if m.policy.bottom >= 0 { m.policy.bottom.to_i64() } else { margin }, area.h - top - 1)
+    Rect { x: area.x + left, y: area.y + top, w: area.w - left - right, h: area.h - top - bottom }
+}
+
+priv fn gap_for(m: Model, across: bool) -> i64 {
+    if !across && m.policy.vertical >= 0 { m.policy.vertical.to_i64() } else { m.session.gap }
+}
+
+priv fn bounds_of(m: Model, slot: Slot, across: bool) -> i64 {
+    let start = std.i64.MAX
+    let end = std.i64.MIN
+    for i in slot.first..=slot.last {
+        let client = m.clients[i]
+        if client.page != m.clients[slot.first].page || client.floating || client.sleeping { continue }
+        let r = client.frame
+        let at = if across { r.x } else { r.y }
+        start = std.num.min(start, at)
+        end = std.num.max(end, at + span(r, across))
+    }
+    end - start
+}
+
+priv fn folded_box(box: Rect, across: bool, index: u64, count: u64, active: u64, padding: i64) -> Rect {
+    if count <= 1 { return box }
+    let length = span(box, across)
+    let p = std.num.min(padding, (length - 1) / 2)
+    let (start, end) = if index == 0 { (0i64, p) }
+        else if index + 1 == count { (p, 0i64) }
+        else if index + 1 == active { (0i64, p * 2) }
+        else if index == active + 1 { (p * 2, 0i64) }
+        else { (p, p) }
+    subrect(box, across, start, length - start - end)
+}
+
+priv fn plan_group(mut m: Model, page: u64, parent: u64, box: Rect, depth: u64) -> bool {
+    if depth > 64 { return false }
+    let parts = siblings(m, page, parent)
+    let n = parts.len()
+    if n == 0 { return true }
+    let style = style_of(m, page, parent)
+    let across = horizontal(style)
+    let gap = gap_for(m, across)
+    let bands: Vec<Band> = Vec.with_capacity(n)
+    let chosen = 0u64
+    let sum = 0i64
+    let length = span(box, across)
+    let count = n.to_i64()
+    for i in 0..n {
+        let slot = parts[i]
+        let client = m.clients[slot.leader]
+        if client.id == m.desks[page - 1].focused ||
+            client.recency > m.clients[parts[chosen].leader].recency { chosen = i }
+        let lower = if slot.child == 0 { minimum(client, across) } else { 1i64 }
+        let size = slot_size(m, slot)
+        let ideal = if size > 0 { size } else {
+            length * (i + 1).to_i64() / count - length * i.to_i64() / count
+        }
+        bands.push(Band { start: i, end: i + 1, lower, ideal })
+        sum += ideal
+    }
+    if style < 6 {
+        let offset = (length - sum) / count
+        for i in 0..n {
+            let before = if i == 0 { 0i64 } else { gap / 2 }
+            let after = if i + 1 == n { 0i64 } else { gap - gap / 2 }
+            let size = bands[i].ideal + offset
+            bands[i].ideal = std.num.max(1, size - before - after)
+        }
+        if !distribute(mut bands, box, across, gap) { return false }
+    }
+    for i in 0..n {
+        let slot = parts[i]
+        let frame = if style >= 6 {
+            folded_box(box, across, i, n, chosen, m.policy.padding.to_i64())
+        } else { bands[i].rect }
+        if slot.child == 0 {
+            let client = m.clients[slot.first]
+            if style < 6 && (frame.w < minimum(client, true) || frame.h < minimum(client, false)) { return false }
+            m.clients[slot.first].frame = frame
+        } else if !plan_group(mut m, page, slot.child, frame, depth + 1) { return false }
+    }
+    true
+}

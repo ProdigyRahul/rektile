@@ -3,6 +3,7 @@ import AppKit
 extension Controller {
     func scheduleScan(_ reason: DesktopEvents.Reason, immediately: Bool = false) {
         guard isLive else { return }
+        if reason == .periodic { refreshProfileIfNeeded() }
         let now = ProcessInfo.processInfo.systemUptime
         if reason == .focus && now >= suppressFocusUntil { wantsFocus = true }
         if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 { isDragging = true }
@@ -33,9 +34,9 @@ extension Controller {
         let currentRevision = revision
         events.watch(
             apps.filter { app in
-                !config.rules.contains { $0.bundleID == app.bundleID && $0.behavior == .ignore }
+                !effectiveRules.contains { $0.bundleID == app.bundleID && $0.behavior == .ignore }
             })
-        let result = await server.scan(apps: apps, frontmost: frontmost, rules: config.rules)
+        let result = await server.scan(apps: apps, frontmost: frontmost, rules: effectiveRules)
         guard isLive, !Task.isCancelled else { return }
         guard currentRevision == revision else {
             scheduleScan(.structure)
@@ -45,7 +46,9 @@ extension Controller {
             let prior = engine
             let activeID = wantsFocus ? result.active : 0
             wantsFocus = false
-            try engine.observe(result.seen, areas: screens.map(\.workArea), active: activeID)
+            engine.assign(screens, pins: aero?.pins ?? [])
+            let ordered = aero == nil ? screens : screens.sortedForTiling
+            try engine.observe(result.seen, areas: ordered.map(\.workArea), active: activeID)
             labels = result.labels
             displays = screens
             history.invalidateIfNeeded(prior, engine)
@@ -53,6 +56,12 @@ extension Controller {
                 isDragging = false
                 try handleDrop(result: result)
             }
+            if needsStartup {
+                needsStartup = false
+                callback(aero?.on_start ?? [])
+            }
+            if prior.selected != engine.selected { callback(aero?.on_focus ?? []) }
+            if !prior.screens.isEmpty { followMonitor(from: prior.currentScreen?.id) }
             let refocus =
                 engine.page != prior.page
                 || (engine.effective == .accordion && prior.selected != engine.selected)
@@ -113,6 +122,7 @@ extension Controller {
     }
 
     func captureSettings() {
+        guard aero == nil else { return }
         var draft = config
         draft.capture(engine)
         guard draft != config else { return }
@@ -162,6 +172,7 @@ extension Controller {
 
     func reload() throws {
         let next: ResolvedSettings
+        let imported = try AeroProfile.load(input.keymap)
         do {
             let disk = try store.read()
             next = try disk.resolve()
@@ -176,6 +187,10 @@ extension Controller {
         settings = next
         savedConfig = config
         history = History()
+        if imported != nil {
+            try useProfile(input, imported: imported, save: false)
+            return
+        }
         for (i, desk) in config.workspaces.enumerated() {
             engine.desks[i].layout = desk.arrangement.id
             engine.desks[i].ratio = desk.ratio
@@ -202,11 +217,14 @@ extension Controller {
     func reply(to command: String) -> String {
         var data: [String: Any] = ["ok": true]
         do {
-            if command == "windows" {
+            if let text = try evaluateRequest(command) {
+                data["stdout"] = text
+            } else if command == "windows" {
                 data["windows"] = engine.tiles.map { tile -> [String: Any] in
                     [
                         "id": tile.id, "app": labels[tile.id]?.name ?? "Window",
-                        "workspace": tile.page, "floating": tile.floating, "sleeping": tile.sleeping,
+                        "workspace": aero == nil ? (tile.page as Any) : engine.key(tile.page),
+                        "floating": tile.floating, "sleeping": tile.sleeping,
                         "frame": [tile.frame.x, tile.frame.y, tile.frame.w, tile.frame.h],
                     ]
                 }
@@ -217,15 +235,20 @@ extension Controller {
             data["build"] = BuildInfo.build
             data["debug"] = BuildInfo.debug
             data["mode"] = mode.rawValue
-            data["workspace"] = engine.page
+            data["workspace"] = aero == nil ? (engine.page as Any) : workspaceKey
+            data["profile"] = input.keymap.rawValue
+            data["bindingMode"] = bindingMode
+            data["bindings"] = currentShortcuts.count
             data["layout"] = engine.arrangement.name
             data["effectiveLayout"] = engine.effective.name
             data["focused"] = engine.selected
-            data["displays"] = engine.screens.map { ["id": $0.id, "workspace": $0.page] }
-            data["gap"] = config.gap
-            data["margin"] = config.margin
+            data["displays"] = engine.screens.map {
+                ["id": $0.id as Any, "workspace": aero == nil ? ($0.page as Any) : engine.key($0.page)]
+            }
+            data["gap"] = engine.session.gap
+            data["margin"] = engine.session.margin
         } catch {
-            data = ["ok": false, "error": error.localizedDescription]
+            data = ["ok": false, "error": error.localizedDescription, "stderr": error.localizedDescription]
         }
         guard let json = try? JSONSerialization.data(withJSONObject: data, options: [.sortedKeys]) else {
             return #"{"ok":false,"error":"Cannot encode reply."}"#

@@ -2,6 +2,19 @@ namespace raktile
 
 pub fn valid_page(page: u64) -> bool { page >= 1 && page <= WORKSPACES }
 
+pub fn Model.has_page(m: Model, page: u64) -> bool {
+    page >= 1 && page <= m.desks.len()
+}
+
+pub fn Model.page_number(m: Model, name: str) -> Option<u64> {
+    if !m.names.is_empty() {
+        for i in 0..m.names.len() { if m.names[i] == name { return .Some(i + 1) } }
+        return .None
+    }
+    let n = std.num.parse_u64(name) ?? 0
+    if m.has_page(n) { .Some(n) } else { .None }
+}
+
 pub fn Model.screen(m: Model, page: u64) -> Option<u64> {
     for i in 0..m.screens.len() {
         if m.screens[i].page == page { return .Some(i) }
@@ -35,49 +48,16 @@ pub fn Model.closest(m: Model, frame: Rect) -> u64 {
     best
 }
 
-/// Preserve each connected display's workspace. A new screen takes an
-/// unused one. Removing a screen leaves its workspaces reachable by number.
-pub fn Model.attach(mut m: Model) {
-    for i in 0..m.screens.len() {
-        let page = m.screens[i].page
-        if !valid_page(page) || (m.screen(page) ?? i) != i {
-            m.screens[i].page = 0
-        }
-    }
-    for i in 0..m.screens.len() {
-        if m.screens[i].page != 0 { continue }
-        if m.screen(m.session.current).is_none() {
-            m.screens[i].page = m.session.current
-            continue
-        }
-        for page in 1..=WORKSPACES {
-            if m.screen(page).is_none() {
-                m.screens[i].page = page
-                break
-            }
-        }
-    }
-    if m.screen(m.session.current).is_none() {
-        m.session.previous = m.session.current
-        m.session.current = m.screens[0].page
-    }
-}
-
-pub fn Model.activate(mut m: Model, page: u64) {
-    if m.session.current == page || !valid_page(page) { return }
-    let source = m.screen(m.session.current) ?? 0
-    if m.screen(page).is_none() {
-        m.screens[source].page = page
-    }
-    m.session.previous = m.session.current
-    m.session.current = page
-}
-
 pub fn Model.focus(mut m: Model, id: u64) -> bool {
     let .Some(i) = m.index(id) else { return false }
     if m.clients[i].sleeping { return false }
     let page = m.clients[i].page
+    if m.session.current == page && m.focused() != id { remember(mut m) }
     m.activate(page)
+    if m.policy.aero {
+        m.session.serial += 1
+        m.clients[i].recency = m.session.serial
+    }
     if m.desks[page - 1].focused != id {
         m.desks[page - 1].focused = id
         m.desks[page - 1].zoomed = 0
@@ -86,12 +66,13 @@ pub fn Model.focus(mut m: Model, id: u64) -> bool {
 }
 
 pub fn Model.repair(mut m: Model) {
-    for page in 1..=WORKSPACES {
+    for page in 1..=m.desks.len() {
         let focused = m.desks[page - 1].focused
         let first = 0u64
+        let last = 0u64
         let found = for client in m.clients {
             if client.page != page || client.sleeping { continue }
-            if first == 0 { first = client.id }
+            if first == 0 || client.recency > last { first = client.id; last = client.recency }
             if client.id == focused { break true }
         } else { false }
         if !found {
@@ -113,23 +94,28 @@ pub fn Model.indices(m: Model, page: u64, include_floating: bool) -> Vec<u64> {
 }
 
 pub fn Model.arrange(mut m: Model) {
+    normalize_tree(mut m)
     m.repair()
     for si in 0..m.screens.len() {
         let screen = m.screens[si]
+        if !m.has_page(screen.page) { continue }
         let desk = m.desks[screen.page - 1]
         let ids = m.indices(screen.page, false)
-        let tiles = [m.clients[i].clone() for i in ids]
-        let margin = if m.session.smart && ids.len() <= 1 { 0i64 } else { m.session.margin }
-        let box = screen.area.inset(margin)
-        let (plan, effective) = fit(box, desk, tiles, m.session.gap)
-        m.desks[screen.page - 1].effective = effective
-        for i in 0..ids.len() {
-            m.clients[ids[i]].frame = plan[i]
+        let box = work_box(m, screen.area, ids.len() <= 1)
+        let tree = m.policy.aero && tree_style(desk.layout)
+        if tree && plan_group(mut m, screen.page, 0, box, 0) {
+            m.desks[screen.page - 1].effective = desk.layout
+        } else {
+            let tiles = [m.clients[i].clone() for i in ids]
+            let fallback = if tree { Desk { layout: 4, ..desk } } else { desk }
+            let (plan, effective) = fit(box, fallback, tiles, m.session.gap)
+            m.desks[screen.page - 1].effective = effective
+            for i in 0..ids.len() { m.clients[ids[i]].frame = plan[i] }
         }
         for client in mut m.clients {
             if client.page != screen.page || client.sleeping { continue }
             if client.floating { client.frame = client.home.inside(screen.area) }
-            if client.id == desk.zoomed { client.frame = box }
+            if client.id == desk.zoomed { client.frame = if desk.no_outer { screen.area } else { box } }
         }
     }
 }

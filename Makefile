@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 .DEFAULT_GOAL := app
 BLOOD ?= $(if $(wildcard $(HOME)/.blood/bin/blood),$(HOME)/.blood/bin/blood,blood)
-BLOOD_SOURCES := $(wildcard src/*.blood) package.blood
+BLOOD_SOURCES := $(wildcard src/*.blood) package.blood package.lock
 LIBRARY := .build/native/libRaktileBlood.a
 HEADER := .build/native/Raktile.h
 DEBUG_LIBRARY := .build/native/debug/libRaktileBlood.a
@@ -14,6 +14,7 @@ SWIFT_FLAGS := -Xswiftc -warnings-as-errors
 
 setup:
 	./scripts/setup.sh
+	$(BLOOD) pkg fetch --frozen
 
 check:
 	$(BLOOD) check

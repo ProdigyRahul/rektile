@@ -88,7 +88,7 @@ private struct WorkspaceView: View {
                         .help("Your chosen layout returns as soon as the windows fit.")
                 }
                 Spacer()
-                if let binding = controller.settings.shortcuts.first(where: { $0.command == "cycle" }),
+                if let binding = controller.currentShortcuts.first(where: { $0.command == "cycle" }),
                     binding.keys != "off"
                 {
                     Button {
@@ -117,16 +117,22 @@ private struct WorkspaceView: View {
     private var header: some View {
         HStack(spacing: 5) {
             Button {
+                if controller.aero != nil {
+                    controller.openSettings(.shortcuts)
+                    return
+                }
                 proposedName = controller.config.workspaces[Int(model.page) - 1].name
                 editingName = true
             } label: {
                 HStack(spacing: 8) {
                     Text(controller.windowName).font(.system(size: 23, weight: .semibold)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Ink.muted)
+                    Image(systemName: controller.aero == nil ? "chevron.down" : "keyboard").font(
+                        .system(size: 11, weight: .semibold)
+                    )
+                    .foregroundStyle(Ink.muted)
                 }.contentShape(Rectangle())
             }
-            .buttonStyle(.plain).help("Rename workspace")
+            .buttonStyle(.plain).help(controller.aero == nil ? "Rename workspace" : "Review active shortcuts")
             .popover(isPresented: $editingName, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Workspace name").sectionTitle()
@@ -141,6 +147,10 @@ private struct WorkspaceView: View {
                 }.frame(width: 235).padding(16)
             }
             Spacer()
+            if controller.bindingMode != "main" {
+                Button("Leave \(controller.bindingMode) mode") { controller.perform("mode main") }
+                    .buttonStyle(.bordered)
+            }
             SymbolButton(symbol: "magnifyingglass", title: "Quick actions") { controller.perform("palette") }
                 .padding(.trailing, 6)
             SymbolButton(symbol: "arrow.uturn.backward", title: "Undo") { controller.perform("undo") }
@@ -217,6 +227,7 @@ private struct WorkspaceView: View {
     }
 
     private func rename() {
+        guard controller.aero == nil else { return }
         let index = Int(model.page) - 1
         do {
             try controller.editSettings {

@@ -12,12 +12,18 @@ struct Sidebar: View {
             .padding(.horizontal, 12).padding(.top, 47)
             Text("Workspaces").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted)
                 .padding(.horizontal, 12).padding(.top, 28).padding(.bottom, 9)
-            VStack(spacing: 2) {
-                ForEach(1...9, id: \.self) { page in
-                    DeskRow(controller: controller, page: UInt64(page))
+            ScrollViewReader { scroll in
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(controller.engine.pages, id: \.self) { page in
+                            DeskRow(controller: controller, page: page).id(page)
+                        }
+                    }
                 }
+                .scrollIndicators(.hidden)
+                .onChange(of: controller.engine.page) { _, page in scroll.scrollTo(page) }
             }
-            Spacer(minLength: 12)
+            .padding(.bottom, 8)
             footer("keyboard", "Shortcuts", .shortcuts)
             footer("gearshape", "Settings", .general)
         }
@@ -56,7 +62,7 @@ private struct DeskRow: View {
     @State private var targeted = false
 
     private var selected: Bool { controller.section == .workspace && controller.engine.page == page }
-    private var name: String { controller.config.name(for: page) }
+    private var name: String { controller.workspaceTitle(page) }
     private var countLabel: String { windows.count == 1 ? "1 window" : "\(windows.count) windows" }
     private var windows: [Tile] { controller.engine.tiles.filter { $0.page == page && !$0.sleeping } }
 
@@ -69,7 +75,7 @@ private struct DeskRow: View {
                     Image(systemName: "rectangle.dashed").font(.system(size: 14))
                         .foregroundStyle(Ink.quiet).frame(width: 19)
                 } else {
-                    LayoutGlyph(layout: controller.config.workspaces[Int(page) - 1].arrangement)
+                    LayoutGlyph(layout: controller.engine.arrangement(for: page))
                         .foregroundStyle(selected ? Ink.mark : Ink.muted).frame(width: 17, height: 12)
                         .frame(width: 19)
                 }
@@ -82,7 +88,7 @@ private struct DeskRow: View {
                     }
                 }
             }
-            .padding(.horizontal, 10).frame(height: 35)
+            .padding(.horizontal, 10).frame(height: controller.engine.pages.count > 9 ? 32 : 35)
         }
         .buttonStyle(QuietButton(selected: selected || targeted))
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -90,7 +96,7 @@ private struct DeskRow: View {
         .help("\(name), \(countLabel)")
         .dropDestination(for: String.self) { values, _ in
             guard let text = values.first, let source = UInt64(text) else { return false }
-            return controller.perform("place \(source) \(page)")
+            return controller.perform("place \(source) \(controller.engine.key(page))")
         } isTargeted: {
             targeted = $0
         }

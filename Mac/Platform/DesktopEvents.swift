@@ -8,6 +8,7 @@ final class DesktopEvents: NSObject {
     private var observers: [pid_t: AXObserver] = [:]
     private var timer: Timer?
     var change: ((Reason) -> Void)?
+    var hide: ((NSRunningApplication) -> Void)?
 
     func start() {
         stop()
@@ -15,9 +16,12 @@ final class DesktopEvents: NSObject {
         workspace.addObserver(
             self, selector: #selector(activation), name: NSWorkspace.didActivateApplicationNotification,
             object: nil)
+        workspace.addObserver(
+            self, selector: #selector(hidden(_:)), name: NSWorkspace.didHideApplicationNotification, object: nil
+        )
         for name in [
             NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
-            NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification,
+            NSWorkspace.didUnhideApplicationNotification,
             NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didWakeNotification,
         ] {
             workspace.addObserver(self, selector: #selector(structure), name: name, object: nil)
@@ -83,6 +87,13 @@ final class DesktopEvents: NSObject {
         timer?.invalidate()
         timer = nil
         watch([])
+    }
+
+    @objc private func hidden(_ notification: Notification) {
+        if let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication {
+            hide?(app)
+        }
+        change?(.structure)
     }
 
     @objc private func activation() { change?(.focus) }

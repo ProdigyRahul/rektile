@@ -1,0 +1,149 @@
+import Foundation
+import RaktileBlood
+
+enum Keymap: String, CaseIterable, Codable, Identifiable {
+    case raktile, personal, aerospace
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .raktile: "Raktile"
+        case .personal: "My AeroSpace config"
+        case .aerospace: "AeroSpace defaults"
+        }
+    }
+}
+
+struct InputProfile: Codable, Equatable {
+    var keymap: Keymap = .raktile
+    var rectangle = false
+    var snapEdges = false
+}
+
+struct AeroProfile: Decodable, Sendable {
+    struct Pin: Decodable, Sendable {
+        let workspace: String
+        let patterns: [String]
+    }
+    struct Route: Decodable, Sendable {
+        let bundle: String
+        let workspace: String
+        let floating: Bool
+    }
+    let names: [String]
+    let modes: [String]
+    let shortcuts: [Shortcut]
+    let pins: [Pin]
+    let routes: [Route]
+    let inner: Int64
+    let vertical: Int32
+    let left: Int64
+    let right: Int32
+    let top: Int32
+    let bottom: Int32
+    let padding: Int32
+    let orientation: String
+    let root: String
+    let preset: String
+    let mouse: String
+    let unhide: Bool
+    let flatten: Bool
+    let opposite: Bool
+    let watch: Bool
+    let warnings: [String]
+    let aliases: [String: String]
+    let focus_mouse: Bool
+    let on_focus: [String]
+    let on_mode: [String]
+    let on_start: [String]
+
+    var appRules: [AppRule] {
+        routes.compactMap { route in
+            guard !route.bundle.isEmpty else { return nil }
+            return AppRule(
+                bundleID: route.bundle, behavior: route.floating ? .float : .tile,
+                workspace: names.firstIndex(of: route.workspace).map { $0 + 1 })
+        }
+    }
+
+    static func read(_ file: URL) throws -> Self {
+        let input = try FileHandle(forReadingFrom: file)
+        defer { try? input.close() }
+        return try parse(input.read(upToCount: 262_145) ?? Data())
+    }
+
+    static func parse(_ data: Data) throws -> Self {
+        guard data.count <= 262_144 else { throw SettingsError("AeroSpace file exceeds 256 KiB.") }
+        var buffer = [UInt8](repeating: 0, count: 1_048_576)
+        let bytes = [UInt8](data)
+        let capacity = buffer.count
+        let n = rt_aero_profile(bytes, bytes.count, &buffer, capacity)
+        let trap = blood_last_trap_code()
+        guard trap == 0 else { throw EngineError.trap(trap) }
+        guard n != 0, n <= capacity, n >= -capacity else {
+            throw SettingsError("AeroSpace profile is too large to load.")
+        }
+        if n < 0 { throw SettingsError(String(decoding: buffer.prefix(Int(-n)), as: UTF8.self)) }
+        let profile = try JSONDecoder().decode(Self.self, from: Data(buffer.prefix(Int(n))))
+        guard !profile.names.isEmpty, profile.names.count <= 128,
+            profile.shortcuts.allSatisfy({ Chord($0.keys, modal: $0.mode != "main") != nil })
+        else { throw SettingsError("Unsupported keyboard or workspace mapping.") }
+        return profile
+    }
+
+    static func stockURL() throws -> URL {
+        if let file = Bundle.main.url(forResource: "AeroSpace-default", withExtension: "toml") { return file }
+        #if DEBUG
+            let here = URL(fileURLWithPath: #filePath)
+            return here.deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Resources/AeroSpace-default.toml")
+        #else
+            throw SettingsError("Missing bundled AeroSpace defaults.")
+        #endif
+    }
+
+    static func personalURL() throws -> URL {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let config =
+            ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"].flatMap {
+                $0.isEmpty ? nil : URL(fileURLWithPath: $0)
+            } ?? home.appendingPathComponent(".config")
+        let files = [
+            home.appendingPathComponent(".aerospace.toml"),
+            config.appendingPathComponent("aerospace/aerospace.toml"),
+        ]
+        .filter { FileManager.default.fileExists(atPath: $0.path) }
+        guard files.count == 1, let file = files.first else {
+            throw SettingsError(
+                files.isEmpty
+                    ? "No AeroSpace TOML file found."
+                    : "Two AeroSpace TOML files found. Keep only one configuration.")
+        }
+        return file
+    }
+
+    static func load(_ source: Keymap) throws -> Self? {
+        switch source {
+        case .raktile: nil
+        case .aerospace: try read(stockURL())
+        case .personal: try read(personalURL())
+        }
+    }
+}
+
+extension SettingsStore {
+    var profileURL: URL { directory.appendingPathComponent("profile.json") }
+
+    func loadProfile() throws -> InputProfile {
+        guard FileManager.default.fileExists(atPath: profileURL.path) else { return InputProfile() }
+        return try JSONDecoder().decode(InputProfile.self, from: Data(contentsOf: profileURL))
+    }
+
+    func saveProfile(_ profile: InputProfile) throws {
+        try FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try (encoder.encode(profile) + Data([10])).write(to: profileURL, options: .atomic)
+    }
+}

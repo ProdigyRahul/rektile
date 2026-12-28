@@ -127,7 +127,7 @@ private struct Rules: View {
                 }
             }
             Hairline()
-            if controller.config.rules.isEmpty {
+            if controller.effectiveRules.isEmpty {
                 VStack(spacing: 12) {
                     Image(systemName: "macwindow.on.rectangle").font(.system(size: 30)).foregroundStyle(
                         Ink.muted)
@@ -137,8 +137,11 @@ private struct Rules: View {
             } else {
                 ScrollView {
                     VStack(spacing: 6) {
-                        ForEach(controller.config.rules) { rule in
+                        ForEach(controller.effectiveRules) { rule in
+                            let inherited = !controller.config.rules.contains { $0.id == rule.id }
                             RuleRow(controller: controller, rule: rule)
+                                .disabled(inherited)
+                                .help(inherited ? "Defined in your AeroSpace configuration" : rule.bundleID)
                         }
                     }
                 }
@@ -197,7 +200,9 @@ private struct RuleRow: View {
                     })
             ) {
                 Text("Current workspace").tag(0)
-                ForEach(1...9, id: \.self) { Text(controller.config.name(for: UInt64($0))).tag($0) }
+                ForEach(controller.engine.pages, id: \.self) {
+                    Text(controller.workspaceTitle($0)).tag(Int($0))
+                }
             }.labelsHidden().frame(width: 178).disabled(rule.behavior == .ignore)
             SymbolButton(symbol: "trash", title: "Remove rule") {
                 do { try controller.editSettings { $0.rules.removeAll { $0.id == rule.id } } } catch {

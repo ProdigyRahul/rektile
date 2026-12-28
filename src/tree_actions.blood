@@ -1,0 +1,217 @@
+namespace raktile
+
+@derive(Copy)
+priv struct Neighbor {
+    priv parent: u64
+    priv item: Slot
+}
+
+priv fn adjacent(m: Model, index: u64, dir: Direction, wrap: bool) -> Option<Neighbor> {
+    let page = m.clients[index].page
+    let parent = m.clients[index].parent
+    let wrapped: Option<Neighbor> = .None
+    for _ in 0..=m.groups.len() {
+        if horizontal(style_of(m, page, parent)) == axis(dir) {
+            let slots = siblings(m, page, parent)
+            let .Some(at) = slot_for(slots, index) else { return .None }
+            if slots.len() > 1 {
+                let forward = positive(dir)
+                let target = slots[cycle_index(at, slots.len(), forward)]
+                let next = Neighbor { parent, item: target }
+                if (forward && at + 1 < slots.len()) || (!forward && at > 0) {
+                    return .Some(next)
+                }
+                if wrap { wrapped = .Some(next) }
+            }
+        }
+        if parent == 0 { break }
+        parent = parent_of(m, parent)
+    }
+    wrapped
+}
+
+priv fn insert_leaf(mut m: Model, index: u64, parent: u64, at: u64) {
+    let .Some(leaf) = m.clients.try_remove(index) else { return }
+    let shifted = if at > index { at - 1 } else { at }
+    m.clients.insert(shifted, Client { parent, size: 0, ..leaf }) ?? ()
+}
+
+priv fn deep_move(mut m: Model, index: u64, target: Slot, dir: Direction) -> bool {
+    let page = m.clients[index].page
+    let group = target.child
+    let at = target.leader
+    for _ in 0..=m.groups.len() {
+        let parts = siblings(m, page, group)
+        if parts.is_empty() { return false }
+        if horizontal(style_of(m, page, group)) == axis(dir) {
+            insert_leaf(mut m, index, group, parts[0].first)
+            balance_branch(mut m, group, page)
+            return true
+        }
+        let .Some(slot) = slot_for(parts, at) else { return false }
+        let item = parts[slot]
+        if item.child == 0 {
+            insert_leaf(mut m, index, group, item.first + 1)
+            balance_branch(mut m, group, page)
+            return true
+        }
+        group = item.child
+    }
+    false
+}
+
+priv fn join_neighbor(mut m: Model, index: u64, dir: Direction) -> bool {
+    if m.clients[index].floating || m.groups.len() >= MAX_WINDOWS { return false }
+    let .Some(other) = adjacent(m, index, dir, false) else { return false }
+    if other.item.child != 0 { return deep_move(mut m, index, other.item, dir) }
+    let page = m.clients[index].page
+    let target = other.item.first
+    let style = if axis(dir) { 3u64 } else { 2u64 }
+    let id = branch(mut m, page, other.parent, style)
+    m.clients[target].parent = id
+    m.clients[target].size = 0
+    let at = if positive(dir) { target } else { target + 1 }
+    insert_leaf(mut m, index, id, at)
+    balance_branch(mut m, other.parent, page)
+    true
+}
+
+priv fn implicit_move(mut m: Model, index: u64, dir: Direction) -> bool {
+    let page = m.clients[index].page
+    let ids = m.indices(page, false)
+    if ids.len() < 2 || m.groups.len() >= MAX_WINDOWS { return false }
+    let style = if axis(dir) { 2u64 } else { 3u64 }
+    let old = m.desks[page - 1].layout
+    let child_style = if m.policy.opposite && horizontal(old) == axis(dir) { reversed(old) } else { old }
+    let group = branch(mut m, page, 0, child_style)
+    for item in mut m.groups {
+        if item.id != group && item.page == page && item.parent == 0 { item.parent = group }
+    }
+    for client in mut m.clients {
+        if client.page == page && client.parent == 0 && !client.floating { client.parent = group }
+    }
+    let at = if positive(dir) { ids[ids.len() - 1] + 1 } else { ids[0] }
+    insert_leaf(mut m, index, 0, at)
+    m.desks[page - 1].layout = style
+    m.desks[page - 1].automatic = false
+    true
+}
+
+priv fn tree_move(mut m: Model, index: u64, dir: Direction, implicit: bool) -> bool {
+    if m.clients[index].floating { return false }
+    let page = m.clients[index].page
+    let parent = m.clients[index].parent
+    if adjacent(m, index, dir, false) is .Some(other) && other.parent == parent {
+        if other.item.child != 0 { return deep_move(mut m, index, other.item, dir) }
+        m.clients.swap(index, other.item.first)
+        return true
+    }
+    let child = parent
+    for _ in 0..m.groups.len() {
+        if child == 0 { break }
+        let ancestor = parent_of(m, child)
+        if horizontal(style_of(m, page, ancestor)) == axis(dir) {
+            let slots = siblings(m, page, ancestor)
+            let .Some(position) = slot_for(slots, index) else { return false }
+            let current = slots[position]
+            let at = if positive(dir) { current.last + 1 } else { current.first }
+            insert_leaf(mut m, index, ancestor, at)
+            balance_branch(mut m, ancestor, page)
+            return true
+        }
+        child = ancestor
+    }
+    if implicit { return implicit_move(mut m, index, dir) }
+    false
+}
+
+priv fn set_style(mut m: Model, page: u64, parent: u64, style: u64) {
+    let previous = style_of(m, page, parent)
+    if branch_index(m, parent) is .Some(index) {
+        m.groups[index].style = style
+    } else {
+        m.desks[page - 1].automatic = false
+        m.desks[page - 1].layout = style
+    }
+    if horizontal(previous) != horizontal(style) {
+        balance_branch(mut m, parent, page)
+        if m.policy.opposite {
+            let n = m.groups.len()
+            for i in 0..n {
+                let group = m.groups[i]
+                if group.page == page && group.id != parent && belongs(m, group.id, parent) {
+                    m.groups[i].style = reversed(group.style)
+                }
+            }
+        }
+    }
+}
+
+priv fn tree_split(mut m: Model, index: u64, orientation: str) -> bool {
+    if m.policy.normalize || m.clients[index].floating { return false }
+    let page = m.clients[index].page
+    let parent = m.clients[index].parent
+    let across = horizontal(style_of(m, page, parent))
+    let next = if orientation == "opposite" { !across } else { orientation == "horizontal" }
+    let style = if next { 2u64 } else { 3u64 }
+    if siblings(m, page, parent).len() == 1 {
+        set_style(mut m, page, parent, style)
+    } else {
+        let id = branch(mut m, page, parent, style)
+        m.clients[index].parent = id
+    }
+    true
+}
+
+priv fn resize_branch(mut m: Model, index: u64, dimension: str, amount: i64, absolute: bool) -> bool {
+    if m.clients[index].floating { return false }
+    let page = m.clients[index].page
+    let group = m.clients[index].parent
+    let desired: Option<bool> = match dimension {
+        "width" => .Some(true)
+        "height" => .Some(false)
+        _ => .None
+    }
+    for _ in 0..=m.groups.len() {
+        let style = style_of(m, page, group)
+        let across = horizontal(style)
+        let items = siblings(m, page, group)
+        if style < 6 && items.len() > 1 {
+            if desired.is_none() { desired = .Some(if dimension == "smart-opposite" { !across } else { across }) }
+            if desired == .Some(across) {
+                let .Some(selected) = slot_for(items, index) else { return false }
+                let sizes: Vec<i64> = []
+                let available = 0i64
+                let total = 0i64
+                let n = items.len()
+                let gap = gap_for(m, across)
+                for j in 0..n {
+                    let edge = (if j == 0 { 0i64 } else { gap / 2 }) +
+                        (if j + 1 == n { 0i64 } else { gap - gap / 2 })
+                    let old = bounds_of(m, items[j], across) + edge
+                    sizes.push(old)
+                    total += old
+                    if j != selected { available += old - 1 }
+                }
+                let current = sizes[selected]
+                let delta = std.num.clamp(if absolute { amount - current } else { amount }, 1 - current, available)
+                let remaining = delta
+                let count = (n - 1).to_i64()
+                for j in 0..n {
+                    if j == selected {
+                        set_size(mut m, items[j], current + delta)
+                        continue
+                    }
+                    let share = std.num.min(sizes[j] - 1, remaining / count)
+                    set_size(mut m, items[j], sizes[j] - share)
+                    remaining -= share
+                    count -= 1
+                }
+                return total > 0
+            }
+        }
+        if group == 0 { break }
+        group = parent_of(m, group)
+    }
+    false
+}

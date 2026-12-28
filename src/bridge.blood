@@ -9,20 +9,40 @@ pub const UNAVAILABLE: i64 = -3
 pub const CAPACITY: i64 = -4
 
 priv fn valid_state(m: Model) -> bool {
-    if m.screens.is_empty() || m.screens.len() > WORKSPACES || m.desks.len() != WORKSPACES { return false }
+    if m.screens.is_empty() || m.screens.len() > m.desks.len() || m.desks.len() > MAX_DESKS { return false }
     let s = m.session
-    if !valid_page(s.current) || !valid_page(s.previous) || s.gap < 0 || s.gap > 64 ||
-        s.margin < 0 || s.margin > 64 || s.serial > std.u64.MAX - MAX_WINDOWS - 1 { return false }
+    if !m.has_page(s.current) || !m.has_page(s.previous) || s.gap < 0 || s.gap > 4096 ||
+        s.margin < 0 || s.margin > 4096 || s.serial > std.u64.MAX - 4096 { return false }
     let ids: Set<u64> = Set.new()
     for screen in m.screens {
         if !screen.area.valid() || screen.id == 0 || !ids.insert(screen.id) { return false }
     }
     for desk in m.desks {
-        if desk.layout >= LAYOUT_COUNT || desk.ratio < 20 || desk.ratio > 80 || desk.next_axis > 2 { return false }
+        if desk.layout > LAYOUT_COUNT || desk.ratio < 20 || desk.ratio > 80 || desk.next_axis > 2 { return false }
+    }
+    if !m.names.is_empty() && m.names.len() != m.desks.len() { return false }
+    if m.policy.padding < 0 || m.policy.padding > 4096 { return false }
+    let known: Set<u64> = Set.new()
+    for group in m.groups {
+        if !m.has_page(group.page) || !tree_style(group.style) || group.id == 0 || !known.insert(group.id) { return false }
+        if group.size < 0 || group.size > 2000000 || group.id > s.serial { return false }
+        let parent = group.parent
+        let depth = 0u64
+        while parent != 0 {
+            let .Some(i) = branch_index(m, parent) else { return false }
+            if m.groups[i].page != group.page || depth >= 64 { return false }
+            parent = m.groups[i].parent
+            depth += 1
+        }
     }
     let windows: Set<u64> = Set.new()
     for client in m.clients {
-        if !valid_page(client.page) || client.id == 0 || !windows.insert(client.id) ||
+        if client.parent != 0 {
+            let .Some(i) = branch_index(m, client.parent) else { return false }
+            if m.groups[i].page != client.page { return false }
+        }
+        if client.size < 0 || client.size > 2000000 { return false }
+        if !m.has_page(client.page) || client.id == 0 || !windows.insert(client.id) ||
             !client.frame.valid() || !client.home.valid() || client.weight < 20 || client.weight > 500 ||
             !valid_minimum(client.min_width, client.min_height) || client.cut.ratio < 15 || client.cut.ratio > 85 || client.cut.axis > 2 { return false }
     }
@@ -33,10 +53,10 @@ priv fn valid_minimum(w: i32, h: i32) -> bool {
     w >= 0 && w <= 1000000 && h >= 0 && h <= 1000000
 }
 
-priv fn valid_observations(seen: [Observation]) -> bool {
+priv fn valid_observations(seen: [Observation], pages: u64) -> bool {
     let ids: Set<u64> = Set.new()
     for obs in seen {
-        if obs.id == 0 || !ids.insert(obs.id) || !obs.frame.valid() || obs.route > WORKSPACES ||
+        if obs.id == 0 || !ids.insert(obs.id) || !obs.frame.valid() || obs.route > pages ||
             !valid_minimum(obs.min_width, obs.min_height) { return false }
     }
     true
@@ -44,7 +64,7 @@ priv fn valid_observations(seen: [Observation]) -> bool {
 
 @export("rt_validate")
 pub fn validate(input: [u8]) -> bool {
-    if input.len() > 128 { return false }
+    if input.len() > 4096 { return false }
     let text = std.text.from_utf8_slice(input) ?? ""
     parse(text).is_some()
 }
@@ -55,27 +75,42 @@ pub fn validate(input: [u8]) -> bool {
 @export("rt_step")
 pub fn step(
     mut session: Session, mut desks: [Desk], mut screens: [Screen],
-    mut clients: [Client], count: u64, seen: [Observation], active: u64, input: [u8]
+    mut clients: [Client], count: u64, seen: [Observation], active: u64, input: [u8],
+    policy: Policy, mut branches: [Branch], labels: [u8], displays: [u8]
 ) -> i64 {
     if count > clients.len() || count > MAX_WINDOWS || seen.len() > MAX_WINDOWS { return CAPACITY }
-    if desks.len() != WORKSPACES || screens.len() > WORKSPACES { return INVALID_STATE }
-    if input.len() > 128 { return INVALID_COMMAND }
+    if desks.is_empty() || desks.len() > MAX_DESKS || screens.len() > desks.len() { return INVALID_STATE }
+    let used = session.branches.to_u64()
+    if used > MAX_WINDOWS || used > branches.len() || labels.len() > 16384 || displays.len() > 32768 { return INVALID_STATE }
+    let keys = std.text.from_utf8_slice(labels) ?? ""
+    let names = std.text.from_utf8_slice(displays) ?? ""
+    if input.len() > 4096 { return INVALID_COMMAND }
     let model = Model {
         session, desks: std.slice.to_vec(desks), screens: std.slice.to_vec(screens),
-        clients: std.slice.to_vec(clients[0..count])
+        clients: std.slice.to_vec(clients[0..count]), policy,
+        groups: std.slice.to_vec(branches[0..used]),
+        names: if keys.is_empty() { [] } else { keys.split("\n") },
+        monitors: if names.is_empty() { [] } else { names.split("\n") }
     }
     if !valid_state(model) { return INVALID_STATE }
     model.attach()
+    for screen in model.screens { if screen.page == 0 { return INVALID_STATE } }
     if input.is_empty() {
-        if !valid_observations(seen) { return INVALID_STATE }
+        if !valid_observations(seen, model.desks.len()) { return INVALID_STATE }
         model.observe(seen, active)
     } else {
         let text = std.text.from_utf8_slice(input) ?? ""
-        let .Some(cmd) = parse(text) else { return INVALID_COMMAND }
-        if !model.apply(cmd) { return UNAVAILABLE }
+        if !model.command(text) {
+            if parse(text).is_none() && (!policy.aero || !aero_verb(text)) { return INVALID_COMMAND }
+            return UNAVAILABLE
+        }
     }
     if model.clients.len() > clients.len() { return CAPACITY }
+    if model.groups.len() > branches.len() || model.groups.len() > MAX_WINDOWS { return CAPACITY }
+    if !valid_state(model) { return INVALID_STATE }
+    model.session.branches = model.groups.len().to_u32()
     session = model.session
+    let _ = std.slice.copy_from(mut branches, model.groups)
     let _ = std.slice.copy_from(mut desks, model.desks)
     let _ = std.slice.copy_from(mut screens, model.screens)
     for i in 0..model.clients.len() { clients[i] = model.clients[i].clone() }

@@ -50,7 +50,7 @@ priv fn validate_rules(rules: [Rule]) fails { ConfigError } {
         if rule.behavior != "tile" && rule.behavior != "float" && rule.behavior != "ignore" {
             fail .Invalid("Choose tile, float or ignore for $bundle.")
         }
-        if rule.workspace is .Some(n) && (!valid_page(n) || rule.behavior == "ignore") {
+        if rule.workspace is .Some(n) && (n == 0 || n > MAX_DESKS || rule.behavior == "ignore") {
             fail .Invalid("Invalid workspace rule for $bundle.")
         }
     }

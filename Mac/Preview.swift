@@ -31,7 +31,7 @@ struct PreviewDesktop {
         windows.seen.append(
             ObservedWindow(
                 id: id, frame: Frame(x: 160 + offset, y: 124 + offset, w: 840, h: 536),
-                route: page, floating: false, sleeping: false, min_width: 0, min_height: 0))
+                route: page, app: UInt32(id), floating: false, sleeping: false, min_width: 0, min_height: 0))
         windows.active = id
     }
 

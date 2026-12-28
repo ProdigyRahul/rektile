@@ -21,7 +21,10 @@ struct Shortcut: Decodable, Identifiable, Equatable, Sendable {
     let title: String
     let group: String
     let keys: String
-    var id: String { command }
+    var mode = "main"
+    var then: [String] = []
+    var id: String { mode + "/" + command + "/" + keys }
+    var sequence: [String] { [command] + then }
 }
 
 struct Preferences: Codable, Equatable, Sendable {

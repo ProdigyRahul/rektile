@@ -6,7 +6,8 @@ import Testing
 private let display = WorkArea(id: 42, area: Frame(x: 0, y: 0, w: 1440, h: 900), page: 0)
 private let example = (1...3).map {
     ObservedWindow(
-        id: UInt64($0), frame: Frame(x: 50, y: 60, w: 600, h: 500), route: 0, floating: false, sleeping: false,
+        id: UInt64($0), frame: Frame(x: 50, y: 60, w: 600, h: 500), route: 0, app: 0, floating: false,
+        sleeping: false,
         min_width: 0, min_height: 0)
 }
 

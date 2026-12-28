@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import Foundation
 
@@ -108,6 +109,7 @@ actor WindowServer {
         inventory.seen.append(
             ObservedWindow(
                 id: entry.id, frame: Frame(rect), route: UInt64(clamping: rule?.workspace ?? 0),
+                app: UInt32(clamping: owner.pid),
                 floating: rule?.behavior == .float, sleeping: sleeping,
                 min_width: entry.lowerWidth, min_height: entry.lowerHeight))
         inventory.labels[entry.id] = WindowLabel(
@@ -297,6 +299,44 @@ actor WindowServer {
         if !keepIdentities {
             entries.removeAll()
             pendingRecovery = journal.read()
+        }
+        return refused
+    }
+}
+
+extension WindowServer {
+    func performNative(_ command: String, ids: [UInt64], quitLast: Bool) async -> [UInt64] {
+        var refused: [UInt64] = []
+        for id in ids {
+            guard let entry = entries[id], entry.parked == nil, !entry.suspended,
+                let current = entry.element.snapshot(), !current.minimized
+            else {
+                refused.append(id)
+                continue
+            }
+            let didApply: Bool
+            switch command {
+            case "macos-native-minimize":
+                didApply = entry.element.setFlag(kAXMinimizedAttribute, true)
+            case "macos-native-fullscreen":
+                didApply = entry.element.setFlag("AXFullScreen", !current.fullscreen)
+            case "close", "close-all-windows-but-current":
+                if quitLast && AXUIElement.application(entry.owner.pid).windows?.count == 1 {
+                    let pid = entry.owner.pid
+                    didApply = await MainActor.run {
+                        NSRunningApplication(processIdentifier: pid)?.terminate() ?? false
+                    }
+                } else if let button = entry.element.attribute(kAXCloseButtonAttribute),
+                    CFGetTypeID(button) == AXUIElementGetTypeID()
+                {
+                    didApply =
+                        AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString) == .success
+                } else {
+                    didApply = false
+                }
+            default: didApply = false
+            }
+            if !didApply { refused.append(id) }
         }
         return refused
     }

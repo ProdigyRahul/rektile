@@ -1,0 +1,183 @@
+namespace raktile
+
+pub fn Model.monitor_index(m: Model, id: u64) -> Option<u64> {
+    for i in 0..m.screens.len() { if m.screens[i].id == id { return .Some(i) } }
+    .None
+}
+
+priv fn allowed(m: Model, page: u64, monitor: u64) -> bool {
+    if !m.has_page(page) { return false }
+    let desk = m.desks[page - 1]
+    !desk.pinned || desk.owner == m.screens[monitor].id
+}
+
+priv fn spare(m: Model, monitor: u64, ignore: u64) -> Option<u64> {
+    let owner = m.screens[monitor].id
+    for pass in 0..3 {
+        for page in 1..=m.desks.len() {
+            if page == ignore || !allowed(m, page, monitor) || m.screen(page).is_some() { continue }
+            let desk = m.desks[page - 1]
+            if pass == 0 && (!desk.pinned || desk.owner != owner) { continue }
+            if pass == 1 && desk.owner != owner { continue }
+            return .Some(page)
+        }
+    }
+    .None
+}
+
+priv fn display_page(mut m: Model, i: u64, page: u64) {
+    let screen = m.screens[i]
+    m.screens[i].page = page
+    m.desks[page - 1].owner = screen.id
+    if m.desks[page - 1].automatic {
+        let vertical = screen.area.h > screen.area.w
+        let accordion = m.desks[page - 1].layout >= 6
+        m.desks[page - 1].layout = if accordion {
+            if vertical { 7 } else { 6 }
+        } else {
+            if vertical { 3 } else { 2 }
+        }
+    }
+}
+
+/// Restore each display's previous visible page on reconnect when
+/// possible. An unassigned display gets the first compatible free page.
+pub fn Model.attach(mut m: Model) {
+    for i in 0..m.screens.len() {
+        let page = m.screens[i].page
+        if !allowed(m, page, i) || (m.screen(page) ?? i) != i {
+            m.screens[i].page = 0
+        }
+    }
+    for i in 0..m.screens.len() {
+        let page = m.screens[i].page
+        if page != 0 {
+            display_page(mut m, i, page)
+            continue
+        }
+        let current = m.session.current
+        let id = m.screens[i].id
+        let preferred = m.desks[current - 1].owner
+        if m.screen(current).is_none() && allowed(m, current, i) &&
+            (preferred == id || (preferred == 0 && (m.policy.primary == 0 || m.policy.primary == id))) {
+            display_page(mut m, i, current)
+            continue
+        }
+        if spare(m, i, 0) is .Some(next) { display_page(mut m, i, next) }
+    }
+    if m.screen(m.session.current).is_none() {
+        for screen in m.screens {
+            if screen.page != 0 {
+                m.session.previous = m.session.current
+                m.session.current = screen.page
+                break
+            }
+        }
+    }
+}
+
+priv fn remember(mut m: Model) {
+    let before = m.focused()
+    m.session.last_window = before
+    m.session.last_page = m.session.current
+}
+
+pub fn Model.activate(mut m: Model, page: u64) {
+    if m.session.current == page || !m.has_page(page) { return }
+    let source = m.screen(m.session.current) ?? 0
+    let target = m.monitor_index(m.desks[page - 1].owner) ?? source
+    if m.screen(page).is_none() { display_page(mut m, target, page) }
+    remember(mut m)
+    m.session.previous = m.session.current
+    m.session.current = page
+}
+
+pub fn Model.relocate(mut m: Model, page: u64, monitor: u64, focus: bool) -> bool {
+    if !m.has_page(page) || monitor >= m.screens.len() || !allowed(m, page, monitor) { return false }
+    let source = m.screen(page)
+    if source is .Some(index) && index == monitor {
+        if focus { m.activate(page) }
+        return true
+    }
+    let displaced = m.screens[monitor].page
+    if source is .Some(index) {
+        let replacement = if allowed(m, displaced, index) {
+            displaced
+        } else {
+            let .Some(other) = spare(m, index, page) else { return false }
+            other
+        }
+        display_page(mut m, index, replacement)
+    }
+    display_page(mut m, monitor, page)
+    if focus || m.screen(m.session.current).is_none() { m.activate(page) }
+    true
+}
+
+priv fn opposite_direction(dir: Direction) -> Direction {
+    match dir { .Left => .Right, .Right => .Left, .Up => .Down, .Down => .Up }
+}
+
+priv fn screen_neighbor(m: Model, from: u64, dir: Direction, wrap: bool) -> Option<u64> {
+    let area = m.screens[from].area
+    let best: Option<u64> = .None
+    let closest = std.i64.MAX
+    let edge: Option<u64> = .None
+    let furthest = -1i64
+    for i in 0..m.screens.len() {
+        if i == from { continue }
+        let candidate = m.screens[i].area
+        if area.score(candidate, dir) is .Some(score) && score < closest {
+            closest = score
+            best = .Some(i)
+        }
+        if area.score(candidate, opposite_direction(dir)) is .Some(score) && score > furthest {
+            furthest = score
+            edge = .Some(i)
+        }
+    }
+    if best.is_none() && wrap { edge } else { best }
+}
+
+priv fn screen_target(m: Model, from: u64, target: str, wrap: bool) -> Option<u64> {
+    if direction(target) is .Some(dir) { return screen_neighbor(m, from, dir, wrap) }
+    let count = m.screens.len()
+    if target == "next" || target == "prev" {
+        let next = target == "next"
+        if !wrap && ((next && from + 1 == count) || (!next && from == 0)) { return .None }
+        return .Some(cycle_index(from, count, next))
+    }
+    if target == "main" { return .Some(m.monitor_index(m.policy.primary) ?? 0) }
+    if target == "built-in" { return m.monitor_index(m.policy.builtin) }
+    if target == "secondary" && count == 2 {
+        let primary = m.monitor_index(m.policy.primary) ?? 0
+        return .Some(1 - primary)
+    }
+    let number = std.num.parse_u64(target) ?? 0
+    if number > 0 && number <= count { return .Some(number - 1) }
+    let search = std.text.lower(target)
+    for i in 0..m.monitors.len() {
+        if i < count && std.text.lower(m.monitors[i]).contains(search) { return .Some(i) }
+    }
+    .None
+}
+
+priv fn page_cycle(m: Model, page: u64, forward: bool, wrap: bool) -> Option<u64> {
+    let i = m.screen(page) ?? 0
+    let monitor = m.screens[i].id
+    let ordered: Vec<str> = []
+    for n in 1..=m.desks.len() {
+        let desk = m.desks[n - 1]
+        if desk.owner != 0 && desk.owner != monitor { continue }
+        if desk.owner == 0 && m.policy.primary != 0 && monitor != m.policy.primary { continue }
+        if !m.names.is_empty() { ordered.push(m.names[n - 1].clone()) }
+        else { ordered.push("$n") }
+    }
+    ordered.sort()
+    let key = if m.names.is_empty() { "$page" } else { m.names[page - 1].clone() }
+    let at = ordered.index_of(key) ?? ordered.len()
+    if at == ordered.len() { return .None }
+    if !wrap && ((forward && at + 1 == ordered.len()) || (!forward && at == 0)) { return .None }
+    let next = cycle_index(at, ordered.len(), forward)
+    m.page_number(ordered[next])
+}

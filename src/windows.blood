@@ -29,7 +29,14 @@ priv fn admit(mut m: Model, move client: Client) {
     let desk = m.desks[client.page - 1]
     let is_tree = Layout.from_code(desk.layout) is .Split
     let cut = next_cut(mut m, if is_tree { desk.next_axis } else { 0 })
-    let item = Client { weight: 100, cut, ..client }
+    let item = Client { weight: 100, parent: 0, size: 0, cut, ..client }
+    if m.policy.aero && tree_style(desk.layout) && !item.floating {
+        if m.index(desk.focused) is .Some(i) && !m.clients[i].floating {
+            item.parent = m.clients[i].parent
+            m.clients.insert(i + 1, move item) ?? ()
+            return
+        }
+    }
     if is_tree && !item.floating {
         if m.index(desk.focused) is .Some(i) && !m.clients[i].floating {
             m.clients.insert(i + 1, move item) ?? ()
@@ -60,13 +67,16 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
         m.clients[pos].sleeping = obs.sleeping
         m.clients[pos].min_width = obs.min_width
         m.clients[pos].min_height = obs.min_height
+        m.clients[pos].app = obs.app
     }
     for obs in seen {
         if !known.contains(obs.id) || obs.sleeping { continue }
         let natural = m.screens[m.closest(obs.frame)].page
-        let page = if valid_page(obs.route) { obs.route } else { natural }
+        let page = if m.has_page(obs.route) { obs.route } else { natural }
+        let floating = if m.session.pending == 0 { obs.floating } else { m.session.pending == 2 }
+        m.session.pending = 0
         admit(mut m, Client {
-            id: obs.id, page, frame: obs.frame, home: obs.frame, floating: obs.floating,
+            id: obs.id, app: obs.app, page, frame: obs.frame, home: obs.frame, floating,
             min_width: obs.min_width, min_height: obs.min_height
         })
     }
@@ -80,7 +90,7 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
 
 pub fn Model.transfer(mut m: Model, id: u64, page: u64, follow: bool) -> bool {
     let .Some(i) = m.index(id) else { return false }
-    if !valid_page(page) || m.clients[i].sleeping { return false }
+    if !m.has_page(page) || m.clients[i].sleeping { return false }
     if m.clients[i].page == page { return true }
     let client = detach(mut m, i)
     admit(mut m, Client { page, ..client })
@@ -110,10 +120,14 @@ pub fn Model.exchange(mut m: Model, source: u64, target: u64) -> bool {
     let b = m.clients[j].clone()
     if a.page != b.page || a.floating || b.floating || a.sleeping || b.sleeping { return false }
     m.clients[i].id = b.id
+    m.clients[i].app = b.app
+    m.clients[i].recency = b.recency
     m.clients[i].home = b.home
     m.clients[i].min_width = b.min_width
     m.clients[i].min_height = b.min_height
     m.clients[j].id = a.id
+    m.clients[j].app = a.app
+    m.clients[j].recency = a.recency
     m.clients[j].home = a.home
     m.clients[j].min_width = a.min_width
     m.clients[j].min_height = a.min_height

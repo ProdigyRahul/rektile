@@ -9,6 +9,8 @@ pub struct Binding {
 
 @derive(std.Json, Eq, Show)
 pub struct Shortcut {
+    pub mode: str = "main"
+    pub then: Vec<str> = []
     pub command: str
     pub title: str
     pub group: str
@@ -66,7 +68,18 @@ priv fn valid_key(key: str) -> bool {
         let c = key.byte(0)
         return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
     }
+    if key.starts_with("f") {
+        let n = std.num.parse_u64(key[1..key.len()]) ?? 0
+        return n >= 1 && n <= 20 && key == "f$n"
+    }
+    if key.starts_with("keypad") && key.len() == 7 {
+        let n = key.byte(6)
+        return n >= '0' && n <= '9'
+    }
     match key {
+        "backspace" | "forwarddelete" | "pageup" | "pagedown" | "home" | "end" | "sectionsign" |
+        "keypadclear" | "keypaddecimalmark" | "keypaddivide" | "keypadenter" | "keypadequal" |
+        "keypadminus" | "keypadmultiply" | "keypadplus" |
         "up" | "down" | "right" | "left" | "escape" | "tab" | "space" | "return" |
         "minus" | "equal" | "backslash" | "slash" | "leftbracket" | "rightbracket" |
         "period" | "comma" | "semicolon" | "quote" | "grave" => true
