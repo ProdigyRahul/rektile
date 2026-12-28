@@ -158,8 +158,17 @@ extension AccessibilityTests {
         let display = try #require(Display.connected().first)
         let visible = display.usable.insetBy(dx: 40, dy: 60)
         let area = Display(id: display.id, name: "Test", bounds: display.bounds, usable: visible)
+        var screenReads = 0
+        var appReads = 0
         let desktop = DesktopSource(
-            displays: { [area] }, applications: { [info] }, frontmost: { nil }, activate: { _ in })
+            displays: {
+                screenReads += 1
+                return [area]
+            },
+            applications: {
+                appReads += 1
+                return [info]
+            }, frontmost: { nil }, activate: { _ in })
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = SettingsStore(directory: directory)
@@ -212,6 +221,26 @@ extension AccessibilityTests {
         await controller.writeTask?.value
         #expect(controller.engine.selected == sentID)
         #expect(controller.engine.visibleTiles.count == 1)
+        // Isolate the scan coalescer from additional OS notifications.
+        controller.events.stop()
+        controller.scheduleScan(.structure, immediately: true)
+        await controller.refreshTask?.value
+        await controller.writeTask?.value
+        let counts = (screenReads, appReads)
+        for _ in 0..<12 { controller.scheduleScan(.frame) }
+        await controller.refreshTask?.value
+        await controller.writeTask?.value
+        #expect(screenReads == counts.0 && appReads == counts.1)
+        controller.scheduleScan(.screens)
+        controller.scheduleScan(.frame)
+        await controller.refreshTask?.value
+        await controller.writeTask?.value
+        #expect(screenReads == counts.0 + 1 && appReads == counts.1 + 1)
+        // A late placement cannot undo a pause or restore.
+        for _ in 0..<12 {
+            try controller.dispatch("workspace 1", activate: false)
+            try controller.dispatch("workspace 2", activate: false)
+        }
         controller.pause()
         try await eventually { !controller.busy }
         await controller.shutDown()

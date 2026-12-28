@@ -75,6 +75,8 @@ final class Controller {
     @ObservationIgnored var revision: UInt64 = 0
     @ObservationIgnored var suppressFocusUntil: TimeInterval = 0
     @ObservationIgnored var wantsFocus = false
+    @ObservationIgnored var refreshInventory = true
+    @ObservationIgnored var knownApps: [ApplicationInfo] = []
     @ObservationIgnored var isDragging = false
     var changingValue = false
     @ObservationIgnored var savedConfig: Preferences
@@ -342,6 +344,8 @@ final class Controller {
         bindingMode = "main"
         conflicts = []
         wantsFocus = false
+        refreshInventory = true
+        knownApps = []
         permissionTask?.cancel()
         refreshTask?.cancel()
         writeTask?.cancel()

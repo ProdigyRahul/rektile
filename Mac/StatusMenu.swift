@@ -5,6 +5,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let manager: Controller
     private let menu = NSMenu()
+    private var displayedTitle: String?
+    private var displayedTip: String?
 
     init(manager: Controller) {
         self.manager = manager
@@ -21,6 +23,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         mark.isTemplate = true
         status.button?.image = mark
         status.button?.imagePosition = .imageLeading
+        status.button?.setAccessibilityLabel("Raktile")
         menu.delegate = self
         status.menu = menu
         refresh()
@@ -28,9 +31,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     func refresh() {
         let label = manager.bindingMode == "main" ? manager.workspaceKey : manager.bindingMode.capitalized
-        status.button?.title = manager.isLive ? " " + String(label.prefix(12)) : ""
-        status.button?.toolTip = manager.isLive ? "Raktile • \(manager.windowName)" : "Raktile"
-        status.button?.setAccessibilityLabel("Raktile")
+        let title = manager.isLive ? " " + String(label.prefix(12)) : ""
+        let tip = manager.isLive ? "Raktile • \(manager.windowName)" : "Raktile"
+        if displayedTitle != title {
+            status.button?.title = title
+            displayedTitle = title
+        }
+        if displayedTip != tip {
+            status.button?.toolTip = tip
+            displayedTip = tip
+        }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {

@@ -4,6 +4,9 @@ extension Controller {
     func scheduleScan(_ reason: DesktopEvents.Reason, immediately: Bool = false) {
         guard isLive else { return }
         if reason == .periodic { refreshProfileIfNeeded() }
+        if immediately || reason == .structure || reason == .screens || reason == .periodic {
+            refreshInventory = true
+        }
         let now = ProcessInfo.processInfo.systemUptime
         if reason == .focus && now >= suppressFocusUntil { wantsFocus = true }
         if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 {
@@ -30,15 +33,23 @@ extension Controller {
             notify("Accessibility access was removed. Re-enable it to manage windows.")
             return
         }
-        let screens = desktop.displays()
+        // Screen and application topology change on explicit notifications.
+        // Coalescing a later frame event must not discard a pending refresh.
+        let full = refreshInventory || displays.isEmpty
+        let screens = full ? desktop.displays() : displays
         guard !screens.isEmpty else { return }
-        let apps = desktop.applications()
         let frontmost = desktop.frontmost()
+        let refreshApps =
+            full
+            || (frontmost.map { pid in
+                pid != getpid() && !knownApps.contains(where: { $0.pid == pid })
+            } ?? false)
+        let apps = refreshApps ? desktop.applications() : knownApps
         let currentRevision = revision
-        events.watch(
-            apps.filter { app in
-                !effectiveRules.contains { $0.bundleID == app.bundleID && $0.behavior == .ignore }
-            })
+        if refreshApps {
+            let ignored = Set(config.rules.filter { $0.behavior == .ignore }.map(\.bundleID))
+            events.watch(apps.filter { !ignored.contains($0.bundleID) })
+        }
         let result = await server.scan(
             apps: apps, frontmost: frontmost,
             rules: config.rules.filter { ($0.workspace ?? 0) <= engine.names.count })
@@ -51,7 +62,7 @@ extension Controller {
             let prior = engine
             let activeID = (wantsFocus || isDragging) ? result.active : 0
             wantsFocus = false
-            engine.assign(screens, pins: aero?.pins ?? [])
+            if full { engine.assign(screens, pins: aero?.pins ?? []) }
             let ordered = aero == nil ? screens : screens.sortedForTiling
             var observed = result.seen
             var drop: EdgeTarget?
@@ -68,10 +79,12 @@ extension Controller {
             let areas = ordered.map(\.workArea)
             try routeNewWindows(&observed, labels: result.labels, areas: areas, screens: screens)
             try engine.observe(observed, areas: areas, active: activeID)
-            labels = result.labels
-            nativeFocus = result.nativeFocus
-            fullscreen = result.fullscreen
-            displays = screens
+            if labels != result.labels { labels = result.labels }
+            if nativeFocus != result.nativeFocus { nativeFocus = result.nativeFocus }
+            if fullscreen != result.fullscreen { fullscreen = result.fullscreen }
+            if refreshApps { knownApps = apps }
+            if full { displays = screens }
+            refreshInventory = false
             history.invalidateIfNeeded(prior, engine)
             if isDragging {
                 isDragging = false
@@ -136,23 +149,29 @@ extension Controller {
         writeTask?.cancel()
         let model = engine
         let screens = displays
-        writeTask = Task { [weak self] in
-            guard let self, self.isLive, !Task.isCancelled else { return }
-            let report = await self.server.apply(model, displays: screens, focus: focus)
-            guard self.isLive, !Task.isCancelled else { return }
-            if report.recoveryError {
-                self.pause()
-                self.notify("Tiling paused. Raktile couldn’t save window recovery data.")
-                return
-            }
-            if report.limitsChanged { self.scheduleScan(.structure) }
-            if !report.refused.isEmpty {
-                self.notify("Couldn’t arrange \(report.refused.sorted().joined(separator: ", ")).")
-            }
-            if let pid = report.focusPID {
-                self.desktop.activate(pid)
-            }
+        // Send the immutable transaction straight to the serial AX actor.
+        // Waiting for a second main run-loop turn here also waits behind
+        // menu bar rendering, which is independent of placing a window.
+        let server = self.server
+        writeTask = Task.detached(priority: .userInitiated) { [weak self] in
+            guard !Task.isCancelled else { return }
+            let report = await server.apply(model, displays: screens, focus: focus)
+            if !Task.isCancelled { await self?.finishPlacement(report) }
         }
+    }
+
+    private func finishPlacement(_ report: WindowServer.Report) {
+        guard isLive, !Task.isCancelled else { return }
+        if report.recoveryError {
+            pause()
+            notify("Tiling paused. Raktile couldn’t save window recovery data.")
+            return
+        }
+        if report.limitsChanged { scheduleScan(.structure) }
+        if !report.refused.isEmpty {
+            notify("Couldn’t arrange \(report.refused.sorted().joined(separator: ", ")).")
+        }
+        if let pid = report.focusPID { desktop.activate(pid) }
     }
 
     func captureSettings() {

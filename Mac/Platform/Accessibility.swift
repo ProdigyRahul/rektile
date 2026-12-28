@@ -100,11 +100,15 @@ extension AXUIElement {
     @discardableResult func place(_ target: CGRect, from actual: CGRect) -> Bool {
         if target.approximatelyEquals(actual) { return true }
         let changingSize = abs(actual.width - target.width) > 1 || abs(actual.height - target.height) > 1
+        var sized = !changingSize
         if changingSize && (actual.width > target.width || actual.height > target.height) {
-            resize(CGSize(width: min(actual.width, target.width), height: min(actual.height, target.height)))
+            let intermediate = CGSize(
+                width: min(actual.width, target.width), height: min(actual.height, target.height))
+            let shrunk = resize(intermediate)
+            sized = shrunk && intermediate == target.size
         }
-        let moved = position(target.origin)
-        let sized = !changingSize || resize(target.size)
+        let moved = target.origin == actual.origin || position(target.origin)
+        if !sized { sized = resize(target.size) }
         return moved && sized
     }
 

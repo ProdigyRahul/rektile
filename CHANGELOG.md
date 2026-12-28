@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.1 · 28 December 2026
+
+- Submit frame changes to the serial Accessibility worker without waiting for menu rendering.
+- Keep application and display information during frame-only updates. Refresh after topology changes, wake and recovery scans.
+- Avoid redundant menu updates and duplicate resize calls. Exercise rapid switches, cancellation and restoration on disposable windows.
+
 ## 0.4.0 · 28 December 2026
 
 - Add the optional Omarchy for Mac profile with 119 keys, modifier drags, nested splits, a scrolling strip, pinning, scratchpad and groups.

@@ -64,7 +64,11 @@ final class ActionSearch {
         let actions = controller.input.includesSnapKeys ? shortcuts : shortcuts + controller.snapLayer.items
         for item in actions {
             let action = item.command
-            if action.hasPrefix("layout ") || action == "palette" { continue }
+            if action == "palette"
+                || (action.hasPrefix("layout ") && choices.contains(where: { $0.command == action }))
+            {
+                continue
+            }
             if (action == "pause" && !controller.isLive) || (action == "undo" && !controller.history.canUndo)
                 || (action == "redo" && !controller.history.canRedo)
             {
