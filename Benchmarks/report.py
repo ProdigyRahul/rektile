@@ -173,6 +173,30 @@ def write_csv(path, rows):
         writer.writerows(rounded(row) for row in rows)
 
 
+
+def microbenchmarks(paths):
+    """Keep engine timings and UI work distinct from the end-to-end experiment."""
+    results = []
+    for path in paths:
+        version = path.stem
+        engine = path.with_name("blood-" + version + ".txt")
+        if engine.is_file():
+            for line in engine.read_text().splitlines():
+                if not line.startswith("raktile.bench_"):
+                    continue
+                case, p50, p95, peak, unit = line.split()
+                results.append({"release": version, "source": engine.name, "boundary": "Blood only",
+                                "case": case.removeprefix("raktile.bench_"), "median_ns": float(p50),
+                                "p95_ns": float(p95), "checksum": ""})
+        controls = path.with_name("interaction-" + version + ".json")
+        if controls.is_file():
+            for result in json.loads(controls.read_text()):
+                values = result["nanoseconds"]
+                results.append({"release": version, "source": controls.name, "boundary": "Swift release",
+                                "case": result["case"], "median_ns": MEDIAN(values),
+                                "p95_ns": percentile(values, .95), "checksum": result["checksum"]})
+    return results
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("measurements", nargs="+", type=Path)
@@ -184,6 +208,10 @@ def main():
         data = verify(path)
         version = data["versions"]["Raktile"]
         results = summary(data)
+        for result in results:
+            result["source"] = path.name
+            result["gate_idle"] = data["hostIdleFraction"]
+            result["startup_ms"] = data["launchToReadyNs"] / 1e6 if result["app"] == "Raktile" else None
         totals.extend(results)
         for row in results:
             print(f"{version} {row['app']:7} {row['scope']:4} · {row['successes']} ok, "
@@ -198,7 +226,7 @@ def main():
             for product in PRODUCTS:
                 timings = samples(data, product, name)
                 rows = [r for r in data["trials"] if r["round"] >= 0 and r["app"] == product and r["name"] == name]
-                detail.append({"release": version, "app": product, "name": name,
+                detail.append({"source": path.name, "release": version, "app": product, "name": name,
                                "successes": len(timings), "failures": len(rows)-len(timings),
                                "exact": sum(t["maxPointError"] == 0 for t in rows),
                                "max_error": max(t["maxPointError"] for t in rows),
@@ -208,6 +236,9 @@ def main():
         options.out.mkdir(parents=True, exist_ok=True)
         write_csv(options.out / "summary.csv", totals)
         write_csv(options.out / "placements.csv", detail)
+        supplemental = microbenchmarks(options.measurements)
+        if supplemental:
+            write_csv(options.out / "microbenchmarks.csv", supplemental)
 
 
 if __name__ == "__main__":

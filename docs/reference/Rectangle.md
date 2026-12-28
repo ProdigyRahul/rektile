@@ -23,6 +23,8 @@ Raktile has its own repeat cycles, constrained window handling and rounding to l
 
 ## Feature inventory beyond shortcut actions
 
+The [preference index](Rectangle-preferences.md) maps all 129 declared settings and state fields to their closest equivalents.
+
 The [preference definitions](https://github.com/rxhanson/Rectangle/blob/v2.0.7/Rectangle/Config/Defaults.swift) and [hidden settings reference](https://github.com/rxhanson/Rectangle/blob/v2.0.7/TerminalCommands.md) also include the controls below. These are upstream capabilities. Raktile’s support is listed separately. It does not read or modify Rectangle preferences.
 
 | Area | Rectangle capabilities | Raktile coverage |
