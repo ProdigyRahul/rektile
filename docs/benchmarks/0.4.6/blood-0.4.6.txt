@@ -1,0 +1,11 @@
+name                              median ns/iter  p95 ns/iter  peak RSS
+-----------------------------------------------------------------------
+raktile.bench_custom_frame_1               175.6        178.0   1.8 MiB
+raktile.bench_focus_12                     55.01        56.34   1.8 MiB
+raktile.bench_follow_12                    211.2        217.3   1.8 MiB
+raktile.bench_halves_12                    298.4        306.7   1.9 MiB
+raktile.bench_layout_cycle_12              278.9        284.9   1.8 MiB
+raktile.bench_named_workspace_12           171.4        175.3   1.8 MiB
+raktile.bench_nested_focus_12              147.9        149.6   1.9 MiB
+raktile.bench_reconcile_32                 748.9        751.7   1.9 MiB
+bench: 8 benchmarks (-O3)

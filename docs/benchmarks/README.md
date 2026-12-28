@@ -1,5 +1,7 @@
 # Window management on Apple M4 Pro
 
+The [0.4.6 report](0.4.6/README.md) covers keyboard transfers, real window focus, recovery checks and a new paired Raycast comparison. The original 0.4.0–0.4.5 series follows below.
+
 28 December 2026 · macOS 26.7.4 · Apple Silicon · 14 CPU cores · 24 GiB RAM · 1,728 × 996 usable points at 2×
 
 Raktile 0.4.5 and the installed Raycast 2.18.1.0 placed the same disposable AppKit window using temporary custom links. There were 20 repetitions of 12 placements per app, alternating which product went first. The two warm-up calls are excluded. See the [test protocol](../../Benchmarks/README.md), [feature comparison](../reference/Raycast.md) and [raw observations](raw/0.4.5.json).

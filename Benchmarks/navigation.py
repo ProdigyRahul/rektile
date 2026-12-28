@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import random
 import re
 import statistics
 import subprocess
@@ -69,6 +70,23 @@ def validate(data):
             raise ValueError("Invalid duration")
 
 
+def paired_summary(trials, action):
+    """Resample whole pairs so actions within a run stay together."""
+    durations = {}
+    for trial in trials:
+        series = trial["ns"]
+        values = series[action] if action != "all" else [v for group in series.values() for v in group]
+        durations.setdefault(trial["pair"], {})[trial["build"]] = statistics.median(values) / 1e6
+    deltas = [pair["candidate"] - pair["control"] for pair in durations.values()]
+    rng = random.Random(42004)
+    samples = [statistics.median(rng.choices(deltas, k=len(deltas))) for _ in range(4000)]
+    return {
+        "faster_pairs": sum(delta < 0 for delta in deltas),
+        "median_delta_ms": statistics.median(deltas),
+        "interval_ms": [percentile(samples, q) for q in (0.025, 0.975)],
+    }
+
+
 def summary(data):
     validate(data)
     result = []
@@ -80,7 +98,7 @@ def summary(data):
                        if key == action or action == "all" for value in group[key]]
             by_build[build] = {"count": len(samples), "median_ms": statistics.median(samples),
                                "p95_ms": percentile(samples, 0.95)}
-        result.append({"action": action, **by_build})
+        result.append({"action": action, **by_build, "paired": paired_summary(data["trials"], action)})
     return result
 
 

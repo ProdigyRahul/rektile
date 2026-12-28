@@ -132,8 +132,8 @@ struct NavigationTests {
         return suite
     }
 
-    /// Explicit local conflict check. Register one chord at a time, with no
-    /// action handler, and release it immediately. No key events are sent.
+    /// One reservation at a time. The local handler checks identity only.
+    /// No commands run and no keystrokes are sent to the system.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["RAKTILE_CHECK_REGISTRATION"] == "1"))
     func carbonCanReserveEachBinding() throws {
         _ = NSApplication.shared
@@ -141,14 +141,23 @@ struct NavigationTests {
         let registry = Hotkeys()
         defer { registry.stop() }
         var checked = 0
+        var received: Shortcut?
+        registry.onBinding = { received = $0 }
         for shortcut in profile.shortcuts where shortcut.keys != "off" {
+            received = nil
             let failed = registry.replace([shortcut])
+            try #require(failed.isEmpty, "Unavailable binding in \(shortcut.mode) mode: \(shortcut.keys)")
+            if checked > 0 {
+                _ = try routeLocalHotkey(UInt32(checked))
+                try #require(received == nil)
+            }
+            let status = try routeLocalHotkey(UInt32(checked + 1))
             registry.stop()
-            #expect(failed.isEmpty, "Unavailable binding in \(shortcut.mode) mode: \(shortcut.keys)")
+            try #require(status == noErr && received == shortcut)
             checked += 1
         }
         try #require(checked == profile.shortcuts.count)
-        print("Checked \(checked) individual Carbon registrations.")
+        print("Checked \(checked) individual Carbon registrations and event routes.")
     }
 
     @Test func allOtherBindingsHaveTheirExpectedEffects() throws {

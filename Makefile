@@ -89,7 +89,7 @@ test-ax: native cli .build/fixture
 
 # Opt in only on a Mac with the documented three-mode navigation profile.
 test-navigation: native cli .build/fixture
-	RAKTILE_VERIFY_NAVIGATION=1 RAKTILE_CHECK_PERSONAL=1 RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" $(SWIFT_NATIVE) debug test --no-parallel --filter 'NavigationTests|localProfileReplay|personalWorkspaceTransfers'
+	RAKTILE_VERIFY_NAVIGATION=1 RAKTILE_CHECK_PERSONAL=1 RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" $(SWIFT_NATIVE) debug test --no-parallel --filter 'NavigationTests|localProfileReplay|personalWorkspaceTransfers|twoApplicationTransfers|nativeModeShortcuts'
 
 bench-navigation:
 	python3 -B Benchmarks/navigation.py

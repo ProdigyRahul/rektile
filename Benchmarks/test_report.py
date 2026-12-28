@@ -19,7 +19,11 @@ class ProtocolTests(unittest.TestCase):
 
     def test_raw_pairs_and_counts(self):
         files = list(self.folder.glob("raw/0.4.*.json")) + list(self.folder.glob("repeat*/*.json"))
-        self.assertGreaterEqual(len(files), 6)
+        current = self.folder / "0.4.6"
+        repeats = list(current.glob("repeats/*.json"))
+        self.assertEqual(len(repeats), 4)
+        files.extend([current / "0.4.6.json", *repeats])
+        self.assertGreaterEqual(len(files), 11)
         for path in files:
             with self.subTest(path=path.name):
                 data = report.verify(path)

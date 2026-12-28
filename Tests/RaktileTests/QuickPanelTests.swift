@@ -59,6 +59,25 @@ struct QuickPanelTests {
     }
 }
 
+/// Create a Carbon notification addressed only to the test application's
+/// event target. This never posts keyboard input to the system.
+@MainActor
+func routeLocalHotkey(_ token: UInt32) throws -> OSStatus {
+    var ref: EventRef?
+    let status = CreateEvent(
+        nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed),
+        GetCurrentEventTime(), EventAttributes(kEventAttributeNone), &ref)
+    try #require(status == noErr)
+    let event = try #require(ref)
+    defer { ReleaseEvent(event) }
+    var id = EventHotKeyID(signature: 0x524B_544C, id: token)
+    let set = SetEventParameter(
+        event, EventParamName(kEventParamDirectObject),
+        EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size, &id)
+    try #require(set == noErr)
+    return SendEventToEventTarget(event, GetApplicationEventTarget())
+}
+
 extension QuickPanelTests {
     @Test func registeredCarbonEventRoutesOnlyToTheMatchingAction() throws {
         _ = NSApplication.shared
@@ -71,30 +90,20 @@ extension QuickPanelTests {
         let conflicts = hotkeys.replace([key])
         try #require(conflicts.isEmpty)
 
-        var ref: EventRef?
-        let status = CreateEvent(
-            nil, OSType(kEventClassKeyboard), UInt32(kEventHotKeyPressed),
-            GetCurrentEventTime(), EventAttributes(kEventAttributeNone), &ref)
-        try #require(status == noErr)
-        let event = try #require(ref)
-        defer { ReleaseEvent(event) }
-        var id = EventHotKeyID(signature: 0x524B_544C, id: 1)
-        let set = SetEventParameter(
-            event, EventParamName(kEventParamDirectObject),
-            EventParamType(typeEventHotKeyID), MemoryLayout<EventHotKeyID>.size, &id)
-        try #require(set == noErr)
-        // Dispatch directly inside this test process, never system-wide.
-        #expect(SendEventToEventTarget(event, GetApplicationEventTarget()) == noErr)
+        let delivered = try routeLocalHotkey(1)
+        #expect(delivered == noErr)
         #expect(received == ["palette"])
         // A late event from a previous mode must never trigger the action
         // occupying that position in the new mode.
         let replacement = Shortcut(command: "balance-sizes", title: "Balance", group: "Raktile", keys: key.keys)
         try #require(hotkeys.replace([replacement]).isEmpty)
-        _ = SendEventToEventTarget(event, GetApplicationEventTarget())
+        _ = try routeLocalHotkey(1)
         #expect(received == ["palette"])
+        _ = try routeLocalHotkey(2)
+        #expect(received == ["palette", "balance-sizes"])
         hotkeys.stop()
-        _ = SendEventToEventTarget(event, GetApplicationEventTarget())
-        #expect(received == ["palette"])
+        _ = try routeLocalHotkey(2)
+        #expect(received == ["palette", "balance-sizes"])
     }
 }
 

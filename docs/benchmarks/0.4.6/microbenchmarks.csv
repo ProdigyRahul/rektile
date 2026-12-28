@@ -1,0 +1,17 @@
+release,source,boundary,case,median_ns,p95_ns,checksum
+0.4.6,blood-0.4.6.txt,Blood only,custom_frame_1,175.6,178.0,
+0.4.6,blood-0.4.6.txt,Blood only,focus_12,55.01,56.34,
+0.4.6,blood-0.4.6.txt,Blood only,follow_12,211.2,217.3,
+0.4.6,blood-0.4.6.txt,Blood only,halves_12,298.4,306.7,
+0.4.6,blood-0.4.6.txt,Blood only,layout_cycle_12,278.9,284.9,
+0.4.6,blood-0.4.6.txt,Blood only,named_workspace_12,171.4,175.3,
+0.4.6,blood-0.4.6.txt,Blood only,nested_focus_12,147.9,149.6,
+0.4.6,blood-0.4.6.txt,Blood only,reconcile_32,748.9,751.7,
+0.4.6,interaction-0.4.6.json,Swift release,build-actions,79545,99435.0,90100
+0.4.6,interaction-0.4.6.json,Swift release,filter-seven-prefixes,1493958,1542453.5,68000
+0.4.6,interaction-0.4.6.json,Swift release,open-and-layout-panel,10739125,16455542.0,12720
+0.4.6,interaction-0.4.6.json,Swift release,invoke-focus,2680,2885.0,6800
+0.4.6,interaction-0.4.6.json,Swift release,bridge-follow,1383,1429.5,6800
+0.4.6,interaction-0.4.6.json,Swift release,bridge-workspace,1294,1408.0,49300
+0.4.6,interaction-0.4.6.json,Swift release,bridge-focus,1082,1085.5,6799
+0.4.6,interaction-0.4.6.json,Swift release,bridge-custom,1238,1331.5,1700000
