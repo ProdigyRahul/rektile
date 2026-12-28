@@ -67,7 +67,7 @@ struct Engine {
         current: 1, previous: 1, gap: 10, margin: 12, smart: false, pending: 0, branches: 0,
         serial: 0, last_window: 0, last_page: 0)
     var policy = raktile_Policy(
-        aero: false, normalize: true, opposite: true, padding: 30, vertical: -1,
+        aero: false, manual: false, snap: .init(), normalize: true, opposite: true, padding: 30, vertical: -1,
         top: -1, right: -1, bottom: -1, primary: 0, builtin: 0)
     private(set) var names = (1...9).map(String.init)
     private var screenNames: [String] = []
@@ -89,7 +89,7 @@ struct Engine {
         session.margin = profile.left
         session.smart = false
         policy = raktile_Policy(
-            aero: true, normalize: profile.flatten, opposite: profile.opposite,
+            aero: true, manual: false, snap: .init(), normalize: profile.flatten, opposite: profile.opposite,
             padding: profile.padding, vertical: profile.vertical, top: profile.top,
             right: profile.right, bottom: profile.bottom, primary: 0, builtin: 0)
         let layout: UInt64 = (profile.root == "accordion" ? 6 : 2) + (profile.orientation == "vertical" ? 1 : 0)

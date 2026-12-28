@@ -1,0 +1,153 @@
+namespace raktile
+
+/// The same geometry drives shortcuts, grid selection and edge previews.
+/// All fractions use cumulative endpoints, so the last edge is exact even
+/// with odd sizes, nonzero origins and different horizontal / vertical gaps.
+@derive(Copy, Eq, Show)
+pub struct Canvas {
+    pub area: Rect
+    pub across: i64 = 0
+    pub down: i64 = 0
+}
+
+priv fn snap_axis(span: i64, gap: i64, start: u64, length: u64, count: u64) -> (i64, i64) {
+    let n = count.to_i64()
+    let spacing = if n <= 1 { 0 } else { std.num.clamp(gap, 0, std.num.max(0, span - n) / (n - 1)) }
+    let lo = std.num.min(span - 1, (span + spacing) * start.to_i64() / n)
+    let end = (span + spacing) * (start + length).to_i64() / n - spacing
+    (lo, std.num.max(1, end - lo))
+}
+
+pub fn Canvas.section(c: Canvas, x: u64, y: u64, w: u64, h: u64, columns: u64, rows: u64) -> Rect {
+    let (dx, width) = snap_axis(c.area.w, c.across, x, w, columns)
+    let (dy, height) = snap_axis(c.area.h, c.down, y, h, rows)
+    Rect { x: c.area.x + dx, y: c.area.y + dy, w: width, h: height }
+}
+
+pub fn Canvas.strip(c: Canvas, across: bool, index: u64, length: u64, count: u64) -> Rect {
+    if across { c.section(index, 0, length, 1, count, 1) }
+    else { c.section(0, index, 1, length, 1, count) }
+}
+
+pub fn Canvas.cell(c: Canvas, index: u64, cols: u64, rows: u64) -> Rect {
+    c.section(index % cols, index / cols, 1, 1, cols, rows)
+}
+
+priv fn centered(box: Rect, width: i64, height: i64, prominent: bool) -> Rect {
+    let w = std.num.clamp(width, 1, box.w)
+    let h = std.num.clamp(height, 1, box.h)
+    let factor = if prominent { 4i64 } else { 2i64 }
+    Rect { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / factor, w, h }
+}
+
+priv fn walk(start: u64, count: u64, turns: u64) -> u64 {
+    if start == 0 { turns % count }
+    else if start == count - 1 { count - 1 - turns % count }
+    else { start }
+}
+
+// Ordinals follow SNAP_NAMES. The physical sides of halves and explicit
+// vertical thirds stay fixed. The other strips follow the longest axis.
+pub fn Canvas.fraction(c: Canvas, code: u64, turns: u64) -> Option<Rect> {
+    let wide = c.area.w >= c.area.h
+    if code < 9 {
+        let phase = turns % 3
+        let denom = if phase == 0 { 2u64 } else { 3u64 }
+        let n = if phase == 1 { 2u64 } else { 1u64 }
+        if code == 2 { return .Some(c.strip(wide, denom - n, n * 2, denom * 2)) }
+        if code <= 4 {
+            let tail = code == 1 || code == 4
+            return .Some(c.strip(code < 2, if tail { denom - n } else { 0 }, n, denom))
+        }
+        let start = if (code - 5) % 2 == 0 { 0 } else { denom - n }
+        return .Some(c.section(start, (code - 5) / 2, n, 1, denom, 2))
+    }
+    if code <= 11 { return .Some(c.strip(wide, walk(code - 9, 3, turns), 1, 3)) }
+    if code <= 14 { return .Some(c.strip(wide, walk(code - 12, 3, turns), 4, 6)) }
+    if code <= 17 { return .Some(c.strip(false, walk(code - 15, 3, turns), 1, 3)) }
+    if code <= 19 { return .Some(c.strip(false, (code - 18 + turns) % 2, 2, 3)) }
+    if code < 38 { return .None }
+    if code <= 41 { return .Some(c.strip(wide, walk(code - 38, 4, turns), 1, 4)) }
+    if code <= 44 { return .Some(c.strip(wide, walk(code - 42, 3, turns), 6, 8)) }
+    if code <= 50 {
+        let j = code - 45
+        if wide { return .Some(c.cell((j + turns) % 6, 3, 2)) }
+        let order = [0u64, 2, 1, 4, 3, 5]
+        return .Some(c.cell((order[j] + turns) % 6, 2, 3))
+    }
+    if code < 53 { return .None }
+    if code <= 56 {
+        let j = (code - 53 + turns) % 4
+        if wide { return .Some(c.section(j % 2, j / 2, 2, 1, 3, 2)) }
+        return .Some(c.section(j % 2, j / 2, 1, 2, 2, 3))
+    }
+    if code <= 64 {
+        let index = (code - 57 + turns) % 8
+        return .Some(if wide { c.cell(index, 4, 2) } else { c.cell(index, 2, 4) })
+    }
+    if code <= 72 { return .Some(c.strip(wide, walk(code - 65, 8, turns), 1, 8)) }
+    if code <= 78 { return .Some(c.strip(wide, walk(code - 73, 6, turns), 1, 6)) }
+    if code <= 87 { return .Some(c.cell((code - 79 + turns) % 9, 3, 3)) }
+    if code <= 99 {
+        let index = (code - 88 + turns) % 12
+        return .Some(if wide { c.cell(index, 4, 3) } else { c.cell(index, 3, 4) })
+    }
+    if code <= 115 { return .Some(c.cell((code - 100 + turns) % 16, 4, 4)) }
+    .None
+}
+
+priv fn changed_axis(coord: i64, span: i64, origin: i64, available: i64, delta: i64) -> (i64, i64) {
+    let length = std.num.clamp(span + delta, std.num.max(1, std.num.min(span, available / 4)), available)
+    let left = distance(coord, origin) <= 5
+    let right = distance(coord + span, origin + available) <= 5
+    if left && !right { return (origin, length) }
+    if right && !left { return (origin + available - length, length) }
+    (coord + (span - length) / 2, length)
+}
+
+pub fn Canvas.dimensions(c: Canvas, old: Rect, code: u64, step: i64) -> Rect {
+    let box = c.area
+    let frame = old.inside(box)
+    if code >= 116 && code <= 123 {
+        let vertical = (code - 116) % 4 < 2
+        let shrink = code >= 120
+        let end = code % 2 == (if shrink { 1 } else { 0 })
+        let original = if vertical { frame.h } else { frame.w }
+        let available = if vertical { box.h } else { box.w }
+        let size = if shrink { std.num.max(1, original / 2) } else { std.num.min(available, original * 2) }
+        if shrink && size < available / 4 { return frame }
+        let shift = if end { original - size } else { 0 }
+        if vertical { return Rect { y: frame.y + shift, h: size, ..frame }.inside(box) }
+        return Rect { x: frame.x + shift, w: size, ..frame }.inside(box)
+    }
+    let delta = if code % 2 == 1 { step } else { -step }
+    let (x, w) = changed_axis(frame.x, frame.w, box.x, box.w, if code >= 27 { 0 } else { delta })
+    let (y, h) = changed_axis(frame.y, frame.h, box.y, box.h, if code == 25 || code == 26 { 0 } else { delta })
+    Rect { x, y, w, h }.inside(box)
+}
+
+pub fn Canvas.placement(c: Canvas, code: u64, old: Rect, turns: u64, options: SnapOptions) -> Option<Rect> {
+    if c.fraction(code, turns) is .Some(frame) { return .Some(frame) }
+    let box = c.area
+    let frame = old.inside(box)
+    let percent = if options.percent > 0 { options.percent.to_i64() } else { 90i64 }
+    match code {
+        20 => .Some(box)
+        21 => .Some(centered(box, box.w * percent / 100, box.h * percent / 100, false))
+        22 => .Some(Rect { y: box.y, h: box.h, ..frame })
+        23 | 24 | 25 | 26 | 27 | 28 | 116 | 117 | 118 | 119 | 120 | 121 | 122 | 123 =>
+            .Some(c.dimensions(frame, code, if options.step > 0 { options.step.to_i64() } else { 30 }))
+        29 | 30 => .Some(centered(box, frame.w, frame.h, code == 30))
+        34 => .Some(Rect { x: box.x, ..frame })
+        35 => .Some(Rect { x: box.x + box.w - frame.w, ..frame })
+        36 => .Some(Rect { y: box.y, ..frame })
+        37 => .Some(Rect { y: box.y + box.h - frame.h, ..frame })
+        51 => .Some(centered(box, if options.width > 0 { options.width.to_i64() } else { 1680 },
+            if options.height > 0 { options.height.to_i64() } else { 1050 }, false))
+        129 => .Some(c.strip(true, 0, 1, 4))
+        130 => .Some(c.strip(true, 3, 1, 4))
+        144 => .Some(Rect { x: box.x, w: box.w, ..frame })
+        145 => .Some(centered(box, std.num.min(1025, box.w * 3 / 5), std.num.min(900, box.h * 3 / 5), false))
+        _ => .None
+    }
+}

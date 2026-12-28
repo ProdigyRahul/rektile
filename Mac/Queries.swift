@@ -128,6 +128,7 @@ extension Controller {
             case .personal: return try AeroProfile.personalURL().path + "\n"
             case .aerospace: return try AeroProfile.stockURL().path + "\n"
             case .raktile: return configURL.path + "\n"
+            case .rectangle, .spectacle: return store.profileURL.path + "\n"
             }
         }
         if words.contains("--major-keys") { return "mode\n" }

@@ -1,0 +1,78 @@
+namespace raktile
+
+// One-based action ordinals leave zero for "outside a snap area".
+// The pointer is in global AX coordinates. A screen's physical boundary
+// determines the gesture, while the actual frame uses its work area.
+priv fn edge_thirds(position: i64, span: i64, prior: u64) -> u64 {
+    if position * 3 < span { return 10 }
+    if position * 3 >= span * 2 { return 12 }
+    if prior == 10 || prior == 13 { return 13 }
+    if prior == 12 || prior == 15 { return 15 }
+    11
+}
+
+@export("rt_snap_edge")
+pub fn snap_edge(bounds: Rect, x: i64, y: i64, prior: u64) -> u64 {
+    if !bounds.valid() || x < bounds.x || y < bounds.y ||
+        x >= bounds.x + bounds.w || y >= bounds.y + bounds.h { return 0 }
+    let dx = x - bounds.x
+    let dy = y - bounds.y
+    let right = bounds.w - dx - 1
+    let bottom = bounds.h - dy - 1
+    let size = std.num.min(25, std.num.min(bounds.w, bounds.h) / 4)
+    if dy < size && dx < size { return 6 }
+    if dy < size && right < size { return 7 }
+    if bottom < size && dx < size { return 8 }
+    if bottom < size && right < size { return 9 }
+    if dy < 5 { return 21 }
+    let wide = bounds.w >= bounds.h
+    if bottom < 5 {
+        if wide { return edge_thirds(dx, bounds.w, prior) }
+        return if dx < right { 1 } else { 2 }
+    }
+    if dx < 5 || right < 5 {
+        let short = std.num.min(150, bounds.h / 5)
+        if dy < short { return 4 }
+        if bottom < short { return 5 }
+        if !wide { return edge_thirds(dy, bounds.h, prior) }
+        return if dx < right { 1 } else { 2 }
+    }
+    0
+}
+
+/// Return an action's small reference frame for the shortcut inspector.
+/// Multi-window actions and commands without a static target use a symbol.
+@export("rt_snap_glyph")
+pub fn snap_glyph(input: [u8], mut frame: Rect) -> bool {
+    if input.len() > 64 { return false }
+    let key = std.text.from_utf8_slice(input) ?? ""
+    let .Some(code) = snap_code(key) else { return false }
+    let c = Canvas { area: Rect { w: 120, h: 80 } }
+    let .Some(r) = c.placement(code, Rect { x: 32, y: 20, w: 56, h: 40 }, 0, SnapOptions { step: 8, width: 90, height: 55 })
+        else { return false }
+    frame = r
+    true
+}
+
+test "snap zones follow portrait sides, respect corners and retain the two-thirds direction" {
+    let a = Rect { x: -1200, y: -100, w: 1200, h: 800 }
+    assert snap_edge(a, -1200, -100, 0) == 6
+    assert snap_edge(a, -1, 699, 0) == 9
+    assert snap_edge(a, -1, 0, 0) == 4
+    assert snap_edge(a, -1, 160, 0) == 2
+    assert snap_edge(a, -1200, 160, 0) == 1
+    assert snap_edge(a, -400, -99, 0) == 21
+    assert snap_edge(a, -1080, 699, 0) == 10
+    assert snap_edge(a, -580, 699, 10) == 13
+    assert snap_edge(a, -520, 699, 13) == 13
+    assert snap_edge(a, -620, 699, 12) == 15
+    assert snap_edge(a, -620, 699, 0) == 11
+    assert snap_edge(a, -580, 680, 10) == 0
+    assert snap_edge(a, 0, 699, 0) == 0
+    let p = Rect { w: 800, h: 1200 }
+    assert snap_edge(p, 1, 210, 0) == 10
+    assert snap_edge(p, 799, 590, 10) == 13
+    assert snap_edge(p, 1, 990, 0) == 12
+    assert snap_edge(p, 400, 1199, 0) == 2
+    assert snap_edge(p, 200, 1199, 0) == 1
+}

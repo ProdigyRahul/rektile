@@ -1,0 +1,220 @@
+namespace raktile
+
+// A snap is a reversible change to a floating frame, independent of the
+// per-workspace tiling algorithm. The first operation stores a checkpoint.
+priv fn stage_snap(mut m: Model, i: u64, code: u64, turns: u64, frame: Rect) {
+    let client = m.clients[i]
+    let page = client.page
+    let state = if client.snap.page != 0 { client.snap } else {
+        SnapState { page, saved: client.home, was_floating: client.floating }
+    }
+    m.clients[i].snap = SnapState { code: code.to_u32(), turns: (turns % 720720).to_u32(), ..state }
+    m.clients[i].floating = true
+    m.clients[i].home = frame
+    m.desks[page - 1].zoomed = 0
+}
+
+priv fn restore_snap(mut m: Model, id: u64) -> bool {
+    let .Some(i) = m.index(id) else { return false }
+    let state = m.clients[i].snap
+    if state.page == 0 || m.clients[i].sleeping { return false }
+    let page = m.clients[i].page
+    let focused = id == m.focused()
+    m.clients[i].floating = state.was_floating
+    m.clients[i].home = state.saved
+    m.clients[i].snap = SnapState {}
+    m.desks[page - 1].zoomed = 0
+    // Never change the active workspace on the user's behalf when the
+    // original display is no longer attached.
+    if state.page != page && m.screen(state.page).is_some() { return m.transfer(id, state.page, focused) }
+    true
+}
+
+priv fn reserved(m: Model, page: u64, c: Canvas, exclude: u64) -> Canvas {
+    for client in m.clients {
+        if client.page != page || client.sleeping || client.id == exclude || client.snap.page == 0 { continue }
+        if client.snap.code == 129 { return Canvas { area: c.strip(true, 1, 3, 4), ..c } }
+        if client.snap.code == 130 { return Canvas { area: c.strip(true, 0, 3, 4), ..c } }
+    }
+    c
+}
+
+priv fn canvas(m: Model, area: Rect, solo: bool) -> Canvas {
+    Canvas { area: work_box(m, area, solo), across: gap_for(m, true), down: gap_for(m, false) }
+}
+
+priv fn group_counts(count: u64, turns: u64) -> u64 {
+    let stages: Vec<u64> = []
+    for limit in 1..=std.num.min(3, count) {
+        let n = 1 + (count - 1) / limit
+        if stages.is_empty() || stages[stages.len() - 1] != n { stages.push(n) }
+    }
+    stages[turns % stages.len()]
+}
+
+priv fn snap_group(mut m: Model, page: u64, selected: u64, c: Canvas, code: u64, turns: u64) -> bool {
+    let app = m.clients[selected].app
+    let ids: Vec<u64> = []
+    for i in m.indices(page, true) {
+        if (code == 131 || code == 132) && (m.clients[i].app != app || (app == 0 && i != selected)) { continue }
+        if m.clients[i].snap.code == 129 || m.clients[i].snap.code == 130 { continue }
+        ids.push(i)
+    }
+    let n = ids.len()
+    if n == 0 { return false }
+    if code == 128 && turns > 0 {
+        let stacked = [m.clients[i].id for i in ids if m.clients[i].snap.code == 128]
+        for id in stacked { let _ = restore_snap(mut m, id) }
+        return true
+    }
+    let cols = grid_count(n)
+    let groups = group_counts(n, turns)
+    let band = 0u64
+    let start = 0u64
+    for j in 0..n {
+        let i = ids[j]
+        let current = m.clients[i].frame.inside(c.area)
+        let result = match code {
+            52 => Rect { x: c.area.x + (c.area.x + c.area.w - current.x - current.w), ..current }
+            124 | 132 => c.cell(j, cols, 1 + (n - 1) / cols)
+            125 | 126 => {
+                let count = n / groups + (if band < n % groups { 1 } else { 0 })
+                let local = j - start
+                let target = if code == 125 { c.section(local, band, 1, 1, count, groups) }
+                    else { c.section(band, local, 1, 1, groups, count) }
+                if local + 1 == count { band += 1; start = j + 1 }
+                target
+            }
+            127 | 128 | 131 => {
+                let offset = if code == 128 { 0i64 } else { j.to_i64() * 30 }
+                let frame = if code == 131 { m.clients[selected].frame.inside(c.area) } else { current }
+                Rect { x: c.area.x + offset, y: c.area.y + offset, ..frame }.inside(c.area)
+            }
+            _ => return false
+        }
+        stage_snap(mut m, i, code, turns, result)
+    }
+    true
+}
+
+priv fn transfer_axis(at: i64, length: i64, src: i64, extent: i64, dest: i64, available: i64) -> (i64, i64) {
+    let span = std.num.min(length, available)
+    let end = src + extent - at - length
+    if at <= src + 5 && end <= 5 { return (dest, available) }
+    if at <= src + 5 { return (dest, span) }
+    if end <= 5 { return (dest + available - span, span) }
+    let middle = (2 * (at - src) + length) * available / (2 * extent)
+    (dest + std.num.clamp(middle - span / 2, 0, available - span), span)
+}
+
+priv fn snap_display(mut m: Model, i: u64, si: u64, code: u64) -> bool {
+    let count = m.screens.len()
+    let to = if code == 32 || code == 33 { cycle_index(si, count, code == 32) } else { code - 133 }
+    if to >= count || to == si { return false }
+    let source = m.screens[si].area
+    let target = m.screens[to].area
+    let old = m.clients[i].frame
+    let id = m.clients[i].id
+    let (x, w) = transfer_axis(old.x, old.w, source.x, source.w, target.x, target.w)
+    let (y, h) = transfer_axis(old.y, old.h, source.y, source.h, target.y, target.h)
+    let page = m.screens[to].page
+    stage_snap(mut m, i, code, 0, Rect { x, y, w, h })
+    m.transfer(id, page, true)
+}
+
+priv fn cycle_stack(mut m: Model, i: u64, forward: bool) -> bool {
+    let ids: Vec<u64> = []
+    let frame = m.clients[i].frame
+    for j in m.indices(m.clients[i].page, true) {
+        let r = m.clients[j].frame
+        if distance(frame.x, r.x) <= 2 && distance(frame.y, r.y) <= 2 { ids.push(j) }
+    }
+    if ids.len() <= 1 { return false }
+    let index = cycle_index(ids.index_of(i) ?? 0, ids.len(), forward)
+    let id = m.clients[ids[index]].id
+    m.focus(id)
+}
+
+priv fn custom_snap(c: Canvas, old: Rect, args: [str]) -> Option<Rect> {
+    let values: Vec<u64> = []
+    for i in 1..args.len() {
+        let n = std.num.parse_u64(args[i]) ?? std.u64.MAX
+        if n > 1000000 { return .None }
+        values.push(n)
+    }
+    if args[0] == "grid" {
+        if values.len() != 6 { return .None }
+        let x = values[0]; let y = values[1]
+        let w = values[2]; let h = values[3]
+        let cols = values[4]; let rows = values[5]
+        if w == 0 || h == 0 || x + w > cols || y + h > rows || cols > 1024 || rows > 1024 { return .None }
+        return .Some(c.section(x, y, w, h, cols, rows))
+    }
+    if args[0] == "rect" && values.len() == 4 && values[2] > 0 && values[3] > 0 {
+        return .Some(Rect { x: c.area.x + values[0].to_i64(), y: c.area.y + values[1].to_i64(),
+            w: values[2].to_i64(), h: values[3].to_i64() }.inside(c.area))
+    }
+    if values.len() != 2 { return .None }
+    let a = values[0].to_i64()
+    let b = values[1].to_i64()
+    if args[0] == "position" { return .Some(Rect { x: c.area.x + a, y: c.area.y + b, ..old }.inside(c.area)) }
+    if a == 0 || b == 0 { return .None }
+    if args[0] == "size" { return .Some(Rect { w: a, h: b, ..old }.inside(c.area)) }
+    if args[0] == "specified" { return .Some(centered(c.area, a, b, false)) }
+    .None
+}
+
+priv fn snap_run(mut m: Model, req: Request, id: u64) -> bool {
+    if req.screen_id != 0 {
+        let .Some(source) = m.index(id) else { return false }
+        let .Some(target) = m.monitor_index(req.screen_id) else { return false }
+        let destination = m.screens[target].page
+        if m.clients[source].page != destination {
+            let frame = m.clients[source].frame
+            stage_snap(mut m, source, 146, 0, frame)
+            if !m.transfer(id, destination, true) { return false }
+        }
+    }
+    let .Some(i) = m.index(id) else { return false }
+    if req.args.is_empty() || m.clients[i].sleeping { return false }
+    let page = m.clients[i].page
+    let .Some(si) = m.screen(page) else { return false }
+    let action = req.args[0]
+    let exact = req.verb == "place-frame"
+    let full = canvas(m, m.screens[si].area, false)
+    let c = reserved(m, page, full, id)
+    let old = m.clients[i].frame
+    if req.args.len() != 1 {
+        let .Some(frame) = custom_snap(c, old, req.args) else { return false }
+        stage_snap(mut m, i, 146, 0, frame)
+        return true
+    }
+    if action == "restore-all" {
+        let affected = [t.id for t in m.clients if t.page == page && t.snap.page != 0 && !t.sleeping]
+        for affected_id in affected { let _ = restore_snap(mut m, affected_id) }
+        return !affected.is_empty()
+    }
+    let .Some(code) = snap_code(action) else { return false }
+    if code == 31 { return restore_snap(mut m, id) }
+    if code == 32 || code == 33 || (code >= 133 && code <= 141) { return snap_display(mut m, i, si, code) }
+    if code == 142 || code == 143 { return cycle_stack(mut m, i, code == 142) }
+    let previous = m.clients[i].snap
+    let repeated = !exact && !m.policy.snap.once && previous.page != 0 && previous.code.to_u64() == code
+    let turns = if repeated { previous.turns.to_u64() + 1 } else { 0u64 }
+    if code == 52 || (code >= 124 && code <= 128) || code == 131 || code == 132 {
+        return snap_group(mut m, page, i, reserved(m, page, full, 0), code, turns)
+    }
+    if repeated && (code == 20 || code == 21 || code == 129 || code == 130) { return restore_snap(mut m, id) }
+    let todo = code == 129 || code == 130
+    let area = if todo { full } else { c }
+    let .Some(frame) = area.placement(code, old, turns, m.policy.snap) else { return false }
+    if todo {
+        for client in mut m.clients {
+            if client.page == page && (client.snap.code == 129 || client.snap.code == 130) {
+                client.snap.code = 146
+            }
+        }
+    }
+    stage_snap(mut m, i, code, turns, frame)
+    true
+}

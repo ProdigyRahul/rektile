@@ -101,7 +101,7 @@ pub fn Model.arrange(mut m: Model) {
         if !m.has_page(screen.page) { continue }
         let desk = m.desks[screen.page - 1]
         let ids = m.indices(screen.page, false)
-        let box = work_box(m, screen.area, ids.len() <= 1)
+        let box = reserved(m, screen.page, canvas(m, screen.area, ids.len() <= 1), 0).area
         let tree = m.policy.aero && tree_style(desk.layout)
         if tree && plan_group(mut m, screen.page, 0, box, 0) {
             m.desks[screen.page - 1].effective = desk.layout
@@ -114,7 +114,10 @@ pub fn Model.arrange(mut m: Model) {
         }
         for client in mut m.clients {
             if client.page != screen.page || client.sleeping { continue }
-            if client.floating { client.frame = client.home.inside(screen.area) }
+            if client.floating {
+                let untouched = m.policy.manual && client.snap.page == 0 && client.home.intersection(screen.area) > 0
+                client.frame = if untouched { client.home } else { client.home.inside(screen.area) }
+            }
             if client.id == desk.zoomed { client.frame = if desk.no_outer { screen.area } else { box } }
         }
     }

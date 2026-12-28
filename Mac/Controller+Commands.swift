@@ -97,7 +97,7 @@ extension Controller {
 
     func runCallback(_ words: [String]) throws {
         if words.contains("on-focus-changed") {
-            callback(aero?.on_focus ?? [])
+            callback(aero?.onFocus ?? [])
             return
         }
         if words.contains("on-focused-monitor-changed") {

@@ -2,13 +2,16 @@ import Foundation
 import RaktileBlood
 
 enum Keymap: String, CaseIterable, Codable, Identifiable {
-    case raktile, personal, aerospace
+    case raktile, personal, aerospace, rectangle, spectacle
+    var manual: Bool { self == .rectangle || self == .spectacle }
     var id: String { rawValue }
     var title: String {
         switch self {
         case .raktile: "Raktile"
         case .personal: "My AeroSpace config"
         case .aerospace: "AeroSpace defaults"
+        case .rectangle: "Rectangle"
+        case .spectacle: "Spectacle"
         }
     }
 }
@@ -17,6 +20,7 @@ struct InputProfile: Codable, Equatable {
     var keymap: Keymap = .raktile
     var rectangle = false
     var snapEdges = false
+    var snap: SnapPreferences?
 }
 
 struct AeroProfile: Decodable, Sendable {
@@ -51,10 +55,10 @@ struct AeroProfile: Decodable, Sendable {
     let watch: Bool
     let warnings: [String]
     let aliases: [String: String]
-    let focus_mouse: Bool
-    let on_focus: [String]
-    let on_mode: [String]
-    let on_start: [String]
+    let focusMouse: Bool
+    let onFocus: [String]
+    let onMode: [String]
+    let onStart: [String]
 
     var appRules: [AppRule] {
         routes.compactMap { route in
@@ -83,23 +87,16 @@ struct AeroProfile: Decodable, Sendable {
             throw SettingsError("AeroSpace profile is too large to load.")
         }
         if n < 0 { throw SettingsError(String(decoding: buffer.prefix(Int(-n)), as: UTF8.self)) }
-        let profile = try JSONDecoder().decode(Self.self, from: Data(buffer.prefix(Int(n))))
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let profile = try decoder.decode(Self.self, from: Data(buffer.prefix(Int(n))))
         guard !profile.names.isEmpty, profile.names.count <= 128,
             profile.shortcuts.allSatisfy({ Chord($0.keys, modal: $0.mode != "main") != nil })
         else { throw SettingsError("Unsupported keyboard or workspace mapping.") }
         return profile
     }
 
-    static func stockURL() throws -> URL {
-        if let file = Bundle.main.url(forResource: "AeroSpace-default", withExtension: "toml") { return file }
-        #if DEBUG
-            let here = URL(fileURLWithPath: #filePath)
-            return here.deletingLastPathComponent().deletingLastPathComponent()
-                .appendingPathComponent("Resources/AeroSpace-default.toml")
-        #else
-            throw SettingsError("Missing bundled AeroSpace defaults.")
-        #endif
-    }
+    static func stockURL() throws -> URL { try AppResource.url("AeroSpace-default", "toml") }
 
     static func personalURL() throws -> URL {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -123,7 +120,7 @@ struct AeroProfile: Decodable, Sendable {
 
     static func load(_ source: Keymap) throws -> Self? {
         switch source {
-        case .raktile: nil
+        case .raktile, .rectangle, .spectacle: nil
         case .aerospace: try read(stockURL())
         case .personal: try read(personalURL())
         }
@@ -145,5 +142,18 @@ extension SettingsStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try (encoder.encode(profile) + Data([10])).write(to: profileURL, options: .atomic)
+    }
+}
+
+enum AppResource {
+    static func url(_ name: String, _ type: String) throws -> URL {
+        if let file = Bundle.main.url(forResource: name, withExtension: type) { return file }
+        #if DEBUG
+            let here = URL(fileURLWithPath: #filePath)
+            return here.deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Resources/" + name + "." + type)
+        #else
+            throw SettingsError("Missing bundled file " + name + "." + type)
+        #endif
     }
 }

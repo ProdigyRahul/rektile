@@ -1,7 +1,9 @@
 import AppKit
 
 extension Controller {
-    var shortcuts: [Shortcut] { aero?.shortcuts ?? settings.shortcuts }
+    var shortcuts: [Shortcut] {
+        input.includesSnapKeys ? primaryShortcuts + snapLayer.items : primaryShortcuts
+    }
     var currentShortcuts: [Shortcut] { shortcuts.filter { $0.mode == bindingMode } }
     var workspaceKey: String { engine.key(engine.page) }
 
@@ -22,12 +24,14 @@ extension Controller {
     func makeEngine() -> Engine {
         var value = config.makeEngine()
         if let aero { value.configure(aero) }
+        input.applySnapping(to: &value)
         return value
     }
 
     func loadProfile() throws {
         let chosen = try store.loadProfile()
         let imported = try AeroProfile.load(chosen.keymap)
+        snapLayer = try SnapLayer.resolve(chosen, against: imported?.shortcuts ?? settings.shortcuts)
         input = chosen
         aero = imported
     }
@@ -43,8 +47,10 @@ extension Controller {
     /// identities by workspace name so that changing profiles does not
     /// assign a different meaning to a slot like 0 or A.
     func useProfile(_ choice: InputProfile, imported: AeroProfile?, save: Bool = true) throws {
+        let layer = try SnapLayer.resolve(choice, against: imported?.shortcuts ?? settings.shortcuts)
         var next = config.makeEngine()
         if let imported { next.configure(imported) }
+        choice.applySnapping(to: &next)
         let activeDisplays = displays.isEmpty ? [PreviewDesktop.display] : displays
         next.assign(activeDisplays, pins: imported?.pins ?? [])
         let observed = engine.tiles.map { tile in
@@ -52,7 +58,8 @@ extension Controller {
             let route = next.names.firstIndex(of: key).map { UInt64($0 + 1) } ?? 0
             return ObservedWindow(
                 id: tile.id, frame: tile.home, route: route, app: tile.app,
-                floating: tile.floating, sleeping: tile.sleeping,
+                floating: !input.keymap.manual
+                    && (tile.snap.page == 0 ? tile.floating : tile.snap.was_floating), sleeping: tile.sleeping,
                 min_width: tile.min_width, min_height: tile.min_height)
         }
         let ordered = imported == nil ? activeDisplays : activeDisplays.sortedForTiling
@@ -62,6 +69,7 @@ extension Controller {
             try next.execute("raise \(engine.selected)")
         }
         if save && persistent { try store.saveProfile(choice) }
+        snapLayer = layer
         input = choice
         aero = imported
         engine = next
@@ -94,7 +102,7 @@ extension Controller {
             registerShortcuts()
             throw SettingsError("This mode needs an available shortcut to return to Main.")
         }
-        callback(aero?.on_mode ?? [])
+        callback(aero?.onMode ?? [])
         onChange?()
     }
 

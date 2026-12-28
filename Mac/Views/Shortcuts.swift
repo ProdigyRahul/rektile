@@ -7,11 +7,7 @@ struct ShortcutList: View {
 
     private var matches: [Shortcut] {
         controller.shortcuts.filter { item in
-            if search.isEmpty { return item.mode == selectedMode }
-            return item.title.localizedCaseInsensitiveContains(search)
-                || item.keys.localizedCaseInsensitiveContains(search)
-                || item.sequence.joined(separator: " ").localizedCaseInsensitiveContains(search)
-                || item.mode.localizedCaseInsensitiveContains(search)
+            search.isEmpty ? item.mode == selectedMode : item.matches(search)
         }
     }
 
@@ -48,6 +44,8 @@ struct ShortcutList: View {
                             selectedMode = "main"
                         }
                     }
+                } else if controller.input.keymap.manual {
+                    Text("New windows keep their size and position.").foregroundStyle(Ink.muted)
                 } else {
                     Text("Modifiers").foregroundStyle(Ink.muted)
                     Picker(
@@ -82,34 +80,46 @@ struct ShortcutList: View {
                     .foregroundStyle(Ink.accent)
             }
             Hairline()
-            if matches.isEmpty {
-                Text("No matching shortcuts").foregroundStyle(Ink.muted)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(
-                            [
-                                "Focus", "Move", "Resize", "Layout", "Workspaces", "Displays", "Windows",
-                                "Modes", "Raktile", "Commands",
-                            ], id: \.self
-                        ) { group in
-                            let items = matches.filter { $0.group == group }
-                            if !items.isEmpty {
-                                Text(group).sectionTitle().frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.vertical, 10)
-                                ForEach(items) { binding in
-                                    ShortcutRow(controller: controller, binding: binding)
-                                }
-                                Spacer().frame(height: 14)
-                            }
-                        }
-                    }
-                    .padding(.trailing, 8)
-                }
-            }
+            ShortcutGroups(controller: controller, matches: matches)
         }
         .onDisappear { if controller.recording != nil { controller.record(nil) } }
+    }
+}
+
+extension Shortcut {
+    func matches(_ query: String) -> Bool {
+        query.isEmpty || title.localizedStandardContains(query) || keys.localizedStandardContains(query)
+            || sequence.joined(separator: " ").localizedStandardContains(query)
+            || group.localizedStandardContains(query) || mode.localizedStandardContains(query)
+            || Chord.labels(keys).joined().localizedStandardContains(query)
+    }
+}
+
+struct ShortcutGroups: View {
+    let controller: Controller
+    let matches: [Shortcut]
+
+    var body: some View {
+        if matches.isEmpty {
+            Text("No matching shortcuts").foregroundStyle(Ink.muted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            let grouped = Dictionary(grouping: matches, by: \.group)
+            let groups = NSOrderedSet(array: matches.map(\.group)).array.compactMap { $0 as? String }
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(groups, id: \.self) { group in
+                        Text(group).sectionTitle().frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 10)
+                        ForEach(grouped[group] ?? []) { binding in
+                            ShortcutRow(controller: controller, binding: binding)
+                        }
+                        Spacer().frame(height: 14)
+                    }
+                }
+                .padding(.trailing, 8)
+            }
+        }
     }
 }
 
@@ -117,17 +127,35 @@ private struct ShortcutRow: View {
     let controller: Controller
     let binding: Shortcut
     @State private var hovered = false
+    private var snap: Bool { binding.command.hasPrefix("snap ") }
     private var isRecording: Bool { controller.recording == binding.command }
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(binding.title)
+            if snap {
+                Button {
+                    if controller.perform(binding.command, activate: true), controller.isPreview {
+                        controller.section = .workspace
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        PlacementGlyph(command: binding.command)
+                        Text(binding.title)
+                    }
+                }.buttonStyle(.plain).help(
+                    controller.isPreview ? "Try in preview" : "Apply to the selected window")
+                if controller.snapLayer.skipped.contains(binding.title) {
+                    Text("In use by keymap").font(.system(size: 11)).foregroundStyle(Ink.muted)
+                }
+            } else {
+                Text(binding.title)
+            }
             if controller.conflicts.contains(binding.title) {
                 Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Ink.accent)
                     .help("This shortcut is in use. Click the keys to change it.")
             }
             Spacer()
-            if controller.aero != nil {
+            if controller.aero != nil && !snap {
                 if binding.mode != "main" {
                     Text(binding.mode.capitalized).font(.system(size: 12)).foregroundStyle(Ink.muted)
                 }
@@ -146,7 +174,7 @@ private struct ShortcutRow: View {
                 } label: {
                     Group {
                         if binding.keys == "off" {
-                            Text("Disabled").foregroundStyle(Ink.muted)
+                            Text(hovered ? "Add shortcut" : "Unassigned").foregroundStyle(Ink.muted)
                         } else {
                             Keycaps(keys: binding.keys)
                         }
@@ -174,6 +202,10 @@ private struct ShortcutRow: View {
 
     private func save(_ keys: String?) {
         do {
+            if snap {
+                try controller.assignSnap(binding, keys: keys)
+                return
+            }
             try controller.editSettings { config in
                 config.bindings.removeAll { $0.command == binding.command }
                 if let keys { config.bindings.append(.init(command: binding.command, keys: keys)) }

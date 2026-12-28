@@ -9,7 +9,9 @@ Usage
   raktile preview LAYOUT COUNT [WIDTH HEIGHT]
   raktile check-config PATH | default-config | check-aerospace PATH
   raktile status | windows | show | palette | reload | pause | resume | undo | redo
-  raktile profile raktile|aerospace|personal
+  raktile profile raktile|aerospace|personal|rectangle|spectacle|omarchy
+  raktile snap ACTION [--window-id ID] | snap grid X Y W H COLUMNS ROWS
+  raktile snap size W H | snap position X Y | snap rect X Y W H | snap restore-all
   raktile list-{apps,monitors,windows,workspaces,modes,bindings} [--all|--focused] [--json|--count|--format FORMAT]
   raktile workspace NAME | workspace-back-and-forth | focus-back-and-forth
   raktile move-node-to-workspace [--window-id ID] [--focus-follows-window] NAME

@@ -41,6 +41,7 @@ priv fn valid_state(m: Model) -> bool {
             let .Some(i) = branch_index(m, client.parent) else { return false }
             if m.groups[i].page != client.page { return false }
         }
+        if client.snap.page != 0 && (!m.has_page(client.snap.page) || !client.snap.saved.valid() || !client.floating) { return false }
         if client.size < 0 || client.size > 2000000 { return false }
         if !m.has_page(client.page) || client.id == 0 || !windows.insert(client.id) ||
             !client.frame.valid() || !client.home.valid() || client.weight < 20 || client.weight > 500 ||
@@ -101,7 +102,7 @@ pub fn step(
     } else {
         let text = std.text.from_utf8_slice(input) ?? ""
         if !model.command(text) {
-            if parse(text).is_none() && (!policy.aero || !aero_verb(text)) { return INVALID_COMMAND }
+            if parse(text).is_none() && !aero_verb(text) { return INVALID_COMMAND }
             return UNAVAILABLE
         }
     }

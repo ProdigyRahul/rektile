@@ -1,0 +1,91 @@
+namespace raktile
+
+@derive(std.Json)
+priv struct SnapEntry {
+    priv title: str
+    priv group: str
+    priv action: str
+    priv keys: str
+    priv spectacle: str
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct SnapBindings {
+    priv preset: str
+    priv occupied: Vec<str> = []
+    priv custom: Vec<Binding> = []
+}
+
+@derive(std.Json)
+priv struct SnapLayer {
+    priv items: Vec<Shortcut> = []
+    priv skipped: Vec<str> = []
+}
+
+/// Resolve supplementary bindings against the active main mode. A profile
+/// always keeps its own shortcuts if a Rectangle default collides with it.
+priv fn snap_bindings(input: str, catalog: str) -> SnapLayer fails { ConfigError } {
+    let layer = std.json.decode<SnapBindings>(input) catch {
+        std.json.Bad { .. } => fail .Invalid("Invalid snapping settings.")
+    }
+    let entries = std.json.decode<Vec<SnapEntry>>(catalog) catch {
+        std.json.Bad { .. } => fail .Invalid("Invalid snapping catalog.")
+    }
+    if entries.len() != 144 { fail .Invalid("Incomplete snapping catalog.") }
+    if layer.preset != "rectangle" && layer.preset != "spectacle" && layer.preset != "off" {
+        fail .Invalid("Unknown snapping preset.")
+    }
+    let result = SnapLayer {}
+    let taken: Set<str> = Set.new()
+    for keys in layer.occupied { let _ = taken.insert(keys.clone()) }
+    for i in 0..entries.len() {
+        let entry = entries[i]
+        if entry.action != SNAP_NAMES[i] { fail .Invalid("Unexpected snapping action at index $i.") }
+        let primary = if layer.preset == "spectacle" { entry.spectacle } else { entry.keys }
+        let keys = if layer.preset == "off" { "off" } else { primary.clone() }
+        result.items.push(Shortcut { command: "snap ${entry.action}", title: entry.title.clone(),
+            group: entry.group.clone(), keys: move keys })
+    }
+    result.items.push(Shortcut { command: "snap maximize-width", title: "Maximize width", group: "Size", keys: "off" })
+    result.items.push(Shortcut { command: "snap reasonable", title: "Reasonable size", group: "Size", keys: "off" })
+    result.items.push(Shortcut { command: "snap restore-all", title: "Restore all", group: "Multiple windows", keys: "off" })
+    let overrides: Set<str> = Set.new()
+    for binding in layer.custom {
+        let .Some(index) = (result.items.find_index { item => item.command == binding.command }) else {
+            fail .Invalid("Unknown snapping action.")
+        }
+        if !overrides.insert(binding.command.clone()) { fail .Invalid("Duplicate snapping action.") }
+        result.items[index].keys = binding.keys.clone()
+    }
+    let used: Map<str, str> = Map.new()
+    for item in mut result.items {
+        if item.keys == "off" { continue }
+        let .Some(keys) = canonical_keys(item.keys) else { fail .Invalid("Invalid shortcut for ${item.title}.") }
+        if taken.contains(keys) {
+            item.keys = "off"
+            result.skipped.push(item.title.clone())
+            continue
+        }
+        if used.get_view(keys) is .Some(other) { fail .Invalid("${item.title} and $other use the same shortcut.") }
+        used.insert(keys.clone(), item.title.clone())
+        item.keys = move keys
+    }
+    result
+}
+
+@export("rt_snap_bindings")
+pub fn resolve_snaps(raw: [u8], catalog: [u8], mut output: [u8]) -> i64 {
+    if raw.len() > 131072 || catalog.len() > 131072 { return 0 }
+    let layer = snap_bindings(std.text.from_utf8_slice(raw) ?? "", std.text.from_utf8_slice(catalog) ?? "") catch {
+        ConfigError.Invalid(message) => {
+            if message.len() > output.len() { return 0 }
+            let _ = std.slice.copy_bytes(mut output, message)
+            return -message.len().to_i64()
+        }
+    }
+    let data = std.json.encode(layer)
+    if data.len() > output.len() { return 0 }
+    let _ = std.slice.copy_bytes(mut output, data)
+    data.len().to_i64()
+}

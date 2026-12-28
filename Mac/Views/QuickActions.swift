@@ -61,7 +61,8 @@ final class ActionSearch {
                     command: action, title: layout.title, detail: "Layout",
                     shortcut: shortcuts.first(where: { $0.command == action })?.keys ?? "", layout: layout))
         }
-        for item in shortcuts {
+        let actions = controller.input.includesSnapKeys ? shortcuts : shortcuts + controller.snapLayer.items
+        for item in actions {
             let action = item.command
             if action.hasPrefix("layout ") || action == "palette" { continue }
             if (action == "pause" && !controller.isLive) || (action == "undo" && !controller.history.canUndo)

@@ -15,10 +15,11 @@ struct SettingsView: View {
             }.frame(height: 34)
             HStack(spacing: 5) {
                 tab("Shortcuts", .shortcuts)
+                tab("Snapping", .snapping)
                 tab("App rules", .rules)
                 tab("General", .general)
                 Spacer()
-                if controller.settingsTab == .shortcuts {
+                if controller.settingsTab == .shortcuts || controller.settingsTab == .snapping {
                     HStack(spacing: 7) {
                         Image(systemName: "magnifyingglass").foregroundStyle(Ink.muted)
                         TextField("Search shortcuts", text: $filter).textFieldStyle(.plain)
@@ -35,6 +36,7 @@ struct SettingsView: View {
             Group {
                 switch controller.settingsTab {
                 case .shortcuts: ShortcutList(controller: controller, search: filter)
+                case .snapping: SnappingSettings(controller: controller, search: filter)
                 case .rules: Rules(controller: controller)
                 case .general: General(controller: controller)
                 }

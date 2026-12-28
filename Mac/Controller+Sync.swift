@@ -6,7 +6,10 @@ extension Controller {
         if reason == .periodic { refreshProfileIfNeeded() }
         let now = ProcessInfo.processInfo.systemUptime
         if reason == .focus && now >= suppressFocusUntil { wantsFocus = true }
-        if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 { isDragging = true }
+        if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 {
+            isDragging = true
+            edges.begin(self)
+        }
         if immediately { wantsFocus = true }
         let delay = immediately ? 0 : (reason == .screens ? 240 : reason == .focus ? 30 : 85)
         refreshTask?.cancel()
@@ -44,23 +47,40 @@ extension Controller {
         }
         do {
             let prior = engine
-            let activeID = wantsFocus ? result.active : 0
+            let activeID = (wantsFocus || isDragging) ? result.active : 0
             wantsFocus = false
             engine.assign(screens, pins: aero?.pins ?? [])
             let ordered = aero == nil ? screens : screens.sortedForTiling
-            try engine.observe(result.seen, areas: ordered.map(\.workArea), active: activeID)
+            var observed = result.seen
+            var drop: EdgeTarget?
+            if isDragging && input.snapEdges && desktop.controlsPointer,
+                let point = CGEvent(source: nil)?.location,
+                let original = prior.tiles.first(where: { $0.id == activeID && !$0.sleeping }),
+                let index = observed.firstIndex(where: { $0.id == activeID }),
+                Self.dragged(from: original.frame.rect, to: observed[index].frame.rect)
+            {
+                drop = EdgeTarget.at(point, displays: screens, prior: edges.target)
+                if drop != nil { observed[index].frame = original.frame }
+            }
+            edges.stop()
+            try engine.observe(observed, areas: ordered.map(\.workArea), active: activeID)
             labels = result.labels
             displays = screens
             history.invalidateIfNeeded(prior, engine)
             if isDragging {
                 isDragging = false
-                try handleDrop(result: result)
+                if let drop {
+                    engine = try drop.plan(engine, for: activeID, catalog: snapLayer.items)
+                    history.record(prior)
+                } else {
+                    try handleDrop(result: result)
+                }
             }
             if needsStartup {
                 needsStartup = false
-                callback(aero?.on_start ?? [])
+                callback(aero?.onStart ?? [])
             }
-            if prior.selected != engine.selected { callback(aero?.on_focus ?? []) }
+            if prior.selected != engine.selected { callback(aero?.onFocus ?? []) }
             if !prior.screens.isEmpty { followMonitor(from: prior.currentScreen?.id) }
             let refocus =
                 engine.page != prior.page
@@ -68,6 +88,11 @@ extension Controller {
             apply(focus: refocus)
             onChange?()
         } catch { notify(error.localizedDescription) }
+    }
+
+    static func dragged(from original: CGRect, to frame: CGRect) -> Bool {
+        abs(frame.width - original.width) < 4 && abs(frame.height - original.height) < 4
+            && !frame.approximatelyEquals(original, tolerance: 4)
     }
 
     /// Treat a title-bar drag across another tile as a swap. Native drag
@@ -85,7 +110,7 @@ extension Controller {
         let old = engine
         if let screen = engine.screens.first(where: { $0.area.rect.contains(point) && $0.page != engine.page })
         {
-            try engine.execute("follow \(screen.page)")
+            try engine.execute("move-node-to-workspace --focus-follows-window -- " + engine.key(screen.page))
         } else if let target = engine.visibleTiles.first(where: {
             !$0.floating && $0.id != tile.id && $0.frame.rect.contains(point)
         }) {
@@ -122,7 +147,7 @@ extension Controller {
     }
 
     func captureSettings() {
-        guard aero == nil else { return }
+        guard aero == nil, !input.keymap.manual else { return }
         var draft = config
         draft.capture(engine)
         guard draft != config else { return }
@@ -165,7 +190,10 @@ extension Controller {
         let rescan = next.config.rules != config.rules
         settings = next
         savedConfig = config
-        if rebind { registerShortcuts() }
+        if rebind {
+            snapLayer = try SnapLayer.resolve(input, against: primaryShortcuts)
+            registerShortcuts()
+        }
         if rescan { scheduleScan(.structure) }
         onChange?()
     }
@@ -187,10 +215,11 @@ extension Controller {
         settings = next
         savedConfig = config
         history = History()
-        if imported != nil {
+        if imported != nil || input.keymap.manual {
             try useProfile(input, imported: imported, save: false)
             return
         }
+        snapLayer = try SnapLayer.resolve(input, against: primaryShortcuts)
         for (i, desk) in config.workspaces.enumerated() {
             engine.desks[i].layout = desk.arrangement.id
             engine.desks[i].ratio = desk.ratio
@@ -238,7 +267,9 @@ extension Controller {
             data["workspace"] = aero == nil ? (engine.page as Any) : workspaceKey
             data["profile"] = input.keymap.rawValue
             data["bindingMode"] = bindingMode
-            data["bindings"] = currentShortcuts.count
+            data["bindings"] = currentShortcuts.filter { $0.keys != "off" }.count
+            data["snapEdges"] = input.snapEdges
+            data["skippedSnapKeys"] = snapLayer.skipped
             data["layout"] = engine.arrangement.name
             data["effectiveLayout"] = engine.effective.name
             data["focused"] = engine.selected

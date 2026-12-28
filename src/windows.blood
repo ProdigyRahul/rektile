@@ -73,7 +73,7 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
         if !known.contains(obs.id) || obs.sleeping { continue }
         let natural = m.screens[m.closest(obs.frame)].page
         let page = if m.has_page(obs.route) { obs.route } else { natural }
-        let floating = if m.session.pending == 0 { obs.floating } else { m.session.pending == 2 }
+        let floating = if m.session.pending == 0 { obs.floating || m.policy.manual } else { m.session.pending == 2 }
         m.session.pending = 0
         admit(mut m, Client {
             id: obs.id, app: obs.app, page, frame: obs.frame, home: obs.frame, floating,
@@ -108,6 +108,7 @@ pub fn Model.toggle_float(mut m: Model, id: u64) -> bool {
     let was_floating = m.clients[i].floating
     let page = m.clients[i].page
     m.clients[i].floating = !was_floating
+    m.clients[i].snap = SnapState {}
     m.desks[page - 1].zoomed = 0
     m.focus(id)
 }

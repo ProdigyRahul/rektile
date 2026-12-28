@@ -35,7 +35,7 @@ extension Controller {
     }
 
     func trackPointer() {
-        guard isLive && aero?.focus_mouse == true && desktop.controlsPointer else {
+        guard isLive && aero?.focusMouse == true && desktop.controlsPointer else {
             pointerTask?.cancel()
             pointerTask = nil
             return

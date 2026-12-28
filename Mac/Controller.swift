@@ -6,10 +6,11 @@ import ServiceManagement
 final class Controller {
     enum Mode: String { case preview, waiting, live, paused }
     enum Section { case workspace, settings }
-    enum SettingsTab { case shortcuts, rules, general }
+    enum SettingsTab { case shortcuts, snapping, rules, general }
 
     var input = InputProfile()
     var aero: AeroProfile?
+    var snapLayer: SnapLayer
     var bindingMode = "main"
     var engine: Engine
     var labels: [UInt64: WindowLabel] = [:]
@@ -51,6 +52,7 @@ final class Controller {
     @ObservationIgnored let server: WindowServer
     @ObservationIgnored let hotkeys = Hotkeys()
     @ObservationIgnored let events = DesktopEvents()
+    @ObservationIgnored let edges = EdgeSnapping()
     @ObservationIgnored let persistent: Bool
     @ObservationIgnored var preview = PreviewDesktop()
     @ObservationIgnored var refreshTask: Task<Void, Never>?
@@ -90,6 +92,7 @@ final class Controller {
             initial = try .defaults()
             loadError = error.localizedDescription
         }
+        self.snapLayer = try SnapLayer.resolve(InputProfile(), against: initial.shortcuts)
         self.settings = initial
         self.savedConfig = initial.config
         self.engine = initial.config.makeEngine()
@@ -126,6 +129,9 @@ final class Controller {
         let known = engine.names.count
         let observations = preview.windows.seen.map { source in
             var copy = source
+            if let current = engine.tiles.first(where: { $0.id == source.id }), current.floating {
+                copy.frame = current.frame
+            }
             if Int(copy.route) > known { copy.route = 1 }
             return copy
         }
@@ -240,7 +246,7 @@ final class Controller {
             }
         }
         followMonitor(from: old.currentScreen?.id)
-        if old.selected != engine.selected { callback(aero?.on_focus ?? []) }
+        if old.selected != engine.selected { callback(aero?.onFocus ?? []) }
         captureSettings()
         revision &+= 1
         if isLive { apply(focus: activate || action == "zoom" || engine.effective == .accordion) }
@@ -291,6 +297,8 @@ final class Controller {
     private func stopMonitoring() {
         revision &+= 1
         events.stop()
+        edges.stop()
+        isDragging = false
         pointerTask?.cancel()
         pointerTask = nil
         hotkeys.stop()

@@ -1,0 +1,134 @@
+namespace raktile
+
+priv fn snap_fixture(portrait: bool) -> Model {
+    let area = if portrait { Rect { x: -800, y: -90, w: 800, h: 1200 } }
+        else { Rect { x: -1200, y: 28, w: 1200, h: 800 } }
+    let m = Model.new(area)
+    m.session.gap = 0
+    m.session.margin = 0
+    m.policy.manual = true
+    for j in 1..9 {
+        m.screens.push(Screen { id: j + 1, area: Rect { x: (j.to_i64() - 1) * 1150, w: 1150, h: 900 }, page: j + 1 })
+    }
+    m.attach()
+    let windows = [Observation { id: i + 1, app: if i < 2 { 1 } else { 2 },
+        frame: Rect { x: area.x + 42, y: area.y + i.to_i64() * 30, w: 600, h: 400 } } for i in 0..4]
+    m.observe(windows, 1)
+    m
+}
+
+test "every Rectangle action runs in portrait and landscape and stays inside its display" {
+    for portrait in [false, true] {
+        for i in 0..144 {
+            let name = SNAP_NAMES[i]
+            assert (snap_code(name) ?? 1000) == i
+            let m = snap_fixture(portrait)
+            if name == "restore" { assert m.command("snap center") }
+            if name.starts_with("cycle-stacked") { assert m.command("snap stack-all") }
+            if name == "display-one" { assert m.command("snap display-two") }
+            assert m.command("snap $name")
+            assert valid_state(m)
+            for client in m.clients {
+                let area = m.screens[m.screen(client.page) ?? 1000].area
+                assert client.frame.inside(area) == client.frame
+            }
+        }
+    }
+}
+
+test "snap repeat cycles halves and restores the first floating frame" {
+    let m = snap_fixture(false)
+    let initial = m.clients[0].frame
+    for width in [600i64, 800, 400, 600] {
+        assert m.command("snap left-half")
+        assert m.clients[0].frame == Rect { x: -1200, y: 28, w: width, h: 800 }
+    }
+    assert m.command("place-frame left-half")
+    assert m.clients[0].frame.w == 600
+    assert m.command("snap maximize")
+    assert m.clients[0].frame == m.screens[0].area
+    assert m.command("snap restore")
+    assert m.clients[0].frame == initial && m.clients[0].floating
+    assert !m.command("snap restore")
+    assert m.command("snap display-nine")
+    assert m.session.current == 9
+    assert m.command("snap restore")
+    assert m.session.current == 1 && m.clients[m.index(1) ?? 1000].frame == initial
+}
+
+test "snap restore returns a nested tile to its former container" {
+    let m = aero_fixture(3)
+    assert m.command("join-with right")
+    let parent = m.clients[m.index(1) ?? 1000].parent
+    let original = m.clients[m.index(1) ?? 1000].frame
+    assert m.command("snap almost-maximize")
+    assert m.clients[m.index(1) ?? 1000].floating
+    assert m.command("snap center")
+    assert m.command("snap restore")
+    assert !m.clients[m.index(1) ?? 1000].floating
+    assert m.clients[m.index(1) ?? 1000].parent == parent
+    assert m.clients[m.index(1) ?? 1000].frame == original
+}
+
+test "one-shot group actions respect the active app, mirror, cycle and restore" {
+    let m = snap_fixture(false)
+    let a = m.clients[0].frame
+    let b = m.clients[2].frame
+    assert m.command("snap tile-active-app")
+    assert m.clients[0].frame.w == 600
+    assert m.clients[2].frame == b
+    assert m.command("snap reverse-all")
+    assert m.clients[0].frame.x == -600
+    assert m.clients[1].frame.x == -1200
+    assert m.command("snap restore-all")
+    assert m.clients[0].frame == a && m.clients[2].frame == b
+    assert m.command("snap stack-all")
+    assert m.command("snap cycle-stacked-windows")
+    assert m.focused() == 2
+    assert m.command("snap cycle-stacked-windows-backward")
+    assert m.focused() == 1
+    assert m.command("snap stack-all")
+    assert m.clients[0].frame == a && m.clients[2].frame == b
+    assert m.command("snap tile-rows")
+    assert m.clients[0].frame.w == 1200 && m.clients[0].frame.h == 200
+    assert m.command("snap tile-rows")
+    assert m.clients[0].frame.w == 600 && m.clients[0].frame.h == 400
+    assert m.command("snap tile-rows")
+    assert m.clients[0].frame.w == 1200 && m.clients[0].frame.h == 200
+}
+
+test "grid, logical coordinates, display edges and sidebar reservation" {
+    let m = snap_fixture(true)
+    assert m.command("snap top-center-sixth")
+    assert m.clients[0].frame == Rect { x: -800, y: 310, w: 400, h: 400 }
+    assert m.command("snap grid 1 1 3 2 4 4")
+    assert m.clients[0].frame == Rect { x: -600, y: 210, w: 600, h: 600 }
+    assert m.command("snap rect 40 40 400 600")
+    assert m.clients[0].frame == Rect { x: -760, y: -50, w: 400, h: 600 }
+    assert m.command("snap position 5 10")
+    assert m.command("snap size 360 510")
+    assert m.clients[0].frame == Rect { x: -795, y: -80, w: 360, h: 510 }
+    assert m.command("snap left-todo")
+    assert m.command("snap maximize --window-id 2")
+    assert m.clients[0].frame.w == 200
+    assert m.clients[1].frame.w == 600
+    assert m.clients[0].frame.intersection(m.clients[1].frame) == 0
+    for invalid in ["grid 0 0 1 1 0 1", "grid 3 1 2 1 4 4", "grid 0 0 0 0 4 4",
+        "size 0 0", "size -5 9", "rect 10 1 10 18446744073709551615", "unknown", "left-half extra"] {
+        assert !m.command("snap $invalid")
+    }
+}
+
+test "arbitrary snap extents and repeated operations stay positive under extreme gaps" (seed: u64) {
+    let box = Rect { x: -310, y: -90, w: 1 + (seed % 2034).to_i64(), h: 1 + (seed % 1403).to_i64() }
+    let c = Canvas { area: box, across: (seed % 90).to_i64(), down: (seed % 49).to_i64() }
+    let count = 0u64
+    for code in 0..146 {
+        if c.placement(code, box.inset(30), seed % 36, SnapOptions {}) is .Some(r) {
+            count += 1
+            assert r.valid()
+            assert r == r.inside(box)
+        }
+    }
+    assert count == 124
+}

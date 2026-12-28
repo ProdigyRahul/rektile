@@ -72,6 +72,7 @@ pub struct Client {
     pub recency: u64 = 0
     pub weight: i64 = 100
     pub cut: Cut = Cut {}
+    pub snap: SnapState = SnapState {}
 }
 
 /// The host reports a stable identity and current physical rectangle.
@@ -93,6 +94,8 @@ pub struct Observation {
 @repr(C)
 pub struct Policy {
     pub aero: bool = false
+    pub manual: bool = false
+    pub snap: SnapOptions = SnapOptions {}
     pub normalize: bool = true
     pub opposite: bool = true
     pub padding: i32 = 30
@@ -132,4 +135,26 @@ pub fn Model.new(area: Rect) -> Model {
         desks: Vec.filled(WORKSPACES, Desk {})
         screens: [Screen { id: 1, area, page: 1 }]
     }
+}
+
+/// A single checkpoint survives repeated resizing and display transfers.
+/// The Mac adapter owns undo history independently of this restore point.
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct SnapState {
+    pub saved: Rect = Rect {}
+    pub page: u64 = 0
+    pub code: u32 = 0
+    pub turns: u32 = 0
+    pub was_floating: bool = false
+}
+
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct SnapOptions {
+    pub width: u32 = 0
+    pub height: u32 = 0
+    pub step: u32 = 0
+    pub percent: u32 = 0
+    pub once: bool = false
 }

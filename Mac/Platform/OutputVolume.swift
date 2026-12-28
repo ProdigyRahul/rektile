@@ -5,7 +5,10 @@ import Foundation
 /// physical device. Fixed-output devices may expose no scalar or mute.
 enum OutputVolume {
     enum Adjustment: Equatable {
-        case set(Float), step(Float), mute(Bool?), invalid
+        case set(Float)
+        case step(Float)
+        case mute(Bool?)
+        case invalid
 
         init(_ args: [String]) {
             let words = args.filter { $0 != "--no-gui" }

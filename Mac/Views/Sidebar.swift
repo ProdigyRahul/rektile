@@ -28,7 +28,7 @@ struct Sidebar: View {
             footer("gearshape", "Settings", .general)
         }
         .padding(.horizontal, 12).padding(.bottom, 15)
-        .frame(width: 215)
+        .frame(width: controller.engine.names.count > 9 ? 233 : 215)
         .foregroundStyle(Ink.text)
         .background(Ink.sidebar)
     }
@@ -79,7 +79,7 @@ private struct DeskRow: View {
                         .foregroundStyle(selected ? Ink.mark : Ink.muted).frame(width: 17, height: 12)
                         .frame(width: 19)
                 }
-                Text(name).lineLimit(1).truncationMode(.tail)
+                Text(name).lineLimit(1).truncationMode(.middle).minimumScaleFactor(0.94)
                     .font(.system(size: 13, weight: selected ? .semibold : .regular))
                 Spacer(minLength: 0)
                 HStack(spacing: -4) {
