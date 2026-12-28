@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.2 · 28 December 2026
+
+- Reconcile stable snapshots without allocating a lookup map. Recover focus in a single pass over the windows and workspaces.
+- Skip layout work for ordinary focus changes. Recalculate when zoom, overlays, folded groups or scrolling affect what is visible.
+- Cache the serialized workspace and monitor labels. Add equivalence tests and an optimized Swift test target.
+
 ## 0.4.1 · 28 December 2026
 
 - Submit frame changes to the serial Accessibility worker without waiting for menu rendering.

@@ -376,7 +376,6 @@ priv fn aero_run(mut m: Model, req: Request) -> bool {
 pub fn Model.command(mut m: Model, text: str) -> bool {
     if text == "refresh-layout" { m.arrange(); return true }
     let .Some(req) = request_of(text) else { return false }
-    let legacy = parse(text)
     let is_layout = req.verb == "layout" && req.args.len() == 1 && req.args[0] != "accordion"
     let simple = (req.verb == "swap" && req.args.len() == 2) ||
         (req.verb == "focus" && (text == "focus next" || text == "focus prev")) ||
@@ -384,11 +383,15 @@ pub fn Model.command(mut m: Model, text: str) -> bool {
         (req.verb == "send" && text.ends_with("-screen"))
     let scoped = req.verb == "place" || req.verb == "workspace" || req.verb == "send" || req.verb == "follow" ||
         req.verb == "focus" || req.verb == "move" || req.verb == "layout"
-    if legacy is .Some(cmd) && (!m.policy.aero || !scoped || simple || is_layout) {
+    let native = req.verb != "snap" && req.verb != "place-frame" && req.verb != "grab"
+    if native && (!m.policy.aero || !scoped || simple || is_layout) && parse(text) is .Some(cmd) {
         if req.verb == "layout" && m.policy.aero { flatten_tree(mut m, m.session.current) }
         return m.apply(cmd)
     }
+    let page = m.session.current
+    let zoomed = m.desks[page - 1].zoomed
     if !aero_run(mut m, req) { return false }
+    if (req.verb == "focus" || req.verb == "focus-back-and-forth") && stable_focus(m, page, zoomed) { return true }
     m.arrange()
     true
 }

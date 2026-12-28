@@ -88,9 +88,15 @@ pub fn step(
     if desks.is_empty() || desks.len() > MAX_DESKS || screens.len() > desks.len() { return INVALID_STATE }
     let used = session.branches.to_u64()
     if used > MAX_WINDOWS || used > branches.len() || labels.len() > 16384 || displays.len() > 32768 { return INVALID_STATE }
-    let keys = std.text.from_utf8_slice(labels) ?? ""
-    let names = std.text.from_utf8_slice(displays) ?? ""
     if input.len() > 4096 { return INVALID_COMMAND }
+    let text = std.text.from_utf8_slice(input) ?? ""
+    // Names never participate in geometry, observation or plain focus.
+    // Preserve them for every grammar form with a named destination.
+    let needs_keys = text.starts_with("workspace ") || text.starts_with("send ") || text.starts_with("follow ") ||
+        text.starts_with("move-node-to-workspace ") || text.starts_with("move-app-to-workspace ") ||
+        text.starts_with("summon-workspace ") || text.starts_with("place ") || text.contains("--workspace ")
+    let keys = if needs_keys { std.text.from_utf8_slice(labels) ?? "" } else { "" }
+    let names = if text.contains("-monitor ") { std.text.from_utf8_slice(displays) ?? "" } else { "" }
     let model = Model {
         session, desks: std.slice.to_vec(desks), screens: std.slice.to_vec(screens),
         clients: std.slice.to_vec(clients[0..count]), policy,
@@ -105,7 +111,6 @@ pub fn step(
         if !valid_observations(seen, model.desks.len()) { return INVALID_STATE }
         model.observe(seen, active)
     } else {
-        let text = std.text.from_utf8_slice(input) ?? ""
         if !model.command(text) {
             if parse(text).is_none() && !aero_verb(text) { return INVALID_COMMAND }
             return UNAVAILABLE

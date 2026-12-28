@@ -185,7 +185,10 @@ priv fn execute(mut m: Model, cmd: Command) -> bool {
 }
 
 pub fn Model.apply(mut m: Model, cmd: Command) -> bool {
+    let page = m.session.current
+    let zoomed = m.desks[page - 1].zoomed
     let ok = execute(mut m, cmd)
+    if ok && (cmd is .Focus(_) | .CycleFocus(_) | .Raise(_)) && stable_focus(m, page, zoomed) { return true }
     m.arrange()
     ok
 }

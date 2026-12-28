@@ -369,3 +369,59 @@ test "targeted layout and transfer keep focus and append outside destination sub
     assert m.command("layout --window-id 3 floating")
     assert m.session.current == 1 && m.focused() == 1
 }
+
+test "optimized focus transitions agree with unconditional layout" (seed: u64) {
+    let m = omarchy_fixture(3 + seed % 8)
+    let sequence = ["focus next", "focus prev", "focus --wrap-around dfs-next", "focus --wrap-around right",
+        "focus --wrap-around left", "focus-back-and-forth", "focus --window-id 1", "focus --window-id 3",
+        "focus --dfs-index 2", "group join right", "group focus next", "group leave",
+        "scrolling toggle", "pin", "scratchpad move", "scratchpad toggle", "pseudo", "fullscreen",
+        "layout h_accordion", "layout h_tiles", "layout floating tiling", "workspace 2", "workspace 1"]
+    let state = seed % 2147483646 + 1
+    for _ in 0..56 {
+        state = state * 48271 % 2147483647
+        let _ = m.command(sequence[state % sequence.len()])
+        let selected = m.focused()
+        let frames_before = [c.frame for c in m.clients]
+        let hidden = [c.state.concealed for c in m.clients]
+        m.arrange()
+        assert selected == m.focused()
+        assert frames_before == [c.frame for c in m.clients]
+        assert hidden == [c.state.concealed for c in m.clients]
+    }
+}
+
+test "ordered and shuffled observations produce identical floating, sleep and focus state" (seed: u64) {
+    let a = aero_fixture(8)
+    let b = aero_fixture(8)
+    assert a.command("layout floating") && b.command("layout floating")
+    let observed: Vec<Observation> = []
+    for i in 0..8 {
+        observed.push(Observation { id: i + 1, app: 6, sleeping: seed % 8 == i, min_width: 100,
+            frame: Rect { x: -1102, y: 45 + i.to_i64(), w: 504, h: 343 } })
+    }
+    let reverse = [observed[7 - i] for i in 0..8]
+    a.observe(observed, 1 + (seed + 1) % 8)
+    b.observe(reverse, 1 + (seed + 1) % 8)
+    assert a.desks == b.desks
+    assert a.clients == b.clients
+    assert a.session == b.session
+}
+
+test "focus repair preserves live selection, most recent fallback and maximum workspace" {
+    let m = aero_fixture(3)
+    m.desks = Vec.filled(MAX_DESKS, Desk {})
+    m.clients[0].page = MAX_DESKS
+    m.clients[1].page = MAX_DESKS
+    m.clients[1].recency = 100
+    m.desks[MAX_DESKS - 1].focused = m.clients[0].id
+    m.repair()
+    assert m.desks[MAX_DESKS - 1].focused == 1
+    assert m.focused() == 3
+    m.clients[0].sleeping = true
+    m.repair()
+    assert m.desks[MAX_DESKS - 1].focused == 2
+    m.clients[1].state.layer = STASHED
+    m.repair()
+    assert m.desks[MAX_DESKS - 1].focused == 0
+}

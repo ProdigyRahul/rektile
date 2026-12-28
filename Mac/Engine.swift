@@ -82,10 +82,13 @@ struct Engine {
         aero: false, manual: false, dwindle: false, snap: .init(), normalize: true, opposite: true, padding: 30,
         vertical: -1,
         top: -1, right: -1, bottom: -1, primary: 0, builtin: 0)
-    private(set) var names = (1...9).map(String.init)
+    private(set) var names = (1...9).map(String.init) {
+        didSet { pageLabels = Array(names.joined(separator: "\n").utf8) }
+    }
+    private var pageLabels: [UInt8] = []
     private var gapRules: [AeroProfile.GapOverride] = []
     private var monitorGaps: [UInt64: raktile_MonitorGaps] = [:]
-    private var screenNames: [String] = []
+    private var monitorLabels: [UInt8] = []
     private(set) var groups: [raktile_Branch] = []
     var pages: [UInt64] { names.indices.map { UInt64($0 + 1) } }
     func key(_ page: UInt64) -> String {
@@ -137,7 +140,8 @@ struct Engine {
 
     mutating func assign(_ displays: [Display], pins: [AeroProfile.Pin]) {
         let ordered = displays.sortedForTiling
-        screenNames = ordered.map { $0.name.replacingOccurrences(of: "\n", with: " ") }
+        let namesForScreens = ordered.map { $0.name.replacingOccurrences(of: "\n", with: " ") }
+        monitorLabels = Array(namesForScreens.joined(separator: "\n").utf8)
         if !gapRules.isEmpty {
             monitorGaps.removeAll(keepingCapacity: true)
             for display in ordered {
@@ -259,8 +263,6 @@ struct Engine {
             policy.dwindle && (!observations.isEmpty || command.starts(with: "move-app-to-workspace".utf8))
         let groupCapacity = min(1024, groups.count + (isBulk ? max(1, capacity) : 1))
         groups.append(contentsOf: repeatElement(raktile_Branch(), count: groupCapacity - groups.count))
-        let pageLabels = Array(names.joined(separator: "\n").utf8)
-        let monitorLabels = Array(screenNames.joined(separator: "\n").utf8)
         let status = rt_step(
             &session, &desks, workspaceCount, &screens, screenCount, &tiles, capacity, UInt64(count),
             observations, observations.count, active, command, command.count,

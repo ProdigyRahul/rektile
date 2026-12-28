@@ -10,7 +10,7 @@ CLI := .build/raktile
 SWIFT_PATHS := Mac Tests Package.swift scripts/icon.swift Benchmarks/*.swift
 SWIFT_NATIVE := ./scripts/swift-native.sh
 
-.PHONY: bench-host bench-ax setup check engine native cli app debug install run preview test test-ax test-ui test-install stress bench lint format verify snapshots zip release clean
+.PHONY: bench-host bench-ax setup check engine native cli app debug install run preview test test-ax test-ui test-install test-release stress bench lint format verify snapshots zip release clean
 
 setup:
 	./scripts/setup.sh
@@ -70,6 +70,9 @@ preview: app
 
 test: engine native cli
 	RAKTILE_UI_TEST=1 $(SWIFT_NATIVE) debug test
+
+test-release: $(HEADER) cli
+	RAKTILE_UI_TEST=1 $(SWIFT_NATIVE) release test -c release -Xswiftc -DRAKTILE_TEST_BUILD
 
 test-ui: native cli
 	RAKTILE_UI_TEST=1 $(SWIFT_NATIVE) debug test --filter QuickPanelTests

@@ -57,9 +57,35 @@ priv fn admit(mut m: Model, move client: Client, at_root: bool) {
     m.clients.push(move item)
 }
 
+priv fn update_seen(mut m: Model, pos: u64, obs: Observation) {
+    let item = m.clients[pos]
+    if item.floating && !item.state.concealed && !item.sleeping && !obs.sleeping &&
+        m.screen(item.page).is_some() && m.desks[item.page - 1].zoomed != item.id {
+        m.clients[pos].home = obs.frame
+    }
+    m.clients[pos].sleeping = obs.sleeping
+    m.clients[pos].min_width = obs.min_width
+    m.clients[pos].min_height = obs.min_height
+    m.clients[pos].app = obs.app
+}
+
 /// Reconcile a complete snapshot. Repeated observations do not change
 /// tile order. A temporarily minimized or hidden client keeps its slot.
 pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
+    // Most notifications describe the same identities in the same order.
+    // Avoid building an ID map in that common case. Geometry and sleep
+    // state still go through the ordinary update path.
+    if seen.len() == m.clients.len() {
+        let stable = for i in 0..seen.len() {
+            if seen[i].id != m.clients[i].id { break false }
+        } else { true }
+        if stable {
+            for i in 0..seen.len() { update_seen(mut m, i, seen[i]) }
+            if active != 0 { let _ = m.focus(active) }
+            m.arrange()
+            return
+        }
+    }
     let known: Map<u64, u64> = Map.new()
     for i in 0..seen.len() { known.insert(seen[i].id, i) }
     let pos = m.clients.len()
@@ -71,14 +97,7 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
             continue
         }
         let obs = seen[index]
-        if item.floating && !item.state.concealed && !item.sleeping && !obs.sleeping &&
-            m.screen(item.page).is_some() && m.desks[item.page - 1].zoomed != item.id {
-            m.clients[pos].home = obs.frame
-        }
-        m.clients[pos].sleeping = obs.sleeping
-        m.clients[pos].min_width = obs.min_width
-        m.clients[pos].min_height = obs.min_height
-        m.clients[pos].app = obs.app
+        update_seen(mut m, pos, obs)
     }
     for obs in seen {
         if !known.contains(obs.id) || obs.sleeping { continue }

@@ -175,7 +175,7 @@ extension SettingsStore {
 enum AppResource {
     static func url(_ name: String, _ type: String) throws -> URL {
         if let file = Bundle.main.url(forResource: name, withExtension: type) { return file }
-        #if DEBUG
+        #if DEBUG || RAKTILE_TEST_BUILD
             let here = URL(fileURLWithPath: #filePath)
             return here.deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Resources/" + name + "." + type)
