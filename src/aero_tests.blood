@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 priv fn aero_fixture(n: u64) -> Model {
     let m = Model.new(Rect { x: -1200, y: 32, w: 1200, h: 900 })

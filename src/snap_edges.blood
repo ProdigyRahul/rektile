@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // One-based action ordinals leave zero for "outside a snap area".
 // The pointer is in global AX coordinates. A screen's physical boundary

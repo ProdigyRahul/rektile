@@ -8,10 +8,10 @@ enum PlacementLink: Equatable {
     case action(String)
 
     static var scheme: String {
-        #if RAKTILE_BENCHMARK
-            "raktile-benchmark"
+        #if REKTILE_BENCHMARK
+            "rektile-benchmark"
         #else
-            BuildInfo.debug ? "raktile-debug" : "raktile"
+            BuildInfo.debug ? "rektile-debug" : "rektile"
         #endif
     }
 

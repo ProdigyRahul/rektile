@@ -1,5 +1,5 @@
 import AppKit
-import RaktileBlood
+import RektileBlood
 
 extension AeroProfile {
     struct Condition: Decodable, Sendable {

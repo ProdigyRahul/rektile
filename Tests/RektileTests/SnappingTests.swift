@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 @MainActor
 struct SnappingTests {
@@ -21,7 +21,7 @@ struct SnappingTests {
             #expect(app.engine.tiles.first { $0.id == 2 }?.frame.rect == sibling)
             try app.dispatch("snap restore", activate: false)
             #expect(app.engine.selectedTile?.frame.rect == original)
-            try app.selectProfile(.raktile)
+            try app.selectProfile(.rektile)
             #expect(app.engine.visibleTiles.allSatisfy { !$0.floating })
         }
     }

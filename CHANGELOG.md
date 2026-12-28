@@ -1,5 +1,10 @@
 # Changes
 
+## 0.4.7 · 28 December 2026
+
+- Rename the app, CLI, package, settings directory and URL scheme to Rektile. The new app identifier requires a fresh Accessibility approval.
+- Allow local installs to use a consistent development signature and check identity changes before replacing a signed installation.
+
 ## 0.4.6 · 28 December 2026
 
 - Check macOS focus before a keyboard move. Rapid moves stay in order, and an untracked dialog cannot send the previous window to another workspace.

@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 test "valid preferences expand all presets into distinct, executable commands" {
     for modifier in ["ctrl+alt", "ctrl+cmd", "alt"] {

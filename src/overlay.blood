@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 /// Pins travel with their display. Scratch windows are kept out of every
 /// ordinary layout and can be summoned together over the active workspace.

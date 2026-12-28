@@ -46,7 +46,7 @@ static void add_stats(pid_t pid, Usage *out, unsigned depth) {
         char name[PROC_PIDPATHINFO_MAXSIZE] = {0};
         if (proc_pidpath(children[i], name, sizeof(name)) > 0 &&
             (strstr(name, "/Raycast.app/") || strstr(name, "/Raycast Backend") || strstr(name, "/com.raycast.macos/") ||
-             strstr(name, "/Raktile.app/") || strstr(name, "/Raktile Benchmark.app/"))) {
+             strstr(name, "/Rektile.app/") || strstr(name, "/Rektile Benchmark.app/"))) {
             add_stats(children[i], out, depth - 1);
         }
     }
@@ -58,7 +58,7 @@ Usage measure_usage(pid_t pid, int descendants) {
     return usage;
 }
 
-#ifdef RAKTILE_VALIDATE_USAGE
+#ifdef REKTILE_VALIDATE_USAGE
 int main(int argc, const char *argv[]) {
     if (argc != 2) return 2;
     const pid_t pid = (pid_t)atoi(argv[1]);

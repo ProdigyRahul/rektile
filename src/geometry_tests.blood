@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 test "signed coordinates stay on the target screen" {
     let area = Rect { x: -1512, y: -80, w: 1512, h: 900 }

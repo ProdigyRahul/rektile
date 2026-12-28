@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // A second pass is needed only after an app has reported a larger actual
 // size than requested. It operates on logical points, independent of AX.

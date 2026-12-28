@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // Parse the window manager's expression grammar only. No interpolation
 // of shell variables, glob expansion, command substitution or system shell.

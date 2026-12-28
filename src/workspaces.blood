@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 pub fn valid_page(page: u64) -> bool { page >= 1 && page <= WORKSPACES }
 

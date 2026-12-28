@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 /// Balanced one-shot grids share the tiler's lower-bound allocator.
 /// First fit whole rows/columns, then fit the windows in each band. If

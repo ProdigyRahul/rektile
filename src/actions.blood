@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 priv fn resolve(m: Model, dest: Destination) -> u64 {
     let current = m.session.current

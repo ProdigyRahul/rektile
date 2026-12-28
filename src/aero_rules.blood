@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 /// Window conditions compile to postfix instructions. Only named, non-title
 /// fields are allowed. An unsupported clause skips the entire rule, even in

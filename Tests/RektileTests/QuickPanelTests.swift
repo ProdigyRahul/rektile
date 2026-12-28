@@ -3,9 +3,9 @@ import Carbon.HIToolbox
 import SwiftUI
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["RAKTILE_UI_TEST"] == "1"))
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["REKTILE_UI_TEST"] == "1"))
 @MainActor
 struct QuickPanelTests {
     @Test func navigatingAndChoosingAnAction() throws {
@@ -84,7 +84,7 @@ extension QuickPanelTests {
         let hotkeys = Hotkeys()
         defer { hotkeys.stop() }
         let key = Shortcut(
-            command: "palette", title: "Quick actions", group: "Raktile", keys: "ctrl+alt+shift+cmd+grave")
+            command: "palette", title: "Quick actions", group: "Rektile", keys: "ctrl+alt+shift+cmd+grave")
         var received: [String] = []
         hotkeys.onCommand = { received.append($0) }
         let conflicts = hotkeys.replace([key])
@@ -95,7 +95,7 @@ extension QuickPanelTests {
         #expect(received == ["palette"])
         // A late event from a previous mode must never trigger the action
         // occupying that position in the new mode.
-        let replacement = Shortcut(command: "balance-sizes", title: "Balance", group: "Raktile", keys: key.keys)
+        let replacement = Shortcut(command: "balance-sizes", title: "Balance", group: "Rektile", keys: key.keys)
         try #require(hotkeys.replace([replacement]).isEmpty)
         _ = try routeLocalHotkey(1)
         #expect(received == ["palette"])

@@ -1,13 +1,13 @@
 import Foundation
-import RaktileBlood
+import RektileBlood
 
 enum Keymap: String, CaseIterable, Codable, Identifiable {
-    case raktile, personal, aerospace, omarchy, rectangle, spectacle
+    case rektile, personal, aerospace, omarchy, rectangle, spectacle
     var manual: Bool { self == .rectangle || self == .spectacle }
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .raktile: "Raktile"
+        case .rektile: "Rektile"
         case .personal: "My AeroSpace config"
         case .aerospace: "AeroSpace defaults"
         case .omarchy: "Omarchy for Mac"
@@ -18,7 +18,7 @@ enum Keymap: String, CaseIterable, Codable, Identifiable {
 }
 
 struct InputProfile: Codable, Equatable {
-    var keymap: Keymap = .raktile
+    var keymap: Keymap = .rektile
     var rectangle = false
     var snapEdges = false
     var snap: SnapPreferences?
@@ -133,7 +133,7 @@ struct AeroProfile: Decodable, Sendable {
 
     static func load(_ source: Keymap) throws -> Self? {
         switch source {
-        case .raktile, .rectangle, .spectacle: nil
+        case .rektile, .rectangle, .spectacle: nil
         case .aerospace: try read(stockURL())
         case .omarchy: try read(AppResource.url("Omarchy", "toml"))
         case .personal: try read(personalURL())
@@ -175,7 +175,7 @@ extension SettingsStore {
 enum AppResource {
     static func url(_ name: String, _ type: String) throws -> URL {
         if let file = Bundle.main.url(forResource: name, withExtension: type) { return file }
-        #if DEBUG || RAKTILE_TEST_BUILD
+        #if DEBUG || REKTILE_TEST_BUILD
             let here = URL(fileURLWithPath: #filePath)
             return here.deletingLastPathComponent().deletingLastPathComponent()
                 .appendingPathComponent("Resources/" + name + "." + type)

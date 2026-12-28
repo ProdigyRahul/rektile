@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 @Test func validSettingsRoundTripThroughBlood() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

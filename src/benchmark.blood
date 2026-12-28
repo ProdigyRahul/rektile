@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // Measure policy separately from inter-process Accessibility latency.
 // Alternate operations and consume the result to keep the hot loop live.

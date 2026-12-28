@@ -190,7 +190,7 @@ extension Controller {
         placingFocus = false
         if report.recoveryError {
             pause()
-            notify("Tiling paused. Raktile couldn’t save window recovery data.")
+            notify("Tiling paused. Rektile couldn’t save window recovery data.")
             return
         }
         if report.limitsChanged { scheduleScan(.structure) }

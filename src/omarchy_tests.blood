@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 priv fn omarchy_fixture(n: u64) -> Model {
     let m = aero_fixture(0)

@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 @derive(Copy, Eq, Show)
 pub enum Destination {

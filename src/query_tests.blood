@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 test "AeroSpace queries support projections, typed JSON and whitespace padding" {
     let items = std.json.decode<Vec<Map<str,str>>>(r#"[{"window-id":"7","app-name":"Editor","workspace":"0","focused":"true"},{"window-id":"92","app-name":"Browser","workspace":"A","focused":"false"}]"#)?

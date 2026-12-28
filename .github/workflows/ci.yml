@@ -18,7 +18,7 @@ jobs:
       - run: make engine stress cli
         env:
           BLOOD_CC: clang-18
-      - run: .build/raktile check-config examples/config.json
+      - run: .build/rektile check-config examples/config.json
   macos:
     runs-on: macos-15
     timeout-minutes: 20

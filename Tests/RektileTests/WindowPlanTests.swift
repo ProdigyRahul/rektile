@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 @MainActor
 struct WindowPlanTests {

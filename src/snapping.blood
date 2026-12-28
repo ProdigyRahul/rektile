@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // A snap is a reversible change to a floating frame, independent of the
 // per-workspace tiling algorithm. The first operation stores a checkpoint.

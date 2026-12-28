@@ -86,7 +86,7 @@
             try controller.selectProfile(.aerospace)
             controller.openSettings(.shortcuts)
             try render("aerospace-keys", dark: true, width: 1024, height: 576)
-            try controller.selectProfile(.raktile)
+            try controller.selectProfile(.rektile)
             controller.openSettings(.general)
             try render("general", dark: true)
             controller.openSettings(.rules)

@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // A divider right before a leaf belongs either to that leaf's parent or
 // to an ancestor. On removal keep the older of the two surrounding cuts.

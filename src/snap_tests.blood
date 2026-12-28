@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 priv fn snap_fixture(portrait: bool) -> Model {
     let area = if portrait { Rect { x: -800, y: -90, w: 800, h: 1200 } }

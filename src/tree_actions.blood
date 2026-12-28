@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 @derive(Copy)
 priv struct Neighbor {

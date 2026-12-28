@@ -1,5 +1,5 @@
 import AppKit
-import RaktileBlood
+import RektileBlood
 
 extension Controller {
     /// A Carbon hotkey can arrive before the focus-change notification

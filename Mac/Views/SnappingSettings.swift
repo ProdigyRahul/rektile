@@ -1,4 +1,4 @@
-import RaktileBlood
+import RektileBlood
 import SwiftUI
 
 struct SnappingSettings: View {

@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 @MainActor
 struct ProfileTests {
@@ -35,7 +35,7 @@ struct ProfileTests {
         try dispatch("backspace", on: manager)
         #expect(manager.engine.visibleTiles.count == 1)
         #expect(manager.bindingMode == "main")
-        try manager.selectProfile(.raktile)
+        try manager.selectProfile(.rektile)
         #expect(manager.engine.pages.count == 9)
     }
 
@@ -59,7 +59,7 @@ struct ProfileTests {
         #expect(app.engine.selected == selected)
     }
 
-    @Test func namedProfilesSurviveReloadWithoutReplacingRaktileSettings() throws {
+    @Test func namedProfilesSurviveReloadWithoutReplacingRektileSettings() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = SettingsStore(directory: directory)
@@ -74,7 +74,7 @@ struct ProfileTests {
         let reloaded = try Controller(store: store, support: directory)
         #expect(reloaded.input.keymap == .aerospace)
         #expect(reloaded.engine.names.contains("C"))
-        try reloaded.selectProfile(.raktile)
+        try reloaded.selectProfile(.rektile)
         #expect(reloaded.windowName == "Writing")
         #expect(try Data(contentsOf: store.url) == original)
     }
@@ -147,7 +147,7 @@ struct ProfileTests {
 
     /// Optional, read-only verification for a local keymap. Never print
     /// the file, app identifiers, patterns or keyboard contents.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["RAKTILE_CHECK_PERSONAL"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["REKTILE_CHECK_PERSONAL"] == "1"))
     func localProfileReplay() throws {
         let profile = try AeroProfile.read(AeroProfile.personalURL())
         #expect(profile.warnings.isEmpty)

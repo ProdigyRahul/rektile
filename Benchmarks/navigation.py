@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BASE = "924e6281b3ac45cbaa267c742073b3415ed6e757"  # v0.4.5
 COUNTS = {"send": 10, "follow": 30, "switch": 10, "back": 20}
 RUN = ["./scripts/swift-native.sh", "release", "test", "-c", "release",
-       "-Xswiftc", "-DRAKTILE_TEST_BUILD", "--no-parallel", "--filter", "personalWorkspaceTransfers"]
+       "-Xswiftc", "-DREKTILE_TEST_BUILD", "--no-parallel", "--filter", "personalWorkspaceTransfers"]
 
 
 def prepare_baseline(path):
@@ -25,9 +25,11 @@ def prepare_baseline(path):
     archive = path.parent / "control.tar"
     subprocess.run(["git", "archive", BASE, "-o", str(archive)], cwd=ROOT, check=True)
     subprocess.run(["tar", "-xf", str(archive), "-C", str(path)], check=True)
+    # The earlier tag predates the rename. Adapt only the test namespace
+    # and environment variables, keeping the measured implementation intact.
     fixture = Path("Tests/Fixture.swift")
     (path / fixture).write_bytes((ROOT / fixture).read_bytes())
-    case = Path("Tests/RaktileTests/WorkspaceAccessibilityTests.swift")
+    case = Path("Tests/RektileTests/WorkspaceAccessibilityTests.swift")
     source = (ROOT / case).read_text()
     # Only 0.4.6+ has the async frontmost-window check. The old callback
     # returns synchronously. Both versions await the placement writer.
@@ -39,13 +41,23 @@ def prepare_baseline(path):
     timed = source[:stop].replace(await_check, "")
     timed = timed.replace("        var emptySelections = 0\n", "")
     timed = timed.replace("            focusEmptyWorkspace: { emptySelections += 1 },\n", "")
-    (path / case).write_text(timed + source[restore:])
+    target = next((path / "Tests").glob("*Tests/AccessibilityTests.swift")).parent
+    module = target.name.removesuffix("Tests")
+    adapter = (timed + source[restore:]).replace("Rektile", module).replace("REKTILE_", module.upper() + "_")
+    (target / case.name).write_text(adapter)
 
 
 def measure(path, build=False):
-    env = dict(os.environ, RAKTILE_AX_TEST="1", RAKTILE_VERIFY_NAVIGATION="1",
-               RAKTILE_FIXTURE=str(path / ".build/fixture"))
-    cmd = RUN if build else [*RUN, "--skip-build"]
+    env = dict(os.environ, REKTILE_AX_TEST="1", REKTILE_VERIFY_NAVIGATION="1",
+               REKTILE_FIXTURE=str(path / ".build/fixture"))
+    tests = next((path / "Tests").glob("*Tests/AccessibilityTests.swift")).parent
+    prefix = tests.name.removesuffix("Tests").upper() + "_"
+    cmd = [item.replace("REKTILE_", prefix) for item in RUN]
+    if prefix != "REKTILE_":
+        env.update({prefix + k[8:]: v for k, v in env.items() if k in
+                    {"REKTILE_AX_TEST", "REKTILE_VERIFY_NAVIGATION", "REKTILE_FIXTURE"}})
+    if not build:
+        cmd.append("--skip-build")
     process = subprocess.run(cmd, cwd=path, env=env, capture_output=True, text=True, timeout=300 if build else 60)
     output = process.stdout + process.stderr
     if process.returncode or "Test personalWorkspaceTransfers() passed" not in output:

@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // Each call is a transaction. Work on private copies and commit only when
 // every import, command and output length is valid. The host checks Blood's

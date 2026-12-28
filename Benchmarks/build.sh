@@ -2,22 +2,22 @@
 set -eu
 cd "$(dirname "$0")/.."
 dir="$PWD/.build/benchmarks"
-host="$dir/Raktile Benchmark.app"
+host="$dir/Rektile Benchmark.app"
 fixture="$dir/Window Fixture.app"
 mkdir -p "$dir"
 make app
-./scripts/swift-native.sh release build --scratch-path "$dir/build" -c release -Xswiftc -DRAKTILE_BENCHMARK
+./scripts/swift-native.sh release build --scratch-path "$dir/build" -c release -Xswiftc -DREKTILE_BENCHMARK
 bin=$(swift build --show-bin-path -c release --scratch-path "$dir/build")
 stage=$(mktemp -d "$dir/stage.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/host.app"
-ditto dist/Raktile.app "$app"
-install -m 755 "$bin/Raktile" "$app/Contents/MacOS/Raktile"
+ditto dist/Rektile.app "$app"
+install -m 755 "$bin/Rektile" "$app/Contents/MacOS/Rektile"
 plist="$app/Contents/Info.plist"
-plutil -replace CFBundleIdentifier -string app.raktile.benchmark.host "$plist"
-plutil -replace CFBundleURLTypes.0.CFBundleURLSchemes.0 -string raktile-benchmark "$plist"
-plutil -replace CFBundleDisplayName -string 'Raktile Benchmark' "$plist"
-plutil -replace CFBundleName -string 'Raktile Benchmark' "$plist"
+plutil -replace CFBundleIdentifier -string app.rektile.benchmark.host "$plist"
+plutil -replace CFBundleURLTypes.0.CFBundleURLSchemes.0 -string rektile-benchmark "$plist"
+plutil -replace CFBundleDisplayName -string 'Rektile Benchmark' "$plist"
+plutil -replace CFBundleName -string 'Rektile Benchmark' "$plist"
 codesign --force --timestamp=none --options runtime --sign - "$app"
 codesign --verify --deep --strict "$app"
 if [ -d "$host" ]; then mv "$host" "$stage/old.app"; fi

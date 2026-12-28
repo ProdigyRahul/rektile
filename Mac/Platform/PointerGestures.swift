@@ -1,5 +1,5 @@
 import AppKit
-import RaktileBlood
+import RektileBlood
 
 /// Only mouse buttons and scrolling participate in the Omarchy profile.
 /// A complete drag owns a single window ID. Its preview is disposable and

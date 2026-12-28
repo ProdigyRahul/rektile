@@ -14,7 +14,7 @@ from pathlib import Path
 MIB = 1024 * 1024
 MEAN = statistics.fmean
 MEDIAN = statistics.median
-PRODUCTS = ("Raktile", "Raycast")
+PRODUCTS = ("Rektile", "Raycast")
 
 
 def percentile(values, q):
@@ -81,7 +81,7 @@ def paired_deltas(data):
     blocks = collections.defaultdict(list)
     for (num, _), pair in pairs.items():
         if all(p in pair for p in PRODUCTS):
-            blocks[num].append(pair["Raktile"] - pair["Raycast"])
+            blocks[num].append(pair["Rektile"] - pair["Raycast"])
     return list(blocks.values())
 
 
@@ -136,7 +136,7 @@ def verify(path):
         if values[0]["expected"] != values[1]["expected"]:
             raise ValueError(f"Different targets in {path}")
         first[name][values[0]["app"]] += 1
-    if len(first) != 12 or any(abs(c["Raycast"] - c["Raktile"]) > 1 for c in first.values()):
+    if len(first) != 12 or any(abs(c["Raycast"] - c["Rektile"]) > 1 for c in first.values()):
         raise ValueError(f"Missing scenarios or unbalanced ordering in {path}")
     return data
 
@@ -161,7 +161,7 @@ def summary(data):
     out = []
     for app in PRODUCTS:
         for scope in ("main", "tree"):
-            row = {"release": data["versions"]["Raktile"], "app": app,
+            row = {"release": data["versions"]["Rektile"], "app": app,
                    "version": data["versions"][app], "scope": scope}
             row.update(latencies(data, app))
             for name, idle in (("idle", True), ("busy", False)):
@@ -193,11 +193,11 @@ def microbenchmarks(paths):
         engine = path.with_name("blood-" + version + ".txt")
         if engine.is_file():
             for line in engine.read_text().splitlines():
-                if not line.startswith("raktile.bench_"):
+                if not line.startswith("rektile.bench_"):
                     continue
                 case, p50, p95, peak, unit = line.split()
                 results.append({"release": version, "source": engine.name, "boundary": "Blood only",
-                                "case": case.removeprefix("raktile.bench_"), "median_ns": float(p50),
+                                "case": case.removeprefix("rektile.bench_"), "median_ns": float(p50),
                                 "p95_ns": float(p95), "checksum": ""})
         controls = path.with_name("interaction-" + version + ".json")
         if controls.is_file():
@@ -217,12 +217,12 @@ def main():
     detail = []
     for path in options.measurements:
         data = verify(path)
-        version = data["versions"]["Raktile"]
+        version = data["versions"]["Rektile"]
         results = summary(data)
         for result in results:
             result["source"] = path.name
             result["gate_idle"] = data["hostIdleFraction"]
-            result["startup_ms"] = data["launchToReadyNs"] / 1e6 if result["app"] == "Raktile" else None
+            result["startup_ms"] = data["launchToReadyNs"] / 1e6 if result["app"] == "Rektile" else None
         totals.extend(results)
         for row in results:
             print(f"{version} {row['app']:7} {row['scope']:4} · {row['successes']} ok, "

@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 /// The adapter supplies strings for native window facts. Filtering,
 /// interpolation and the public types of JSON columns live here.

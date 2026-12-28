@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 pub const WORKSPACES: u64 = 9
 pub const MAX_DESKS: u64 = 128

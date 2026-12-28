@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 /// The same geometry drives shortcuts, grid selection and edge previews.
 /// All fractions use cumulative endpoints, so the last edge is exact even

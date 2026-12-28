@@ -2,26 +2,26 @@
 
 Select **Shortcuts → Keymap → My AeroSpace config** to read an existing TOML file. **AeroSpace defaults** loads the [stock v0.23.0-Beta keymap](https://github.com/nikitabobko/AeroSpace/blob/v0.23.0-Beta/docs/config-examples/default-config.toml). Both profiles use the Blood tree engine. The controls work on sample windows in preview. In live mode, macOS can reserve keys and the app flags registration failures.
 
-Raktile looks for `~/.aerospace.toml` and `$XDG_CONFIG_HOME/aerospace/aerospace.toml` (normally `~/.config/aerospace/aerospace.toml`). Exactly one source must exist. The importer leaves it intact. The profile choice lives separately in `~/.config/raktile/profile.json`. Use `raktile check-aerospace PATH` for an offline count and import warnings. Review `raktile list-bindings --mode main` for the active assignments. A custom file owns the complete keymap, including missing or intentionally unbound keys. For the three-mode profile with Command and digits, see the [workspace navigation reference](Navigation.md).
+Rektile looks for `~/.aerospace.toml` and `$XDG_CONFIG_HOME/aerospace/aerospace.toml` (normally `~/.config/aerospace/aerospace.toml`). Exactly one source must exist. The importer leaves it intact. The profile choice lives separately in `~/.config/rektile/profile.json`. Use `rektile check-aerospace PATH` for an offline count and import warnings. Review `rektile list-bindings --mode main` for the active assignments. A custom file owns the complete keymap, including missing or intentionally unbound keys. For the three-mode profile with Command and digits, see the [workspace navigation reference](Navigation.md).
 
 ## Common workflows
 
 | Goal | Command |
 | --- | --- |
-| Switch to a named workspace | `raktile workspace Work` |
-| Move one window and stay | `raktile move-node-to-workspace 0` |
-| Move and switch with the window | `raktile move-node-to-workspace --focus-follows-window 0` |
-| Move the active app’s eligible windows together | `raktile move-app-to-workspace --focus-follows-window Work` |
-| Find the previous workspace or window | `raktile workspace-back-and-forth` or `raktile focus-back-and-forth` |
-| Cycle nonempty workspaces on the current display | `raktile list-workspaces --monitor focused --empty no \| raktile workspace --stdin --wrap-around next` |
-| Move a whole workspace to the other display | `raktile move-workspace-to-monitor --wrap-around next` |
-| Select a window by stable session ID | `raktile focus --window-id 12` |
+| Switch to a named workspace | `rektile workspace Work` |
+| Move one window and stay | `rektile move-node-to-workspace 0` |
+| Move and switch with the window | `rektile move-node-to-workspace --focus-follows-window 0` |
+| Move the active app’s eligible windows together | `rektile move-app-to-workspace --focus-follows-window Work` |
+| Find the previous workspace or window | `rektile workspace-back-and-forth` or `rektile focus-back-and-forth` |
+| Cycle nonempty workspaces on the current display | `rektile list-workspaces --monitor focused --empty no \| rektile workspace --stdin --wrap-around next` |
+| Move a whole workspace to the other display | `rektile move-workspace-to-monitor --wrap-around next` |
+| Select a window by stable session ID | `rektile focus --window-id 12` |
 
 ## Compatibility boundaries
 
-The [AeroSpace guide](https://nikitabobko.github.io/AeroSpace/guide) describes the reference behavior. Raktile has its own engine, settings, IPC protocol, session IDs and recovery strategy. The following table lists all 46 verbs from the [command reference](https://nikitabobko.github.io/AeroSpace/commands) and what Raktile implements. Passing a shortcut replay checks execution on controlled layouts. It cannot establish identical macOS behavior across every application, display topology or flag combination.
+The [AeroSpace guide](https://nikitabobko.github.io/AeroSpace/guide) describes the reference behavior. Rektile has its own engine, settings, IPC protocol, session IDs and recovery strategy. The following table lists all 46 verbs from the [command reference](https://nikitabobko.github.io/AeroSpace/commands) and what Rektile implements. Passing a shortcut replay checks execution on controlled layouts. It cannot establish identical macOS behavior across every application, display topology or flag combination.
 
-| Commands | Raktile behavior and differences |
+| Commands | Rektile behavior and differences |
 | --- | --- |
 | `workspace`, `workspace-back-and-forth`, `summon-workspace` | Named virtual workspaces, conditional return, monitor-aware ordering, piped lists, display pinning and movement. Up to 128 names. Dynamic names survive until the session ends. |
 | `move-node-to-workspace`, `move-node-to-monitor`, `move-workspace-to-monitor`, `focus-monitor` | Move one window or a whole workspace, keep focus or follow the window, select numbered, primary, secondary and built-in screens. The simple CLI name matcher uses case-insensitive substrings. TOML assignments also support regular expressions and ordered alternatives. |

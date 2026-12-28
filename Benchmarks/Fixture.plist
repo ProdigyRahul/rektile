@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>app.raktile.benchmark.fixture</string>
+    <string>app.rektile.benchmark.fixture</string>
     <key>CFBundleExecutable</key>
     <string>WindowFixture</string>
     <key>CFBundlePackageType</key>

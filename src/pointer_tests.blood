@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 test "modifier dragging swaps tiled occupants and proportionally resizes the local split" {
     let m = aero_fixture(2)

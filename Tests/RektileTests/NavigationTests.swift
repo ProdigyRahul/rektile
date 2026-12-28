@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 /// Exercise physical ANSI key positions through the same AppKit resolver as
 /// the interactive preview. No event is posted to macOS or another process.
@@ -123,7 +123,7 @@ private final class NavigationSession {
 }
 
 @MainActor
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["RAKTILE_VERIFY_NAVIGATION"] == "1"))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["REKTILE_VERIFY_NAVIGATION"] == "1"))
 struct NavigationTests {
     private func localSession() throws -> NavigationSession {
         let profile = try AeroProfile.read(AeroProfile.personalURL())
@@ -134,7 +134,7 @@ struct NavigationTests {
 
     /// One reservation at a time. The local handler checks identity only.
     /// No commands run and no keystrokes are sent to the system.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["RAKTILE_CHECK_REGISTRATION"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["REKTILE_CHECK_REGISTRATION"] == "1"))
     func carbonCanReserveEachBinding() throws {
         _ = NSApplication.shared
         let profile = try AeroProfile.read(AeroProfile.personalURL())

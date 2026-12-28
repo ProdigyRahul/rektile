@@ -1,21 +1,23 @@
 # Window management on Apple M4 Pro
 
+Historical reports use the current project name for consistency. The recorded timings and release numbers are unchanged.
+
 The [0.4.6 report](0.4.6/README.md) covers keyboard transfers, real window focus, recovery checks and a new paired Raycast comparison. The original 0.4.0–0.4.5 series follows below.
 
 28 December 2026 · macOS 26.7.4 · Apple Silicon · 14 CPU cores · 24 GiB RAM · 1,728 × 996 usable points at 2×
 
-Raktile 0.4.5 and the installed Raycast 2.18.1.0 placed the same disposable AppKit window using temporary custom links. There were 20 repetitions of 12 placements per app, alternating which product went first. The two warm-up calls are excluded. See the [test protocol](../../Benchmarks/README.md), [feature comparison](../reference/Raycast.md) and [raw observations](raw/0.4.5.json).
+Rektile 0.4.5 and the installed Raycast 2.18.1.0 placed the same disposable AppKit window using temporary custom links. There were 20 repetitions of 12 placements per app, alternating which product went first. The two warm-up calls are excluded. See the [test protocol](../../Benchmarks/README.md), [feature comparison](../reference/Raycast.md) and [raw observations](raw/0.4.5.json).
 
 ## Results on this Mac
 
-- **Accuracy.** Raktile passed 240/240 requests and Raycast passed 240/240. Each app matched the requested frame exactly in 160 cases. Maximum error was one logical point. The common difference was an AppKit limit at the bottom of full-height windows.
-- **Latency.** The main series produced medians of 28.18 ms for Raktile and 22.65 ms for Raycast. Moving the benchmark host to a fresh staging directory and repeating old and new builds changed the timings materially. See the order checks below. A blanket speed ranking would overstate the evidence.
-- **Resource use.** Raktile used 2.43 ms of main-process CPU per observation versus 7.10 ms for Raycast. Raktile had a smaller physical footprint and higher resident memory than the Raycast main process. Including the separate Raycast Backend changes the memory and CPU totals considerably.
-- **Change since 0.4.0.** Raktile’s median fell 6.3% and main-process CPU time per observation fell 64.9%. The p95 changed from 35.33 to 36.75 ms. The time taken by macOS to deliver a link varied substantially between sessions.
+- **Accuracy.** Rektile passed 240/240 requests and Raycast passed 240/240. Each app matched the requested frame exactly in 160 cases. Maximum error was one logical point. The common difference was an AppKit limit at the bottom of full-height windows.
+- **Latency.** The main series produced medians of 28.18 ms for Rektile and 22.65 ms for Raycast. Moving the benchmark host to a fresh staging directory and repeating old and new builds changed the timings materially. See the order checks below. A blanket speed ranking would overstate the evidence.
+- **Resource use.** Rektile used 2.43 ms of main-process CPU per observation versus 7.10 ms for Raycast. Rektile had a smaller physical footprint and higher resident memory than the Raycast main process. Including the separate Raycast Backend changes the memory and CPU totals considerably.
+- **Change since 0.4.0.** Rektile’s median fell 6.3% and main-process CPU time per observation fell 64.9%. The p95 changed from 35.33 to 36.75 ms. The time taken by macOS to deliver a link varied substantially between sessions.
 
 ## Time from request to frame
 
-| Statistic | Raktile 0.4.5 | Raycast 2.18.1.0 |
+| Statistic | Rektile 0.4.5 | Raycast 2.18.1.0 |
 | --- | ---: | ---: |
 | Median to first movement, ms | 25.72 | 21.12 |
 | Median to within 1 point, ms | 28.18 | 22.65 |
@@ -27,13 +29,13 @@ Raktile 0.4.5 and the installed Raycast 2.18.1.0 placed the same disposable AppK
 | Slowest, ms | 78.47 | 39.47 |
 | Median to last observed frame change, ms | 28.20 | 22.65 |
 
-The median within-pair difference was **+5.59 ms** (Raktile minus Raycast). The 95% round-bootstrap interval was +5.07 to +5.93 ms, based on 240 successful pairs. This interval describes within-session variability. It does not include the larger changes seen between sessions.
+The median within-pair difference was **+5.59 ms** (Rektile minus Raycast). The 95% round-bootstrap interval was +5.07 to +5.93 ms, based on 240 successful pairs. This interval describes within-session variability. It does not include the larger changes seen between sessions.
 
 The fixture reports AppKit move and resize events and polls its own frame as a fallback. It cannot measure the physical display refresh or perceived animation. URL timings include the OS dispatch path. They cannot be used as global-key latency.
 
 ### Per placement
 
-| Target | Raktile median | Raycast median | Raktile p95 | Raycast p95 | Exact, Raktile / Raycast |
+| Target | Rektile median | Raycast median | Rektile p95 | Raycast p95 | Exact, Rektile / Raycast |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 500 × 400 centered | 28.10 | 22.71 | 31.91 | 25.74 | 20 / 20 |
 | Left half | 28.34 | 22.53 | 33.32 | 34.01 | 0 / 0 |
@@ -52,9 +54,9 @@ All timing columns are milliseconds. Exact counts are out of 20 per app. The [pe
 
 ## Process counters
 
-Main-process figures give the closest comparison of the apps performing the placement. The family column adds the identifiable Raycast Backend process. The backend was active before any requests and supplies other Raycast features, so its entire cost cannot be assigned to window management. The Raktile benchmark host had no product helper in these observations.
+Main-process figures give the closest comparison of the apps performing the placement. The family column adds the identifiable Raycast Backend process. The backend was active before any requests and supplies other Raycast features, so its entire cost cannot be assigned to window management. The Rektile benchmark host had no product helper in these observations.
 
-| Metric | Raktile | Raycast main | Raycast family |
+| Metric | Rektile | Raycast main | Raycast family |
 | --- | ---: | ---: | ---: |
 | Idle CPU, % of one core | 0.047 | 0.040 | 30.260 |
 | Idle physical footprint, MiB | 12.41 | 40.60 | 221.19 |
@@ -83,7 +85,7 @@ Main-process figures give the closest comparison of the apps performing the plac
 
 Memory is the median of sampled values unless marked peak. Physical footprint is the OS memory charge. Resident size includes shared memory. CPU times include follow-up work in the sampling window. The raw system counters are estimates and do not measure total battery impact. Zero disk counters do not establish that no filesystem calls occurred.
 
-The load gate saw 78.0% total CPU idle, normal memory pressure and a nominal thermal state. Total idle observation time was 41.79 s. The restricted Raktile host started and selected the fixture in 585.97 ms. This is one launch with setup. Raycast was already running and was never restarted, so no cold-launch comparison is available.
+The load gate saw 78.0% total CPU idle, normal memory pressure and a nominal thermal state. Total idle observation time was 41.79 s. The restricted Rektile host started and selected the fixture in 585.97 ms. This is one launch with setup. Raycast was already running and was never restarted, so no cold-launch comparison is available.
 
 ### Installed application
 
@@ -93,7 +95,7 @@ The release bundle occupied 10.8 MiB on disk and Raycast occupied 281.8 MiB acco
 
 ## Version history
 
-| Raktile build | Raktile median ms | Raycast median ms | Raktile p95 ms | Idle CPU % | CPU ms / interval | Idle MiB |
+| Rektile build | Rektile median ms | Raycast median ms | Rektile p95 ms | Idle CPU % | CPU ms / interval | Idle MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [0.4.0](raw/0.4.0.json) | 30.08 | 22.50 | 35.33 | 0.126 | 6.94 | 12.47 |
 | [0.4.1](raw/0.4.1.json) | 27.77 | 23.00 | 36.37 | 0.049 | 2.43 | 12.63 |
@@ -106,9 +108,9 @@ The first pass removed redundant native updates and dispatch delay. The second p
 
 ## Order and location checks
 
-The repeat protocol stages two existing hosts at the same new temporary path in A/B/B/A order. Each session exercises eight rounds of the same 12 cases against the running Raycast, with 10 seconds of idle sampling at each end. The old and new Raktile hosts use one unchanged fixture executable. These checks are reported separately because run order, path and session length differ from the primary series.
+The repeat protocol stages two existing hosts at the same new temporary path in A/B/B/A order. Each session exercises eight rounds of the same 12 cases against the running Raycast, with 10 seconds of idle sampling at each end. The old and new Rektile hosts use one unchanged fixture executable. These checks are reported separately because run order, path and session length differ from the primary series.
 
-| Session | Build | Raktile median ms | Raycast median ms | Raktile p95 ms | Raycast p95 ms | Raktile CPU ms | Raycast CPU ms |
+| Session | Build | Rektile median ms | Raycast median ms | Rektile p95 ms | Raycast p95 ms | Rektile CPU ms | Raycast CPU ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | [repeat 1](repeat/1-0.4.0.json) | 0.4.0 | 14.56 | 21.88 | 16.86 | 25.50 | 6.87 | 6.89 |
 | [repeat 2](repeat/2-0.4.4.json) | 0.4.4 | 12.37 | 22.68 | 13.76 | 29.69 | 2.45 | 7.15 |
@@ -119,7 +121,7 @@ The repeat protocol stages two existing hosts at the same new temporary path in 
 | [repeat-final 3](repeat-final/3-0.4.5.json) | 0.4.5 | 12.29 | 21.83 | 13.58 | 28.65 | 2.40 | 6.78 |
 | [repeat-final 4](repeat-final/4-0.4.0.json) | 0.4.0 | 14.30 | 21.83 | 16.07 | 27.97 | 6.69 | 7.00 |
 
-For the final build, 432 placements per application were measured across the main session and two repeats. Each product hit all 432 targets within one point and 288 exactly. In the two fresh-path runs, Raktile 0.4.5 reached the target in 12.36 and 12.29 ms median. Raycast reached it in 21.32 and 21.83 ms. The original 0.4.0 host also ran faster in the same staging arrangement. These are separate sessions and should not be pooled into a single figure. See [the full crossover counters](repeat-final/summary.csv).
+For the final build, 432 placements per application were measured across the main session and two repeats. Each product hit all 432 targets within one point and 288 exactly. In the two fresh-path runs, Rektile 0.4.5 reached the target in 12.36 and 12.29 ms median. Raycast reached it in 21.32 and 21.83 ms. The original 0.4.0 host also ran faster in the same staging arrangement. These are separate sessions and should not be pooled into a single figure. See [the full crossover counters](repeat-final/summary.csv).
 
 In a diagnostic build, the delay before the operating system delivered the request changed by roughly 16 ms between groups of trials. Replacing the standard URL handler did not consistently reduce that time. These runs cannot identify a single cause. Compare the original and candidate builds within the same group. The main-process CPU improvement was more stable than the wall-clock comparison.
 
@@ -147,7 +149,7 @@ These local tests omit macOS link delivery. Blood ran 21 samples per case with a
 | Bridge focus | 1.074 | 1.035 | -3.6% |
 | Bridge custom | 1.238 | 1.205 | -2.7% |
 
-Quick Actions panel construction and initial layout fell from 147.87 to 9.04 ms median. Filtering seven prefixes fell from 6.50 to 1.47 ms. These are local UI costs. Raktile’s keyboard bindings can also dispatch directly without link delivery.
+Quick Actions panel construction and initial layout fell from 147.87 to 9.04 ms median. Filtering seven prefixes fell from 6.50 to 1.47 ms. These are local UI costs. Rektile’s keyboard bindings can also dispatch directly without link delivery.
 
 The [microbenchmarks CSV](microbenchmarks.csv) contains every recorded case, including small regressions. Checksums for the matching Swift test cases were identical. The trailing numbers in the Blood case names are window counts. The 32-window case is an unchanged-order snapshot. The nested focus case is a 12-window tree with no geometry-changing effects. Neither substitutes for the end-to-end tests.
 

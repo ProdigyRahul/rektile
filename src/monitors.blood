@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 pub fn Model.monitor_index(m: Model, id: u64) -> Option<u64> {
     for i in 0..m.screens.len() { if m.screens[i].id == id { return .Some(i) } }

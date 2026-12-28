@@ -1,17 +1,17 @@
 import AppKit
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 extension AccessibilityTests {
     /// Foreground discovery and activation are bound to this disposable
     /// process only. No global keys, system events, or title reads.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["RAKTILE_VERIFY_NAVIGATION"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["REKTILE_VERIFY_NAVIGATION"] == "1"))
     @MainActor func personalWorkspaceTransfers() async throws {
         try #require(Accessibility.trusted)
         let profile = try AeroProfile.read(AeroProfile.personalURL())
         let fixture = Process()
-        let executable = try #require(ProcessInfo.processInfo.environment["RAKTILE_FIXTURE"])
+        let executable = try #require(ProcessInfo.processInfo.environment["REKTILE_FIXTURE"])
         fixture.executableURL = URL(fileURLWithPath: executable)
         fixture.arguments = ["--select-first"]
         try fixture.run()

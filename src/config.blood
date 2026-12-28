@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 pub enum ConfigError { Invalid(str) }
 

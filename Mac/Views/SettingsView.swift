@@ -68,7 +68,7 @@ private struct General: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("Startup").sectionTitle()
             option(
-                "Open Raktile at login",
+                "Open Rektile at login",
                 Binding(
                     get: { controller.startsAtLogin }, set: { controller.setLogin($0) }))
             option("Start tiling automatically on launch", $autoResume)

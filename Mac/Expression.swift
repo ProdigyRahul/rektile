@@ -1,5 +1,5 @@
 import Foundation
-import RaktileBlood
+import RektileBlood
 
 private struct Operation: Decodable {
     let kind: String

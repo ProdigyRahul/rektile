@@ -1,7 +1,7 @@
 Package {
-    name: "raktile"
-    version: "0.4.6"
-    entry: "raktile.main"
+    name: "rektile"
+    version: "0.4.7"
+    entry: "rektile.main"
     caps: [.Process, .Fs, .Env, .Stdio, .Net, .Clock]
     toolchain: "0.0.25"
     src: "src"

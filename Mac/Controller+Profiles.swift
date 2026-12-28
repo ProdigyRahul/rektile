@@ -1,5 +1,5 @@
 import AppKit
-import RaktileBlood
+import RektileBlood
 
 extension Controller {
     var shortcuts: [Shortcut] {
@@ -152,7 +152,7 @@ extension Controller {
 
     func performNative(_ command: String) throws {
         let bytes = Array(command.utf8)
-        var action = raktile_NativeAction()
+        var action = rektile_NativeAction()
         guard rt_native_action(bytes, bytes.count, &action), blood_last_trap_code() == 0,
             let first = command.split(separator: " ").first
         else { throw EngineError.invalidCommand }

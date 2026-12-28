@@ -2,11 +2,11 @@ SHELL := /bin/sh
 .DEFAULT_GOAL := app
 BLOOD ?= $(if $(wildcard $(HOME)/.blood/bin/blood),$(HOME)/.blood/bin/blood,blood)
 BLOOD_SOURCES := $(wildcard src/*.blood) package.blood package.lock
-LIBRARY := .build/native/libRaktileBlood.a
-HEADER := .build/native/Raktile.h
-DEBUG_LIBRARY := .build/native/debug/libRaktileBlood.a
-DEBUG_CLI := .build/raktile-debug
-CLI := .build/raktile
+LIBRARY := .build/native/libRektileBlood.a
+HEADER := .build/native/Rektile.h
+DEBUG_LIBRARY := .build/native/debug/libRektileBlood.a
+DEBUG_CLI := .build/rektile-debug
+CLI := .build/rektile
 SWIFT_PATHS := Mac Tests Package.swift scripts/icon.swift Benchmarks/*.swift
 SWIFT_NATIVE := ./scripts/swift-native.sh
 
@@ -25,57 +25,57 @@ engine: check
 
 $(LIBRARY): $(BLOOD_SOURCES)
 	mkdir -p .build/native
-	$(BLOOD) build raktile --emit staticlib --emit-header $(HEADER) -o $@
+	$(BLOOD) build rektile --emit staticlib --emit-header $(HEADER) -o $@
 
 $(HEADER): $(LIBRARY)
-	@test -s $@ || $(BLOOD) build raktile --emit staticlib --emit-header $@ -o $(LIBRARY)
+	@test -s $@ || $(BLOOD) build rektile --emit staticlib --emit-header $@ -o $(LIBRARY)
 
 $(DEBUG_LIBRARY): $(HEADER) $(BLOOD_SOURCES)
 	mkdir -p .build/native/debug
-	$(BLOOD) build raktile --dev --emit staticlib --emit-header .build/native/debug/Raktile.h -o $@
-	cmp .build/native/debug/Raktile.h $(HEADER)
+	$(BLOOD) build rektile --dev --emit staticlib --emit-header .build/native/debug/Rektile.h -o $@
+	cmp .build/native/debug/Rektile.h $(HEADER)
 
 native: $(HEADER) $(DEBUG_LIBRARY)
 
 $(CLI): $(BLOOD_SOURCES)
 	mkdir -p .build
-	$(BLOOD) build raktile.main -o $@
+	$(BLOOD) build rektile.main -o $@
 
 $(DEBUG_CLI): $(BLOOD_SOURCES)
 	mkdir -p .build
-	$(BLOOD) build raktile.main --dev -o $@
+	$(BLOOD) build rektile.main --dev -o $@
 
 cli: $(CLI)
 
-.build/Raktile.icns: scripts/icon.swift
-	swift scripts/icon.swift .build/Raktile.iconset
-	iconutil --convert icns .build/Raktile.iconset --output $@
+.build/Rektile.icns: scripts/icon.swift
+	swift scripts/icon.swift .build/Rektile.iconset
+	iconutil --convert icns .build/Rektile.iconset --output $@
 
-app: $(HEADER) cli .build/Raktile.icns
+app: $(HEADER) cli .build/Rektile.icns
 	$(SWIFT_NATIVE) release build -c release
-	./scripts/bundle.sh release "$$(swift build --show-bin-path -c release)/Raktile"
+	./scripts/bundle.sh release "$$(swift build --show-bin-path -c release)/Rektile"
 
-debug: native $(DEBUG_CLI) .build/Raktile.icns
+debug: native $(DEBUG_CLI) .build/Rektile.icns
 	$(SWIFT_NATIVE) debug build -c debug
-	./scripts/bundle.sh debug "$$(swift build --show-bin-path -c debug)/Raktile"
+	./scripts/bundle.sh debug "$$(swift build --show-bin-path -c debug)/Rektile"
 
 install: app
 	./scripts/install-local.sh
 
 run: install
-	open "$(HOME)/Applications/Raktile.app"
+	open "$(HOME)/Applications/Rektile.app"
 
 preview: app
-	open -n dist/Raktile.app --args --preview
+	open -n dist/Rektile.app --args --preview
 
 test: engine native cli
-	RAKTILE_UI_TEST=1 $(SWIFT_NATIVE) debug test
+	REKTILE_UI_TEST=1 $(SWIFT_NATIVE) debug test
 
 test-release: $(HEADER) cli
-	RAKTILE_UI_TEST=1 $(SWIFT_NATIVE) release test -c release -Xswiftc -DRAKTILE_TEST_BUILD
+	REKTILE_UI_TEST=1 $(SWIFT_NATIVE) release test -c release -Xswiftc -DREKTILE_TEST_BUILD
 
 test-ui: native cli
-	RAKTILE_UI_TEST=1 $(SWIFT_NATIVE) debug test --filter QuickPanelTests
+	REKTILE_UI_TEST=1 $(SWIFT_NATIVE) debug test --filter QuickPanelTests
 
 test-install: app
 	./scripts/test-install.sh
@@ -85,21 +85,21 @@ test-install: app
 	swiftc -parse-as-library -swift-version 6 -warnings-as-errors $< -o $@
 
 test-ax: native cli .build/fixture
-	RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" $(SWIFT_NATIVE) debug test --filter AccessibilityTests
+	REKTILE_AX_TEST=1 REKTILE_FIXTURE="$(CURDIR)/.build/fixture" $(SWIFT_NATIVE) debug test --filter AccessibilityTests
 
 # Opt in only on a Mac with the documented three-mode navigation profile.
 test-navigation: native cli .build/fixture
-	RAKTILE_VERIFY_NAVIGATION=1 RAKTILE_CHECK_PERSONAL=1 RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" $(SWIFT_NATIVE) debug test --no-parallel --filter 'NavigationTests|localProfileReplay|personalWorkspaceTransfers|twoApplicationTransfers|nativeModeShortcuts'
+	REKTILE_VERIFY_NAVIGATION=1 REKTILE_CHECK_PERSONAL=1 REKTILE_AX_TEST=1 REKTILE_FIXTURE="$(CURDIR)/.build/fixture" $(SWIFT_NATIVE) debug test --no-parallel --filter 'NavigationTests|localProfileReplay|personalWorkspaceTransfers|twoApplicationTransfers|nativeModeShortcuts'
 
 bench-navigation:
 	python3 -B Benchmarks/navigation.py
 
 # Explicit local verification. The AX suite can only enumerate its own fixture PID.
-LOCAL_TEST_ENV := RAKTILE_UI_TEST=1 RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" RAKTILE_INTERACTION_BENCH=1
+LOCAL_TEST_ENV := REKTILE_UI_TEST=1 REKTILE_AX_TEST=1 REKTILE_FIXTURE="$(CURDIR)/.build/fixture" REKTILE_INTERACTION_BENCH=1
 
 test-local: engine native cli .build/fixture
 	$(LOCAL_TEST_ENV) $(SWIFT_NATIVE) debug test -c debug --no-parallel
-	$(LOCAL_TEST_ENV) $(SWIFT_NATIVE) release test -c release --no-parallel -Xswiftc -DRAKTILE_TEST_BUILD
+	$(LOCAL_TEST_ENV) $(SWIFT_NATIVE) release test -c release --no-parallel -Xswiftc -DREKTILE_TEST_BUILD
 
 stress:
 	$(BLOOD) test --seeds 1024 --release
@@ -108,7 +108,7 @@ bench:
 	$(BLOOD) bench --samples 15
 
 bench-ui: $(HEADER) cli
-	RAKTILE_INTERACTION_BENCH=1 $(SWIFT_NATIVE) release test -c release -Xswiftc -DRAKTILE_TEST_BUILD --filter InteractionBenchmarks
+	REKTILE_INTERACTION_BENCH=1 $(SWIFT_NATIVE) release test -c release -Xswiftc -DREKTILE_TEST_BUILD --filter InteractionBenchmarks
 
 bench-host:
 	./Benchmarks/build.sh
@@ -125,12 +125,12 @@ format:
 	xcrun swift-format format --in-place --recursive $(SWIFT_PATHS)
 
 verify: lint test stress app debug
-	./scripts/check-bundle.sh dist/Raktile.app
-	./scripts/check-bundle.sh 'dist/Raktile Debug.app' app.raktile.mac.debug
+	./scripts/check-bundle.sh dist/Rektile.app
+	./scripts/check-bundle.sh 'dist/Rektile Debug.app' app.rektile.mac.debug
 
 snapshots: native
 	$(SWIFT_NATIVE) debug build
-	"$$(swift build --show-bin-path)/Raktile" --snapshot .build/previews
+	"$$(swift build --show-bin-path)/Rektile" --snapshot .build/previews
 
 zip: app
 	./scripts/archive.sh

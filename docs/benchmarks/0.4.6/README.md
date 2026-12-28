@@ -1,4 +1,4 @@
-# Raktile 0.4.6 on Apple M4 Pro
+# Rektile 0.4.6 on Apple M4 Pro
 
 28 December 2026 · macOS 26.7.4 · 14 CPU cores · 24 GiB RAM · 1,728 × 996 usable points at 2×
 
@@ -14,7 +14,7 @@ All 74 bindings also ran through the native shortcut callback. The service-mode 
 
 ## Moving between workspaces
 
-Raktile 0.4.6 completed **1,400 of 1,400** measured actions on three disposable AppKit windows. Version 0.4.5 completed the same workload. The median time across all four actions fell **13.1%**. The median was lower for the new build in all 20 pairs of runs.
+Rektile 0.4.6 completed **1,400 of 1,400** measured actions on three disposable AppKit windows. Version 0.4.5 completed the same workload. The median time across all four actions fell **13.1%**. The median was lower for the new build in all 20 pairs of runs.
 
 | Action | Per build | 0.4.5 median | 0.4.6 median | 0.4.5 p95 | 0.4.6 p95 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -48,9 +48,9 @@ python3 -B Benchmarks/navigation.py --report docs/benchmarks/0.4.6/workspaces.js
 
 ## Shared placements with Raycast
 
-Raktile 0.4.6 and Raycast 2.18.1.0 each positioned the same disposable window 240 times across 12 cases. Both matched **240 of 240** requested frames within one logical point, with 160 exact matches each. The run began at 84.8% idle CPU, normal memory pressure and nominal thermal state.
+Rektile 0.4.6 and Raycast 2.18.1.0 each positioned the same disposable window 240 times across 12 cases. Both matched **240 of 240** requested frames within one logical point, with 160 exact matches each. The run began at 84.8% idle CPU, normal memory pressure and nominal thermal state.
 
-| Main run | Raktile benchmark host | Raycast |
+| Main run | Rektile benchmark host | Raycast |
 | --- | ---: | ---: |
 | Median link to frame | 27.50 ms | 21.78 ms |
 | p95 | 44.80 ms | 27.86 ms |
@@ -60,20 +60,20 @@ Raktile 0.4.6 and Raycast 2.18.1.0 each positioned the same disposable window 24
 | Main process idle resident memory | 67.61 MiB | 43.61 MiB |
 | Main process CPU time per observation | 2.42 ms | 6.81 ms |
 
-The paired median difference was +6.14 ms for Raktile, with a 95% round-bootstrap interval of +5.59 to +6.61 ms. Observation windows averaged about 162 ms. CPU time covers the whole observation. Physical footprint measures the system's memory charge. Resident memory includes shared pages. The [full results](summary.csv) include process trees separately because Raycast’s helpers perform other background work.
+The paired median difference was +6.14 ms for Rektile, with a 95% round-bootstrap interval of +5.59 to +6.61 ms. Observation windows averaged about 162 ms. CPU time covers the whole observation. Physical footprint measures the system's memory charge. Resident memory includes shared pages. The [full results](summary.csv) include process trees separately because Raycast’s helpers perform other background work.
 
 ### Repeating both releases from the same temporary path
 
 We repeated eight rounds of the 12 cases per session using the same driver and a fresh staging path. The order was old, new, new, old. Both apps passed all 96 requests per session.
 
-| Session | Raktile version | Raktile median | Raycast median | Raktile p95 | Raycast p95 |
+| Session | Rektile version | Rektile median | Raycast median | Rektile p95 | Raycast p95 |
 | --- | --- | ---: | ---: | ---: | ---: |
 | 1 | 0.4.5 | 11.40 ms | 21.55 ms | 12.96 ms | 26.09 ms |
 | 2 | 0.4.6 | 11.69 ms | 21.42 ms | 13.36 ms | 26.91 ms |
 | 3 | 0.4.6 | 11.74 ms | 20.91 ms | 13.36 ms | 25.36 ms |
 | 4 | 0.4.5 | 11.75 ms | 20.87 ms | 13.62 ms | 27.64 ms |
 
-Raycast was faster in the main run. Raktile was faster in these four repeats. Raktile’s link latency varied much more between the main and repeat setups than between releases within the repeats. The experiment includes macOS URL routing and cannot isolate the cause. These measurements support no general claim that either product is faster across Macs, applications or interfaces.
+Raycast was faster in the main run. Rektile was faster in these four repeats. Rektile’s link latency varied much more between the main and repeat setups than between releases within the repeats. The experiment includes macOS URL routing and cannot isolate the cause. These measurements support no general claim that either product is faster across Macs, applications or interfaces.
 
 [Main observations](0.4.6.json) · [Per-placement details](placements.csv) · [Repeat results](repeats/summary.csv) · [Repeat details](repeats/placements.csv) · [Feature comparison](../../reference/Raycast.md)
 

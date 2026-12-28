@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 /// Split the focused leaf along its long dimension. Existing neighbors
 /// keep their space. The depth cap also covers bulk initial admissions.

@@ -1,16 +1,16 @@
 import Foundation
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 private func runCLI(_ command: [String], socket: String) async throws -> (Int32, String) {
     try await Task.detached {
         let cli = Process()
         let file = URL(fileURLWithPath: #filePath)
         let root = file.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        cli.executableURL = root.appendingPathComponent(".build/raktile")
+        cli.executableURL = root.appendingPathComponent(".build/rektile")
         cli.arguments = command
-        cli.environment = ["RAKTILE_SOCKET": socket]
+        cli.environment = ["REKTILE_SOCKET": socket]
         let pipe = Pipe()
         cli.standardOutput = pipe
         cli.standardError = pipe
@@ -22,7 +22,7 @@ private func runCLI(_ command: [String], socket: String) async throws -> (Int32,
 }
 
 @Test @MainActor func bloodClientTalksToLocalApp() async throws {
-    let base = URL(fileURLWithPath: "/tmp/raktile-\(UUID().uuidString)")
+    let base = URL(fileURLWithPath: "/tmp/rektile-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: base) }
     let socket = base.appendingPathComponent("control.sock").path
     let server = ControlServer()
@@ -49,7 +49,7 @@ private func runCLI(_ command: [String], socket: String) async throws -> (Int32,
 }
 
 @Test @MainActor func workspaceCLIAndEventSubscriber() async throws {
-    let folder = URL(fileURLWithPath: "/tmp/raktile-\(UUID().uuidString)")
+    let folder = URL(fileURLWithPath: "/tmp/rektile-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: folder) }
     let socket = folder.appendingPathComponent("control.sock").path
     let manager = try Controller(persistent: false)
@@ -89,8 +89,8 @@ private func runCLI(_ command: [String], socket: String) async throws -> (Int32,
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent()
     let output = Pipe()
-    client.executableURL = root.appendingPathComponent(".build/raktile")
-    client.environment = ["RAKTILE_SOCKET": socket]
+    client.executableURL = root.appendingPathComponent(".build/rektile")
+    client.environment = ["REKTILE_SOCKET": socket]
     client.arguments = ["subscribe", "--all"]
     client.standardOutput = output
     try client.run()

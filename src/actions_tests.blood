@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 priv fn fixture(count: u64) -> Model {
     let m = Model.new(Rect { x: -100, y: 40, w: 1400, h: 900 })

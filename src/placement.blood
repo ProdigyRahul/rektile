@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // Point values and display ratios use fixed point throughout the bridge.
 // A saved millionth of the display is enough to reconstruct any valid

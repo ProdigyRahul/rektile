@@ -10,7 +10,7 @@ actor WindowServer {
         let owner: ApplicationInfo
         let element: AXUIElement
         var original: CGRect
-        var movedByRaktile = false
+        var movedByRektile = false
         var suspended = false
         var last: WindowSnapshot
         var parked: ParkedFrame?
@@ -53,7 +53,7 @@ actor WindowServer {
         }
 
         func restore() -> Bool {
-            guard movedByRaktile || parked != nil else { return true }
+            guard movedByRektile || parked != nil else { return true }
             guard var current = element.snapshot() else { return false }
             if parked?.minimized == true && current.minimized {
                 guard element.setFlag(kAXMinimizedAttribute, false) else { return false }
@@ -62,7 +62,7 @@ actor WindowServer {
             guard !current.fullscreen else { return parked == nil }
             let result = element.place(original, from: current.rect)
             if result {
-                movedByRaktile = false
+                movedByRektile = false
                 parked = nil
                 adjusted = nil
                 requested = nil
@@ -217,7 +217,7 @@ actor WindowServer {
         entry.requested = nil
         entry.adjusted = nil
         var marker = expected
-        entry.movedByRaktile = true
+        entry.movedByRektile = true
         let moved = element.position(expected.parked.origin)
         let snapshot = element.snapshot() ?? entry.last
         entry.last = snapshot
@@ -255,7 +255,7 @@ actor WindowServer {
             entry.resumeFrame = nil
             return true
         }
-        if !current.approximatelyEquals(frame) { entry.movedByRaktile = true }
+        if !current.approximatelyEquals(frame) { entry.movedByRektile = true }
         guard element.place(frame, from: current, visible: visible) else { return false }
         if !current.approximatelyEquals(frame) {
             let result = element.snapshot() ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)

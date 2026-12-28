@@ -58,7 +58,7 @@ private struct WorkspaceView: View {
             if controller.mode == .waiting {
                 HStack(spacing: 8) {
                     Image(systemName: "lock.open")
-                    Text("Allow Raktile in Privacy & Security → Accessibility.")
+                    Text("Allow Rektile in Privacy & Security → Accessibility.")
                     Spacer()
                     Button("Open Settings") { Accessibility.openSettings() }
                     Button("Cancel") { controller.cancelWaiting() }

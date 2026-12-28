@@ -2,11 +2,11 @@
 
 The reference is [Rectangle v2.0.7](https://github.com/rxhanson/Rectangle/tree/v2.0.7). Its [action catalog](https://github.com/rxhanson/Rectangle/blob/v2.0.7/Rectangle/WindowAction/WindowAction.swift) contains 144 active actions. The current Rectangle preset assigns 22 shortcuts and the alternate Spectacle preset assigns 16. The tables below show both. A dash means no default shortcut. Names and key assignments are covered by the [Rectangle license](../../Resources/Licenses/Rectangle.txt).
 
-Choose **Shortcuts → Keymap → Rectangle** or **Spectacle** to start new windows at their original sizes. To keep automatic tiling, choose another profile and enable **Settings → Snapping → Add Rectangle shortcuts**. Primary bindings win any conflicts. The Snapping view lets you search, try, assign or disable each action independently. Use `raktile snap left-half` on the command line, substituting any action in the table. A first snap floats a tile and saves its original state. Restore returns it to its old position or tiling slot. Use `snap restore-all` for the current workspace or Undo to reverse a single change.
+Choose **Shortcuts → Keymap → Rectangle** or **Spectacle** to start new windows at their original sizes. To keep automatic tiling, choose another profile and enable **Settings → Snapping → Add Rectangle shortcuts**. Primary bindings win any conflicts. The Snapping view lets you search, try, assign or disable each action independently. Use `rektile snap left-half` on the command line, substituting any action in the table. A first snap floats a tile and saves its original state. Restore returns it to its old position or tiling slot. Use `snap restore-all` for the current workspace or Undo to reverse a single change.
 
 ## Dragging and behavior
 
-The [upstream snapping guide](https://github.com/rxhanson/Rectangle/blob/v2.0.7/README.md) describes the drag zones. Raktile makes edge snapping opt-in. Drag a title bar until the translucent target appears. The available area respects the menu bar, Dock and configured gaps.
+The [upstream snapping guide](https://github.com/rxhanson/Rectangle/blob/v2.0.7/README.md) describes the drag zones. Rektile makes edge snapping opt-in. Drag a title bar until the translucent target appears. The available area respects the menu bar, Dock and configured gaps.
 
 | Drag target | Result |
 | --- | --- |
@@ -19,27 +19,27 @@ The [upstream snapping guide](https://github.com/rxhanson/Rectangle/blob/v2.0.7/
 | Sides on a portrait display | Vertical progression through thirds |
 | Bottom on a portrait display | Left or right half |
 
-Raktile has its own repeat cycles, constrained window handling and rounding to logical points. Integer grid boundaries share a common edge. Repeated half placements cycle through one half, two thirds and one third. Rows and columns cycle balanced groups. Stack brings windows to the same origin and can be reversed. Reverse All mirrors horizontal positions. App-only operations select a process on the active workspace. To-do commands reserve a side for the selected window. The standalone presets leave unrelated new windows at their original sizes. In tiling profiles, remaining tiles reflow after a snap.
+Rektile has its own repeat cycles, constrained window handling and rounding to logical points. Integer grid boundaries share a common edge. Repeated half placements cycle through one half, two thirds and one third. Rows and columns cycle balanced groups. Stack brings windows to the same origin and can be reversed. Reverse All mirrors horizontal positions. App-only operations select a process on the active workspace. To-do commands reserve a side for the selected window. The standalone presets leave unrelated new windows at their original sizes. In tiling profiles, remaining tiles reflow after a snap.
 
 ## Feature inventory beyond shortcut actions
 
 The [preference index](Rectangle-preferences.md) maps all 129 declared settings and state fields to their closest equivalents.
 
-The [preference definitions](https://github.com/rxhanson/Rectangle/blob/v2.0.7/Rectangle/Config/Defaults.swift) and [hidden settings reference](https://github.com/rxhanson/Rectangle/blob/v2.0.7/TerminalCommands.md) also include the controls below. These are upstream capabilities. Raktile’s support is listed separately. It does not read or modify Rectangle preferences.
+The [preference definitions](https://github.com/rxhanson/Rectangle/blob/v2.0.7/Rectangle/Config/Defaults.swift) and [hidden settings reference](https://github.com/rxhanson/Rectangle/blob/v2.0.7/TerminalCommands.md) also include the controls below. These are upstream capabilities. Rektile’s support is listed separately. It does not read or modify Rectangle preferences.
 
-| Area | Rectangle capabilities | Raktile coverage |
+| Area | Rectangle capabilities | Rektile coverage |
 | --- | --- | --- |
 | Input and menu | Presets, editable keys, app exclusions, optional menu items, global and per-app mouse options, shortcuts under pointer, login and launch behavior | Two presets, editable shortcuts, app exclusions, login, menu and search. No arbitrary unmodified global typing keys. |
 | Repetition | Cycle formats, corner expansion axis, display traversal, adjacent thirds and quarters, sixth-to-twelfth steps, saved ratios, overlap offsets | Size and position cycles, one-shot option, adjacent-display halves and direct display actions. Some repeat sequences differ. |
 | Single-window size | Configurable almost-maximize proportions, specified size, resize increments, limits, curtain and directional sizing, preserving one axis, restore while dragging | One percentage, specified width and height, resize step, explicit restore, anchored resizing and axis operations. No automatic drag-off restoration. |
 | Snap areas | Landscape and portrait assignments, ignored zones, thresholds, early snap distance, drag modifiers, cooperative resizing and neighboring window fit | Default zones and continuation from one third to two thirds. No per-zone editor or cooperative drag-resize. |
-| Appearance | Footprint appearance, colors, animation duration, opacity, border, blur, fade and haptics | A native nonactivating preview. Raktile uses the system accent and honors reduced motion in the map. |
+| Appearance | Footprint appearance, colors, animation duration, opacity, border, blur, fade and haptics | A native nonactivating preview. Rektile uses the system accent and honors reduced motion in the map. |
 | Spacing and screens | Inner and individual edge gaps, notch and menu-bar treatment, screen ordering, combined displays, cursor movement, Stage Manager reservations | Independent inner and outer gaps, per-monitor AeroSpace overrides, screen transfer, cursor centering and a manual Stage Manager reserve. Uses macOS visible frames. Combined displays and Stage Manager-specific reserves differ. |
 | Group operations | Balanced grids, cascade, stacks, interactive badges, overlap matching and to-do app sidebar | Placement, mirroring, row and column limits, optional stack size filtering and reserved edges. No hover badges, exact stack-order matching or automatic to-do app choice. |
-| Integration | URL actions, layout helper, new-window actions, green-button and title/toolbar double-click overrides, app-specific resize compatibility, Mission Control gestures | Opt-in geometry links, grid picker, saved layouts, app rules and local CLI actions. Raktile leaves system buttons, double-clicks and Mission Control settings alone. |
+| Integration | URL actions, layout helper, new-window actions, green-button and title/toolbar double-click overrides, app-specific resize compatibility, Mission Control gestures | Opt-in geometry links, grid picker, saved layouts, app rules and local CLI actions. Rektile leaves system buttons, double-clicks and Mission Control settings alone. |
 | Maintenance | Updates, version migration, compatibility notifications and welcome state | Versioned local builds, checksums, installer tests and recovery. No background updater. |
 
-[Rectangle Pro](https://rectangleapp.com/pro/) is a separate paid product. Features such as custom snap panels, cursor gestures, stashing, saved layouts and iCloud synchronization have separate requirements. This catalog covers the free release. Both Raktile and Rectangle work within native macOS Spaces. Raktile adds its own virtual workspaces.
+[Rectangle Pro](https://rectangleapp.com/pro/) is a separate paid product. Features such as custom snap panels, cursor gestures, stashing, saved layouts and iCloud synchronization have separate requirements. This catalog covers the free release. Both Rektile and Rectangle work within native macOS Spaces. Rektile adds its own virtual workspaces.
 
 ## Action list
 

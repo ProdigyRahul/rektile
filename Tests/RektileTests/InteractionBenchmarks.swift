@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 /// Opt-in release measurements. No user desktop inspection, global
 /// registration or real keyboard events. Each case keeps a result alive.
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["RAKTILE_INTERACTION_BENCH"] == "1"))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["REKTILE_INTERACTION_BENCH"] == "1"))
 @MainActor
 struct InteractionBenchmarks {
     private func measure(_ name: String, samples: Int, iterations: Int, run: () throws -> Int) throws {

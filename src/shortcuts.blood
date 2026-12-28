@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 @derive(std.Json, Eq, Show)
 @std.Json(deny_unknown_fields)
@@ -57,9 +57,9 @@ pub fn defaults(modifier: str) -> Vec<Shortcut> {
         result.push(Shortcut { group: "Workspaces", title: "Workspace $n", command: "workspace $n", keys: "$modifier+$n" })
         result.push(Shortcut { group: "Workspaces", title: "Send to workspace $n", command: "send $n", keys: "$modifier+shift+$n" })
     }
-    result.push(Shortcut { group: "Raktile", title: "Quick actions", command: "palette", keys: "$modifier+p" })
-    result.push(Shortcut { group: "Raktile", title: "Show Raktile", command: "show", keys: "$modifier+return" })
-    result.push(Shortcut { group: "Raktile", title: "Pause and restore windows", command: "pause", keys: "$modifier+shift+p" })
+    result.push(Shortcut { group: "Rektile", title: "Quick actions", command: "palette", keys: "$modifier+p" })
+    result.push(Shortcut { group: "Rektile", title: "Show Rektile", command: "show", keys: "$modifier+return" })
+    result.push(Shortcut { group: "Rektile", title: "Pause and restore windows", command: "pause", keys: "$modifier+shift+p" })
     result
 }
 

@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 /// This record is the complete allowlist for commands that can close,
 /// minimize or change a native window. Invalid input never targets focus.

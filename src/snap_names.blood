@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // Action order from Rectangle v2.0.7. See Resources/Licenses/Rectangle.txt.
 pub const SNAP_NAMES: [str; 144] = [

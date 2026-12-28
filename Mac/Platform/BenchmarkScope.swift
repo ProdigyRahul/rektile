@@ -1,4 +1,4 @@
-#if RAKTILE_BENCHMARK
+#if REKTILE_BENCHMARK
     import AppKit
 
     /// This path is absent from distributed builds. The fixture launches
@@ -11,15 +11,15 @@
         private var notified = false
 
         init() throws {
-            guard Bundle.main.bundleIdentifier == "app.raktile.benchmark.host" else { exit(71) }
+            guard Bundle.main.bundleIdentifier == "app.rektile.benchmark.host" else { exit(71) }
             guard
                 let fixture = NSRunningApplication(processIdentifier: getppid()),
-                fixture.bundleIdentifier == "app.raktile.benchmark.fixture", !fixture.isTerminated
+                fixture.bundleIdentifier == "app.rektile.benchmark.fixture", !fixture.isTerminated
             else { exit(72) }
             let launched = fixture.launchDate?.timeIntervalSince1970 ?? 0
             guard
-                let path = ProcessInfo.processInfo.environment["RAKTILE_BENCH_ROOT"],
-                path.hasPrefix("/tmp/raktile-bench."), !path.contains("..")
+                let path = ProcessInfo.processInfo.environment["REKTILE_BENCH_ROOT"],
+                path.hasPrefix("/tmp/rektile-bench."), !path.contains("..")
             else { exit(74) }
             guard Accessibility.trusted else { exit(77) }
             let pid = fixture.processIdentifier
@@ -31,7 +31,7 @@
                     guard getppid() == pid, !fixture.isTerminated else { return [] }
                     return [
                         ApplicationInfo(
-                            pid: pid, name: "Fixture", bundleID: "app.raktile.benchmark.fixture",
+                            pid: pid, name: "Fixture", bundleID: "app.rektile.benchmark.fixture",
                             launched: launched, hidden: false)
                     ]
                 }, frontmost: { NSWorkspace.shared.frontmostApplication?.processIdentifier }, activate: { _ in }

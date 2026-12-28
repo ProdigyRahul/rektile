@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 @derive(std.Json)
 priv struct SnapEntry {

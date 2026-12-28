@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 /// The import is declarative. External shell commands are never evaluated
 /// while reading a third-party configuration file.

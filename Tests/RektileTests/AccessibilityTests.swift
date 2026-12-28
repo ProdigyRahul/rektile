@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 @Test func convertsCoordinatesRelativeToPrimaryDisplay() {
     let left = CGRect(x: -1920, y: -100, width: 1920, height: 1000)
@@ -13,10 +13,10 @@ import Testing
 
 /// Only the runner starts this process. Discovery is bound to its fresh
 /// PID and never enumerates or modifies the user's applications.
-@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["RAKTILE_AX_TEST"] == "1"))
+@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["REKTILE_AX_TEST"] == "1"))
 struct AccessibilityTests {
     @Test @MainActor func fixtureWindows() async throws {
-        let executable = try #require(ProcessInfo.processInfo.environment["RAKTILE_FIXTURE"])
+        let executable = try #require(ProcessInfo.processInfo.environment["REKTILE_FIXTURE"])
         try #require(Accessibility.trusted, "Grant Accessibility to the test runner to use make test-ax.")
         let fixture = Process()
         fixture.executableURL = URL(fileURLWithPath: executable)
@@ -225,7 +225,7 @@ extension AccessibilityTests {
     }
 
     @Test @MainActor func eventDrivenSession() async throws {
-        let executable = try #require(ProcessInfo.processInfo.environment["RAKTILE_FIXTURE"])
+        let executable = try #require(ProcessInfo.processInfo.environment["REKTILE_FIXTURE"])
         try #require(Accessibility.trusted)
         let fixture = Process()
         let input = Pipe()
@@ -338,7 +338,7 @@ extension AccessibilityTests {
 
 extension AccessibilityTests {
     @Test @MainActor func namedWorkspacesAndManualActionsOnRealWindows() async throws {
-        let executable = try #require(ProcessInfo.processInfo.environment["RAKTILE_FIXTURE"])
+        let executable = try #require(ProcessInfo.processInfo.environment["REKTILE_FIXTURE"])
         try #require(Accessibility.trusted)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)

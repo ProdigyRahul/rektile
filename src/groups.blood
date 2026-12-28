@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 pub const TABS: u64 = 8
 

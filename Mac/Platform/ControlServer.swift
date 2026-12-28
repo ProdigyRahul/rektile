@@ -37,7 +37,7 @@ final class ControlServer {
         guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else {
             if lock >= 0 { close(lock) }
             close(listener)
-            throw SettingsError("Another Raktile instance is already running.")
+            throw SettingsError("Another Rektile instance is already running.")
         }
         do {
             if lstat(path, &info) == 0 {
@@ -57,7 +57,7 @@ final class ControlServer {
             close(lock)
             throw error
         }
-        let work = DispatchQueue(label: "Raktile.control", qos: .userInitiated)
+        let work = DispatchQueue(label: "Rektile.control", qos: .userInitiated)
         let source = DispatchSource.makeReadSource(fileDescriptor: listener, queue: work)
         let slots = DispatchSemaphore(value: 4)
         let hub = subscriptions

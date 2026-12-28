@@ -1,17 +1,17 @@
 import AppKit
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 extension AccessibilityTests {
     /// Two independent, disposable AppKit processes. Each owns two windows.
     /// Keep activation inside the test's desktop boundary and check the
     /// focused AX window of the selected process after every keypress.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["RAKTILE_VERIFY_NAVIGATION"] == "1"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["REKTILE_VERIFY_NAVIGATION"] == "1"))
     @MainActor func twoApplicationTransfers() async throws {
         try #require(Accessibility.trusted)
         let profile = try AeroProfile.read(AeroProfile.personalURL())
-        let executable = try #require(ProcessInfo.processInfo.environment["RAKTILE_FIXTURE"])
+        let executable = try #require(ProcessInfo.processInfo.environment["REKTILE_FIXTURE"])
         var children: [Process] = []
         defer {
             for child in children {

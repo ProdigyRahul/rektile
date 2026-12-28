@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @main
-enum RaktileMain {
+enum RektileMain {
     @MainActor static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
@@ -51,14 +51,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var quickPanel: QuickPanel?
     private var gridPanel: GridPanel?
     private var terminating = false
-    #if RAKTILE_BENCHMARK
+    #if REKTILE_BENCHMARK
         private var benchmark: BenchmarkScope?
     #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         do {
             let sandbox = CommandLine.arguments.contains("--preview")
-            #if RAKTILE_BENCHMARK
+            #if REKTILE_BENCHMARK
                 let scope = try BenchmarkScope()
                 benchmark = scope
                 let manager = scope.manager
@@ -125,12 +125,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             manager.onChange = { [weak menu, weak subscriptions] in
                 menu?.refresh()
                 subscriptions?.refresh()
-                #if RAKTILE_BENCHMARK
+                #if REKTILE_BENCHMARK
                     scope.readyIfSelected()
                 #endif
             }
             installApplicationMenu()
-            #if RAKTILE_BENCHMARK
+            #if REKTILE_BENCHMARK
                 scope.start()
             #else
                 let autoStart =
@@ -139,11 +139,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if autoStart { manager.start() } else { showWindow() }
             #endif
         } catch {
-            #if RAKTILE_BENCHMARK
+            #if REKTILE_BENCHMARK
                 exit(78)
             #else
                 let alert = NSAlert(error: error)
-                alert.messageText = "Raktile couldn’t start"
+                alert.messageText = "Rektile couldn’t start"
                 alert.runModal()
                 NSApp.terminate(nil)
             #endif
@@ -211,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             panel.contentView = view
             panel.center()
-            panel.setFrameAutosaveName("RaktileWorkspace")
+            panel.setFrameAutosaveName("RektileWorkspace")
             window = panel
         }
         NSApp.activate()
@@ -225,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         settings.target = self
         main.addItem(.separator())
         main.addItem(
-            withTitle: "Quit Raktile", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            withTitle: "Quit Rektile", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let appMenu = NSMenuItem()
         appMenu.submenu = main
         bar.addItem(appMenu)

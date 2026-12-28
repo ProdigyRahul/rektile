@@ -1,44 +1,44 @@
-namespace raktile
+namespace rektile
 
 // The release gate compares the compiled CLI, manifest and both app bundles.
-pub const VERSION: str = "0.4.6"
+pub const VERSION: str = "0.4.7"
 
 priv const HELP: str = """
 Usage
-  raktile --version
-  raktile preview LAYOUT COUNT [WIDTH HEIGHT]
-  raktile check-config PATH | default-config | check-aerospace PATH
-  raktile status | windows | show | palette | reload | pause | resume | undo | redo
-  raktile enable on [--wait] | enable off | enable toggle
-  raktile profile raktile|aerospace|personal|omarchy|rectangle|spectacle
-  raktile group toggle|leave|join DIRECTION|focus next|prev|NUMBER
-  raktile scratchpad move|toggle|restore | pin | pseudo | scrolling toggle|on|off|wider|narrower
-  raktile save-layout NAME | window-plan NAME | list-plans
-  raktile grid-overlay | focus app-next|app-prev | minimize-display
-  raktile snap custom ANCHOR WIDTH HEIGHT OFFSET_X OFFSET_Y
-  raktile snap ACTION [--window-id ID] | snap grid X Y W H COLUMNS ROWS
-  raktile snap size W H | snap position X Y | snap rect X Y W H | snap restore-all
-  raktile list-{apps,monitors,windows,workspaces,modes,bindings} [--all|--focused] [--json|--count|--format FORMAT]
-  raktile workspace NAME | workspace-back-and-forth | focus-back-and-forth
-  raktile move-node-to-workspace [--window-id ID] [--focus-follows-window] NAME
-  raktile move-app-to-workspace [--window-id ID] [--focus-follows-window] NAME
-  raktile move-node-to-monitor | move-workspace-to-monitor | focus-monitor [--wrap-around] TARGET
-  raktile summon-workspace NAME | join-with DIRECTION | swap [--wrap-around] DIRECTION
-  raktile resize smart|smart-opposite|width|height [+|-]POINTS
-  raktile fullscreen [on|off] [--no-outer-gaps] | balance-sizes | flatten-workspace-tree
-  raktile mode NAME | trigger-binding --mode NAME KEY | reload-config [--dry-run]
-  raktile subscribe [--all|EVENT...] [--no-send-initial]
-  raktile eval EXPRESSION | echo -- TEXT | test VARIABLE = VALUE | exec-and-forget SCRIPT
-  raktile layout tall|wide|columns|rows|grid|split|accordion
-  raktile layout tiles|accordion horizontal vertical | layout floating tiling
-  raktile focus left|down|up|right|next|prev
-  raktile move|join left|down|up|right
-  raktile promote
-  raktile workspace|send|follow 1..9|next|prev|back|next-screen|prev-screen
-  raktile split right|down|auto
-  raktile cycle | rotate | grow | shrink | balance | float | zoom
-  raktile gap 0..64 | margin 0..64 | ratio 20..80 | divider POINTS | smart on|off
-  raktile raise ID | swap ID ID | place ID WORKSPACE
+  rektile --version
+  rektile preview LAYOUT COUNT [WIDTH HEIGHT]
+  rektile check-config PATH | default-config | check-aerospace PATH
+  rektile status | windows | show | palette | reload | pause | resume | undo | redo
+  rektile enable on [--wait] | enable off | enable toggle
+  rektile profile rektile|aerospace|personal|omarchy|rectangle|spectacle
+  rektile group toggle|leave|join DIRECTION|focus next|prev|NUMBER
+  rektile scratchpad move|toggle|restore | pin | pseudo | scrolling toggle|on|off|wider|narrower
+  rektile save-layout NAME | window-plan NAME | list-plans
+  rektile grid-overlay | focus app-next|app-prev | minimize-display
+  rektile snap custom ANCHOR WIDTH HEIGHT OFFSET_X OFFSET_Y
+  rektile snap ACTION [--window-id ID] | snap grid X Y W H COLUMNS ROWS
+  rektile snap size W H | snap position X Y | snap rect X Y W H | snap restore-all
+  rektile list-{apps,monitors,windows,workspaces,modes,bindings} [--all|--focused] [--json|--count|--format FORMAT]
+  rektile workspace NAME | workspace-back-and-forth | focus-back-and-forth
+  rektile move-node-to-workspace [--window-id ID] [--focus-follows-window] NAME
+  rektile move-app-to-workspace [--window-id ID] [--focus-follows-window] NAME
+  rektile move-node-to-monitor | move-workspace-to-monitor | focus-monitor [--wrap-around] TARGET
+  rektile summon-workspace NAME | join-with DIRECTION | swap [--wrap-around] DIRECTION
+  rektile resize smart|smart-opposite|width|height [+|-]POINTS
+  rektile fullscreen [on|off] [--no-outer-gaps] | balance-sizes | flatten-workspace-tree
+  rektile mode NAME | trigger-binding --mode NAME KEY | reload-config [--dry-run]
+  rektile subscribe [--all|EVENT...] [--no-send-initial]
+  rektile eval EXPRESSION | echo -- TEXT | test VARIABLE = VALUE | exec-and-forget SCRIPT
+  rektile layout tall|wide|columns|rows|grid|split|accordion
+  rektile layout tiles|accordion horizontal vertical | layout floating tiling
+  rektile focus left|down|up|right|next|prev
+  rektile move|join left|down|up|right
+  rektile promote
+  rektile workspace|send|follow 1..9|next|prev|back|next-screen|prev-screen
+  rektile split right|down|auto
+  rektile cycle | rotate | grow | shrink | balance | float | zoom
+  rektile gap 0..64 | margin 0..64 | ratio 20..80 | divider POINTS | smart on|off
+  rektile raise ID | swap ID ID | place ID WORKSPACE
 
 Preview and config tools work offline. Use --debug before a command to talk to the debug app.
 """
@@ -132,7 +132,7 @@ priv fn launch_local(args: Vec<str>) -> u8
     let shell = std.sys.command("/bin/sh")
     std.sys.arg(mut shell, "-c")
     std.sys.arg(mut shell, r#"/bin/bash -c "$1" </dev/null >/dev/null 2>&1 &"#)
-    std.sys.arg(mut shell, "raktile")
+    std.sys.arg(mut shell, "rektile")
     std.sys.arg(mut shell, std.text.join(args.slice(1, args.len()), " "))
     let ok: Option<std.sys.Output> = try std.sys.Process.run(shell)
     if ok.is_some() { 0 } else { 1 }
@@ -150,7 +150,7 @@ priv fn cli(args: Vec<str>) -> u8
         return 0
     }
     if (args[0] == "--version" || args[0] == "-V") && args.len() == 1 {
-        std.sys.Stdio.write_out("raktile $VERSION\n")?
+        std.sys.Stdio.write_out("rektile $VERSION\n")?
         return 0
     }
     if args[0] == "exec-and-forget" { return launch_local(args) }
@@ -194,7 +194,7 @@ priv fn cli(args: Vec<str>) -> u8
     }
     if args[0] == "preview" {
         let .Some(result) = preview(args) else {
-            std.sys.Stdio.eprintln("Expected preview LAYOUT COUNT [WIDTH HEIGHT]. Run raktile help.")
+            std.sys.Stdio.eprintln("Expected preview LAYOUT COUNT [WIDTH HEIGHT]. Run rektile help.")
             return 2
         }
         std.sys.Stdio.write_out("$result\n")?
@@ -203,7 +203,7 @@ priv fn cli(args: Vec<str>) -> u8
     let debug = args[0] == "--debug"
     let command = if debug { std.text.join(args.slice(1, args.len()), " ") } else { std.text.join(args, " ") }
     if !is_remote(command) {
-        std.sys.Stdio.eprintln("Unknown command or invalid argument. Run raktile help.")
+        std.sys.Stdio.eprintln("Unknown command or invalid argument. Run rektile help.")
         return 2
     }
     if args.contains("--stdin") {
@@ -213,15 +213,15 @@ priv fn cli(args: Vec<str>) -> u8
         if command.len() > 65536 { return 2 }
     }
     let home = std.sys.Env.var("HOME") ?? ""
-    let folder = if debug { "Raktile Debug" } else { "Raktile" }
-    let path = std.sys.Env.var("RAKTILE_SOCKET") ?? "$home/Library/Application Support/$folder/control.sock"
+    let folder = if debug { "Rektile Debug" } else { "Rektile" }
+    let path = std.sys.Env.var("REKTILE_SOCKET") ?? "$home/Library/Application Support/$folder/control.sock"
     let result = request(path, command) catch {
         std.sys.IoError { kind: .TimedOut, .. } => {
-            std.sys.Stdio.eprintln("Raktile did not reply within five seconds.")
+            std.sys.Stdio.eprintln("Rektile did not reply within five seconds.")
             return 1
         }
         std.sys.IoError { .. } => {
-            std.sys.Stdio.eprintln("Cannot reach Raktile. Open Raktile.app and try again.")
+            std.sys.Stdio.eprintln("Cannot reach Rektile. Open Rektile.app and try again.")
             return 1
         }
     }

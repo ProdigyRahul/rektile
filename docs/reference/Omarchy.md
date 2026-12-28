@@ -30,7 +30,7 @@ The overlay previews each modifier drag. Release to commit a single undoable edi
 
 Scrolling uses a viewport of one to four whole columns. Width controls change the number visible. Other columns and inactive group members use the same parking and recovery mechanism as hidden workspaces. This keeps neighboring displays clear. The selected group’s app icons above the preview switch tabs.
 
-Quick Actions searches installed Mac applications during a live Omarchy session. The launcher reads immediate application folders and keeps its index in memory only. App shortcuts launch the corresponding local Mac applications and your default browser. The menu and search control Raktile. This preset leaves macOS power, security, network, capture and display settings alone. It does not install Linux utilities, imitate their system controls, or override a system shortcut by changing macOS preferences.
+Quick Actions searches installed Mac applications during a live Omarchy session. The launcher reads immediate application folders and keeps its index in memory only. App shortcuts launch the corresponding local Mac applications and your default browser. The menu and search control Rektile. This preset leaves macOS power, security, network, capture and display settings alone. It does not install Linux utilities, imitate their system controls, or override a system shortcut by changing macOS preferences.
 
 ## Full keyboard map
 

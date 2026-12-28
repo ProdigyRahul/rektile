@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // Validate command-specific options before looking up a window. A typo on
 // an explicitly targeted operation must never fall back to the selection.

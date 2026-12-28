@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 bundle=$1
-identifier=${2:-app.raktile.mac}
+identifier=${2:-app.rektile.mac}
 plist="$bundle/Contents/Info.plist"
 version=$(awk -F'"' '/^    version:/ {print $2}' package.blood)
 build=${BUILD_NUMBER:-$(plutil -extract CFBundleVersion raw Resources/Info.plist)}
@@ -11,18 +11,18 @@ test "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$identifier"
 test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
 test "$(plutil -extract CFBundleVersion raw "$plist")" = "$build"
 test "$(plutil -extract LSUIElement raw "$plist")" = true
-scheme=raktile
-if [ "$identifier" = app.raktile.mac.debug ]; then scheme=raktile-debug; fi
+scheme=rektile
+if [ "$identifier" = app.rektile.mac.debug ]; then scheme=rektile-debug; fi
 test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$plist")" = "$scheme"
-test -s "$bundle/Contents/Resources/Raktile.icns"
+test -s "$bundle/Contents/Resources/Rektile.icns"
 test -s "$bundle/Contents/Resources/Sunrise.png"
 for file in AeroSpace-default.toml Omarchy.toml Rectangle.json Licenses/Blood.txt Licenses/Rectangle.txt Licenses/AeroSpace.txt; do
     test -s "$bundle/Contents/Resources/$file"
 done
-test -x "$bundle/Contents/MacOS/Raktile"
-test "$(lipo -archs "$bundle/Contents/MacOS/Raktile")" = arm64
-helper="$bundle/Contents/Helpers/raktile"
-test "$("$helper" --version)" = "raktile $version"
+test -x "$bundle/Contents/MacOS/Rektile"
+test "$(lipo -archs "$bundle/Contents/MacOS/Rektile")" = arm64
+helper="$bundle/Contents/Helpers/rektile"
+test "$("$helper" --version)" = "rektile $version"
 "$helper" check-config examples/config.json
 "$helper" check-aerospace "$bundle/Contents/Resources/Omarchy.toml" | grep -Fq '119 shortcuts'
 

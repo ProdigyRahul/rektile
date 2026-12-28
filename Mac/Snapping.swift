@@ -1,5 +1,5 @@
 import Foundation
-import RaktileBlood
+import RektileBlood
 
 struct SnapPreferences: Codable, Sendable, Equatable {
     var width: UInt32 = 1680
@@ -17,7 +17,7 @@ struct SnapPreferences: Codable, Sendable, Equatable {
     var gap: UInt32 = 0
     var bindings: [String: [KeyOverride]] = [:]
 
-    var options: raktile_SnapOptions {
+    var options: rektile_SnapOptions {
         .init(
             width: width, height: height, step: UInt16(clamping: step), percent: UInt8(clamping: percent),
             once: once,

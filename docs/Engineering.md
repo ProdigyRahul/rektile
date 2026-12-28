@@ -53,7 +53,7 @@ For additional coverage use `blood test --asan`, `blood test --release --seeds 4
 
 ## Packaging and release
 
-The default release identifier is `app.raktile.mac`. Raktile Debug uses `app.raktile.mac.debug`, `~/.config/raktile-debug` and a separate application-support directory. Use `dist/raktile --debug status` to address the debug session. Avoid running two live tilers at once.
+The default release identifier is `app.rektile.mac`. Rektile Debug uses `app.rektile.mac.debug`, `~/.config/rektile-debug` and a separate application-support directory. Use `dist/rektile --debug status` to address the debug session. Avoid running two live tilers at once.
 
 1. Update the package version and Blood CLI constant together. Update the bundle build number when shipping a new build. The package gate rejects disagreement.
 2. Run `make setup`, `make release` and the isolated `make test-ax` on an authorized machine. Inspect the rendered views and restart behavior.

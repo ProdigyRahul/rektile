@@ -1,5 +1,5 @@
 import AppKit
-import RaktileBlood
+import RektileBlood
 
 extension Controller {
     /// Read-only commands can be used in preview, in a key binding or by a

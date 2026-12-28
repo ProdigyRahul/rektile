@@ -7,7 +7,7 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
                 Brand().frame(width: 23, height: 21)
-                Text("Raktile").font(.system(size: 17, weight: .semibold))
+                Text("Rektile").font(.system(size: 17, weight: .semibold))
             }
             .padding(.horizontal, 12).padding(.top, 47)
             Text("Workspaces").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted)

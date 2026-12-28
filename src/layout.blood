@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 pub const LAYOUT_COUNT: u64 = 7
 

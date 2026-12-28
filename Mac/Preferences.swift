@@ -1,5 +1,5 @@
 import Foundation
-import RaktileBlood
+import RektileBlood
 
 struct DeskSettings: Codable, Equatable, Sendable {
     var name: String

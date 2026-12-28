@@ -85,7 +85,7 @@ struct InstalledApplication: Sendable, Equatable {
                 guard let properties = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
                     properties.isDirectory == true, properties.isSymbolicLink != true,
                     let bundleID = Bundle(url: url)?.bundleIdentifier, !bundleID.isEmpty,
-                    !bundleID.hasPrefix("app.raktile."), known.insert(bundleID).inserted
+                    !bundleID.hasPrefix("app.rektile."), known.insert(bundleID).inserted
                 else { continue }
                 result.append(
                     Self(bundleID: bundleID, name: url.deletingPathExtension().lastPathComponent, url: url))

@@ -1,6 +1,6 @@
 # Workspace navigation
 
-This reference covers the 74-binding AeroSpace profile used by the [navigation tests](../../Benchmarks/README.md#workspace-navigation). The built-in [AeroSpace defaults](AeroSpace.md) use a different set of keys. Open **Shortcuts → My AeroSpace config** to inspect an imported profile or use `raktile list-bindings --json` to see the active assignments.
+This reference covers the 74-binding AeroSpace profile used by the [navigation tests](../../Benchmarks/README.md#workspace-navigation). The built-in [AeroSpace defaults](AeroSpace.md) use a different set of keys. Open **Shortcuts → My AeroSpace config** to inspect an imported profile or use `rektile list-bindings --json` to see the active assignments.
 
 ## Move a window
 
@@ -25,8 +25,8 @@ A workspace pinned to the built-in display stays there while that display is ava
 From the menu bar choose **Move all app windows** to gather the selected app’s eligible windows on one workspace. Choose **Move app and follow** to switch with them. These actions use the same app process and leave other apps alone. In a terminal, the corresponding commands are
 
 ```sh
-raktile move-app-to-workspace 2
-raktile move-app-to-workspace --focus-follows-window 1
+rektile move-app-to-workspace 2
+rektile move-app-to-workspace --focus-follows-window 1
 ```
 
 ## Layout and resize
@@ -57,4 +57,4 @@ Press **⌥⇧Semicolon**, then one key. Each command returns to Main.
 | Escape / Return | Leave service mode. |
 | Backspace | **Close the other windows on this workspace.** This can affect unsaved work. |
 
-If shortcuts only work in the preview, run `raktile status`. Global controls require `mode` to be `live` and `accessibility` to be true. In `waiting` mode, enable the installed Raktile in **System Settings → Privacy & Security → Accessibility**. The running app will start when it detects access. Use `raktile enable off` to cancel or pause.
+If shortcuts only work in the preview, run `rektile status`. Global controls require `mode` to be `live` and `accessibility` to be true. In `waiting` mode, enable the installed Rektile in **System Settings → Privacy & Security → Accessibility**. The running app will start when it detects access. Use `rektile enable off` to cancel or pause.

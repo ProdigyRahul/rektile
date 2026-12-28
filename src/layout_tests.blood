@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 priv fn sample(count: u64) -> Vec<Client> {
     let tiles: Vec<Client> = []

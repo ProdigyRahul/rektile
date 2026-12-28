@@ -1,7 +1,7 @@
 import AppKit
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 @MainActor
 struct OmarchyTests {
@@ -155,7 +155,7 @@ extension OmarchyTests {
         }
         try makeApp("Journal.app", bundle: "org.example.Journal")
         try makeApp("Nested/Sub.app", bundle: "org.example.Sub")
-        try makeApp("Self.app", bundle: "app.raktile.mac")
+        try makeApp("Self.app", bundle: "app.rektile.mac")
         try makeApp("Browser.app", bundle: "com.apple.Safari")
         try FileManager.default.createSymbolicLink(
             at: folder.appendingPathComponent("Alias.app"),

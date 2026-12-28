@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // The client list is in depth-first order. Branches own no windows. Each
 // child points upward, so removing a node never invalidates an array index

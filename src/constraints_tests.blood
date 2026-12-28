@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 test "a wide client borrows width from siblings without crossing their minimums" {
     let clients = sample(3)

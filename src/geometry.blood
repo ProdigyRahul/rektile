@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 // All coordinates use a top-left origin and logical points. Monitors may
 // extend above or to the left of the primary display.

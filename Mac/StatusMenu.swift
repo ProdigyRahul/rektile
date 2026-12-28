@@ -23,7 +23,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         mark.isTemplate = true
         status.button?.image = mark
         status.button?.imagePosition = .imageLeading
-        status.button?.setAccessibilityLabel("Raktile")
+        status.button?.setAccessibilityLabel("Rektile")
         menu.delegate = self
         status.menu = menu
         refresh()
@@ -32,7 +32,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     func refresh() {
         let label = manager.bindingMode == "main" ? manager.workspaceKey : manager.bindingMode.capitalized
         let title = manager.isLive ? " " + String(label.prefix(12)) : ""
-        let tip = manager.isLive ? "Raktile • \(manager.windowName)" : "Raktile"
+        let tip = manager.isLive ? "Rektile • \(manager.windowName)" : "Rektile"
         if displayedTitle != title {
             status.button?.title = title
             displayedTitle = title
@@ -50,7 +50,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if manager.engine.selected != 0 {
             item("Grid overlay…", "grid-overlay", symbol: "square.grid.3x3", in: menu)
         }
-        item("Show Raktile", "show", symbol: "macwindow", in: menu)
+        item("Show Rektile", "show", symbol: "macwindow", in: menu)
         if manager.isLive {
             item("Pause and restore windows", "pause", symbol: "pause", in: menu)
         } else if manager.persistent {
@@ -108,7 +108,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         item("Settings…", "settings", symbol: "gearshape", in: menu)
         menu.addItem(.separator())
         menu.addItem(
-            withTitle: "Quit Raktile", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            withTitle: "Quit Rektile", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
     private func submenu(_ title: String, symbol: String, items: NSMenu, in menu: NSMenu) {
@@ -142,7 +142,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 if !manager.hasCompetitor {
                     manager.start()
                 } else {
-                    manager.notify("Pause the other tiling app before starting Raktile.")
+                    manager.notify("Pause the other tiling app before starting Rektile.")
                 }
             }
         default: manager.perform(action, activate: true)

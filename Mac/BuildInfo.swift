@@ -7,8 +7,8 @@ enum BuildInfo {
         static let debug = false
     #endif
 
-    static let name = debug ? "Raktile Debug" : "Raktile"
-    static let directory = debug ? "raktile-debug" : "raktile"
+    static let name = debug ? "Rektile Debug" : "Rektile"
+    static let directory = debug ? "rektile-debug" : "rektile"
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Development"
     }

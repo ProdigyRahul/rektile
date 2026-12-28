@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 test "AeroSpace precedence, grouping and quoted literals" {
     let plan = expression("false || true && (echo 'A | B' | workspace --stdin next); mode main")?

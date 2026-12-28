@@ -338,7 +338,7 @@ final class Controller {
                 guard self.permissionGranted else { continue }
                 if self.hasCompetitor || self.unreadableSettings {
                     self.cancelWaiting()
-                    self.notify(self.settingsIssue ?? "Pause the other tiling app before starting Raktile.")
+                    self.notify(self.settingsIssue ?? "Pause the other tiling app before starting Rektile.")
                     return
                 }
                 self.start(prompt: false)

@@ -1,12 +1,12 @@
 import CoreGraphics
 import Foundation
-import RaktileBlood
+import RektileBlood
 
-typealias Tile = raktile_Client
-typealias WorkArea = raktile_Screen
-typealias Frame = raktile_Rect
-typealias ObservedWindow = raktile_Observation
-typealias Workspace = raktile_Desk
+typealias Tile = rektile_Client
+typealias WorkArea = rektile_Screen
+typealias Frame = rektile_Rect
+typealias ObservedWindow = rektile_Observation
+typealias Workspace = rektile_Desk
 
 enum Arrangement: UInt64, CaseIterable, Codable, Identifiable, Sendable {
     case tall, wide, columns, rows, grid, split, accordion
@@ -34,7 +34,7 @@ extension WorkArea {
     }
 }
 
-extension raktile_MonitorGaps {
+extension rektile_MonitorGaps {
     static var inherited: Self {
         .init(horizontal: -1, vertical: -1, left: -1, top: -1, right: -1, bottom: -1)
     }
@@ -75,10 +75,10 @@ enum EngineError: LocalizedError, Equatable {
 /// Swift owns the storage, Blood owns the policy. Copies are cheap until
 /// mutated. Keep the old value for undo and discard a failed transaction.
 struct Engine {
-    var session = raktile_Session(
+    var session = rektile_Session(
         current: 1, previous: 1, gap: 10, margin: 12, smart: false, pending: 0, branches: 0,
         serial: 0, last_window: 0, last_page: 0)
-    var policy = raktile_Policy(
+    var policy = rektile_Policy(
         aero: false, manual: false, dwindle: false, snap: .init(), normalize: true, opposite: true, padding: 30,
         vertical: -1,
         top: -1, right: -1, bottom: -1, primary: 0, builtin: 0)
@@ -87,9 +87,9 @@ struct Engine {
     }
     private var pageLabels: [UInt8] = []
     private var gapRules: [AeroProfile.GapOverride] = []
-    private var monitorGaps: [UInt64: raktile_MonitorGaps] = [:]
+    private var monitorGaps: [UInt64: rektile_MonitorGaps] = [:]
     private var monitorLabels: [UInt8] = []
-    private(set) var groups: [raktile_Branch] = []
+    private(set) var groups: [rektile_Branch] = []
     var pages: [UInt64] { names.indices.map { UInt64($0 + 1) } }
     func key(_ page: UInt64) -> String {
         guard page > 0 && page <= UInt64(names.count) else { return String(page) }
@@ -108,7 +108,7 @@ struct Engine {
         session.gap = profile.inner
         session.margin = profile.left
         session.smart = false
-        policy = raktile_Policy(
+        policy = rektile_Policy(
             aero: true, manual: false, dwindle: false, snap: .init(), normalize: profile.flatten,
             opposite: profile.opposite,
             padding: profile.padding,
@@ -145,7 +145,7 @@ struct Engine {
         if !gapRules.isEmpty {
             monitorGaps.removeAll(keepingCapacity: true)
             for display in ordered {
-                var local = raktile_MonitorGaps.inherited
+                var local = rektile_MonitorGaps.inherited
                 for rule in gapRules where displays.matches(display, pattern: rule.monitor) {
                     switch rule.key {
                     case "horizontal" where local.horizontal < 0: local.horizontal = rule.value
@@ -263,7 +263,7 @@ struct Engine {
         let isBulk =
             policy.dwindle && (!observations.isEmpty || command.starts(with: "move-app-to-workspace".utf8))
         let groupCapacity = min(1024, groups.count + (isBulk ? max(1, capacity) : 1))
-        groups.append(contentsOf: repeatElement(raktile_Branch(), count: groupCapacity - groups.count))
+        groups.append(contentsOf: repeatElement(rektile_Branch(), count: groupCapacity - groups.count))
         let status = rt_step(
             &session, &desks, workspaceCount, &screens, screenCount, &tiles, capacity, UInt64(count),
             observations, observations.count, active, command, command.count,

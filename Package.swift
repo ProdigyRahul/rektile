@@ -10,16 +10,16 @@ let bridge: [LinkerSetting] = [
 ]
 
 let package = Package(
-    name: "Raktile",
+    name: "Rektile",
     platforms: [.macOS(.v15)],
-    products: [.executable(name: "Raktile", targets: ["Raktile"])],
+    products: [.executable(name: "Rektile", targets: ["Rektile"])],
     targets: [
-        .systemLibrary(name: "RaktileBlood", path: "Bridge"),
+        .systemLibrary(name: "RektileBlood", path: "Bridge"),
         .executableTarget(
-            name: "Raktile", dependencies: ["RaktileBlood"], path: "Mac", linkerSettings: bridge
+            name: "Rektile", dependencies: ["RektileBlood"], path: "Mac", linkerSettings: bridge
         ),
         .testTarget(
-            name: "RaktileTests", dependencies: ["Raktile"], path: "Tests/RaktileTests", linkerSettings: bridge
+            name: "RektileTests", dependencies: ["Rektile"], path: "Tests/RektileTests", linkerSettings: bridge
         ),
     ]
 )

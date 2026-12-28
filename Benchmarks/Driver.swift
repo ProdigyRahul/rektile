@@ -120,8 +120,8 @@ private final class Driver: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func startHost(_ url: URL) async throws -> Target {
-        host.executableURL = url.appendingPathComponent("Contents/MacOS/Raktile")
-        host.environment = ProcessInfo.processInfo.environment.merging(["RAKTILE_BENCH_ROOT": scratch.path]) {
+        host.executableURL = url.appendingPathComponent("Contents/MacOS/Rektile")
+        host.environment = ProcessInfo.processInfo.environment.merging(["REKTILE_BENCH_ROOT": scratch.path]) {
             _, value in value
         }
         host.standardOutput = FileHandle.nullDevice
@@ -139,7 +139,7 @@ private final class Driver: NSObject, NSApplicationDelegate, NSWindowDelegate {
             throw Failure.hostFailed
         }
         report.launchToReadyNs = clock - start
-        return Target(name: "Raktile", scheme: "raktile-benchmark", url: url, pid: host.processIdentifier)
+        return Target(name: "Rektile", scheme: "rektile-benchmark", url: url, pid: host.processIdentifier)
     }
 
     private func quietMachine() async throws {
@@ -247,15 +247,15 @@ private final class Driver: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func run() async throws {
         let env = ProcessInfo.processInfo.environment
-        guard let folder = env["RAKTILE_BENCH_ROOT"], folder.hasPrefix("/tmp/raktile-bench."),
-            let path = env["RAKTILE_BENCH_OUTPUT"], let binary = env["RAKTILE_BENCH_HOST"],
-            Bundle.main.bundleIdentifier == "app.raktile.benchmark.fixture"
+        guard let folder = env["REKTILE_BENCH_ROOT"], folder.hasPrefix("/tmp/rektile-bench."),
+            let path = env["REKTILE_BENCH_OUTPUT"], let binary = env["REKTILE_BENCH_HOST"],
+            Bundle.main.bundleIdentifier == "app.rektile.benchmark.fixture"
         else { throw Failure.badSetup }
         scratch = URL(fileURLWithPath: folder)
         output = URL(fileURLWithPath: path)
-        let rounds = min(40, max(1, Int(env["RAKTILE_ROUNDS"] ?? "") ?? 20))
-        let seconds = min(60, max(1, Int(env["RAKTILE_IDLE"] ?? "") ?? 20))
-        let compare = env["RAKTILE_COMPARE"] == "1"
+        let rounds = min(40, max(1, Int(env["REKTILE_ROUNDS"] ?? "") ?? 20))
+        let seconds = min(60, max(1, Int(env["REKTILE_IDLE"] ?? "") ?? 20))
+        let compare = env["REKTILE_COMPARE"] == "1"
         let raycast = NSRunningApplication.runningApplications(withBundleIdentifier: "com.raycast.macos").first
         {
             $0.bundleURL?.path == "/Applications/Raycast.app" && !$0.isTerminated
@@ -287,7 +287,7 @@ private final class Driver: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         try save()
-        guard active.contains(where: { $0.name == "Raktile" }) else { throw Failure.hostFailed }
+        guard active.contains(where: { $0.name == "Rektile" }) else { throw Failure.hostFailed }
         try await idle(apps, phase: "before", seconds: seconds)
         try save()
         for round in 0..<rounds {

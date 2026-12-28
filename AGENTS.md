@@ -1,4 +1,4 @@
-# Raktile
+# Rektile
 
 The root is a Blood package. Use the compiler pinned by `package.blood` and read `blood guide`, `blood guide ffi` and `blood guide std` when working in the engine.
 

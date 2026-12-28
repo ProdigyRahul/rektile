@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 /// Normalize flags once for the socket, keyboard profiles and preview.
 /// Window IDs and workspace names are intentionally separate types.

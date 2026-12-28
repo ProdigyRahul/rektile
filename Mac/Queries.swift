@@ -1,5 +1,5 @@
 import AppKit
-import RaktileBlood
+import RektileBlood
 
 extension Controller {
     typealias Row = [String: String]
@@ -135,7 +135,7 @@ extension Controller {
             case .personal: return try AeroProfile.personalURL().path + "\n"
             case .omarchy: return try AppResource.url("Omarchy", "toml").path + "\n"
             case .aerospace: return try AeroProfile.stockURL().path + "\n"
-            case .raktile: return configURL.path + "\n"
+            case .rektile: return configURL.path + "\n"
             case .rectangle, .spectacle: return store.profileURL.path + "\n"
             }
         }

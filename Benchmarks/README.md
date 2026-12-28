@@ -1,6 +1,6 @@
 # Comparing window placement on a Mac
 
-This benchmark measures a request to position the focused window. The same foreground window receives both products’ [temporary custom commands](https://manual.raycast.com/window-management). Raktile’s app, native bridge, release optimizations, Accessibility writer and control flow are unchanged. A compile-time test scope restricts discovery to one parent process, selects manual placement with zero gaps, and disables global keys and pointer handling. No other windows may be managed by this build. Its bundle ID and URL scheme differ from the installed app.
+This benchmark measures a request to position the focused window. The same foreground window receives both products’ [temporary custom commands](https://manual.raycast.com/window-management). Rektile’s app, native bridge, release optimizations, Accessibility writer and control flow are unchanged. A compile-time test scope restricts discovery to one parent process, selects manual placement with zero gaps, and disables global keys and pointer handling. No other windows may be managed by this build. Its bundle ID and URL scheme differ from the installed app.
 
 ## Run
 
@@ -9,8 +9,8 @@ Use an unlocked Apple Silicon Mac with the pinned developer tools and prior Acce
 ```sh
 make setup
 make bench-host
-Benchmarks/run.sh "$PWD/.build/benchmarks/raktile-only.json"
-RAKTILE_COMPARE=1 RAKTILE_ROUNDS=20 RAKTILE_IDLE=20 \
+Benchmarks/run.sh "$PWD/.build/benchmarks/rektile-only.json"
+REKTILE_COMPARE=1 REKTILE_ROUNDS=20 REKTILE_IDLE=20 \
   Benchmarks/run.sh "$PWD/.build/benchmarks/pair.json"
 python3 Benchmarks/report.py .build/benchmarks/pair.json --out .build/benchmarks
 ```
@@ -19,7 +19,7 @@ The optional comparison requires an existing running copy of Raycast at `/Applic
 
 ## Protocol
 
-1. Launch one ordinary AppKit window with no title. Launch a dedicated Raktile host from the fixture and verify the parent process, app identities and live model. Record time to first selected window, including setup. Raycast remains warm throughout.
+1. Launch one ordinary AppKit window with no title. Launch a dedicated Rektile host from the fixture and verify the parent process, app identities and live model. Record time to first selected window, including setup. Raycast remains warm throughout.
 2. Start measurements only after a two-second sample reaches at least 75% system idle CPU, normal memory pressure and nominal or fair thermal state. Record the load gate, display dimensions, scale and versions. Avoid builds and other heavy work during the run.
 3. Send one excluded warm-up placement per application. Sample idle counters every half second before and after the workload.
 4. Exercise 12 geometries per round. Rotate case order by five positions. Alternate which product goes first for each case across rounds. Reset to the same starting frame and allow 185 ms for notifications before each timed invocation.
@@ -32,7 +32,7 @@ The CSV report separates main-process and product-family measurements. Raycast i
 
 ## Repeat old and new versions in both orders
 
-Prepare the host for each revision in a separate checkout with `make setup bench-host`. Use the two resulting `.build/benchmarks/Raktile Benchmark.app` paths. The driver checks the host identifier and signatures. The temporary directory contains only copies of benchmark hosts. The regular installation and the two source builds remain untouched.
+Prepare the host for each revision in a separate checkout with `make setup bench-host`. Use the two resulting `.build/benchmarks/Rektile Benchmark.app` paths. The driver checks the host identifier and signatures. The temporary directory contains only copies of benchmark hosts. The regular installation and the two source builds remain untouched.
 
 ```sh
 Benchmarks/crossover.sh "$old_host" "$new_host" "$PWD/.build/repeat"
@@ -54,9 +54,9 @@ python3 Benchmarks/report.py docs/benchmarks/raw/0.4.*.json --out docs/benchmark
 
 ## Workspace navigation
 
-`make test-navigation` is an opt-in check for a three-mode AeroSpace profile with 74 bindings. It expects digit workspaces including `0`, ⌘ to switch, ⇧⌘ to send, ⌃⌘ to follow, ⌥Tab to go back, ⌥R for resize, ⌥⇧Semicolon for service, and workspace 1 pinned to the built-in display. For other personal mappings, use `RAKTILE_CHECK_PERSONAL=1 make test` for the generic replay.
+`make test-navigation` is an opt-in check for a three-mode AeroSpace profile with 74 bindings. It expects digit workspaces including `0`, ⌘ to switch, ⇧⌘ to send, ⌃⌘ to follow, ⌥Tab to go back, ⌥R for resize, ⌥⇧Semicolon for service, and workspace 1 pinned to the built-in display. For other personal mappings, use `REKTILE_CHECK_PERSONAL=1 make test` for the generic replay.
 
-The test dispatches physical key positions inside the preview and checks 360 ordered transfers across one- and two-display models. The native tests use disposable AppKit processes to verify geometry, visibility, native focus and restoration. A second test splits four windows from two processes across all 90 ordered routes, then repeats with a floating window. It checks the chosen foreground PID, each process’s focused window when selected, app-wide transfers and the recovery file. Only the test runner needs prior Accessibility access for these fixture checks. No key is posted to the system. To probe conflicts on a Mac with all tilers stopped, use `RAKTILE_CHECK_REGISTRATION=1 make test-navigation`. It briefly reserves each combination individually, sends a Carbon notification directly to the test process to check the command ID, checks rejection of the previous ID and unregisters the chord. No command runs during this probe.
+The test dispatches physical key positions inside the preview and checks 360 ordered transfers across one- and two-display models. The native tests use disposable AppKit processes to verify geometry, visibility, native focus and restoration. A second test splits four windows from two processes across all 90 ordered routes, then repeats with a floating window. It checks the chosen foreground PID, each process’s focused window when selected, app-wide transfers and the recovery file. Only the test runner needs prior Accessibility access for these fixture checks. No key is posted to the system. To probe conflicts on a Mac with all tilers stopped, use `REKTILE_CHECK_REGISTRATION=1 make test-navigation`. It briefly reserves each combination individually, sends a Carbon notification directly to the test process to check the command ID, checks rejection of the previous ID and unregisters the chord. No command runs during this probe.
 
 `make bench-navigation` requires the same local keymap, Accessibility access for the test runner and the local Git history for v0.4.5. It builds the prior release in a temporary directory, copies the current fixture into that checkout and excludes checks that rely on newer APIs. Both versions run one warm-up followed by twelve alternating pairs, first control then candidate and then the reverse. Before each run the script requires normal memory pressure and at least 75% idle CPU over two seconds.
 

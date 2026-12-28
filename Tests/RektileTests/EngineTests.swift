@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import Raktile
+@testable import Rektile
 
 private let display = WorkArea(id: 42, area: Frame(x: 0, y: 0, w: 1440, h: 900), page: 0)
 private let example = (1...3).map {

@@ -1,5 +1,5 @@
-#ifndef RAKTILE_USAGE_H
-#define RAKTILE_USAGE_H
+#ifndef REKTILE_USAGE_H
+#define REKTILE_USAGE_H
 #include <stdint.h>
 #include <sys/types.h>
 

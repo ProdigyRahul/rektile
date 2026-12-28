@@ -1,4 +1,4 @@
-namespace raktile
+namespace rektile
 
 priv fn key_name(name: str) -> str {
     match std.text.ascii_lower_str(name) {
@@ -65,9 +65,9 @@ priv fn describe_action(action: str) -> (str, str) {
         "scratchpad" => ("Windows", "Show or hide scratchpad")
         "macos-native-fullscreen" => ("Windows", "Toggle macOS fullscreen")
         "close" => ("Windows", "Close window")
-        "palette" => ("Raktile", "Quick actions")
-        "shortcuts" => ("Raktile", "Show shortcuts")
-        "show" => ("Raktile", "Show Raktile")
+        "palette" => ("Rektile", "Quick actions")
+        "shortcuts" => ("Rektile", "Show shortcuts")
+        "show" => ("Rektile", "Show Rektile")
         "launch" => ("Applications", "Open $target")
         "snap" if target == "maximize-width" => ("Layout", "Toggle full width")
         "move-app-to-workspace" => ("Workspaces", if follow { "Move app and follow to $target" } else { "Send all app windows to $target" })
@@ -84,7 +84,7 @@ priv fn describe_action(action: str) -> (str, str) {
         "fullscreen" => ("Layout", "Toggle fullscreen")
         "balance-sizes" => ("Layout", "Balance sizes")
         "flatten-workspace-tree" => ("Layout", "Flatten workspace tree")
-        "reload-config" => ("Raktile", "Reload configuration")
+        "reload-config" => ("Rektile", "Reload configuration")
         "close-all-windows-but-current" => ("Windows", "Close other windows on workspace")
         _ => ("Commands", action.clone())
     }
