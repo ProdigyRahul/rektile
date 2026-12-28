@@ -12,6 +12,8 @@ final class Controller {
     var aero: AeroProfile?
     var snapLayer: SnapLayer
     var bindingMode = "main"
+    var nativeFocus: UInt64 = 0
+    var fullscreen: Set<UInt64> = []
     var engine: Engine
     var labels: [UInt64: WindowLabel] = [:]
     var displays: [Display] = []
@@ -75,7 +77,7 @@ final class Controller {
 
     init(
         store: SettingsStore = .standard, support: URL = SettingsStore.support, persistent: Bool = true,
-        desktop: DesktopSource = .init(controlsPointer: true)
+        desktop: DesktopSource = .init(controlsPointer: true, registersGlobalKeys: true)
     ) throws {
         self.desktop = desktop
         self.store = store
@@ -127,7 +129,7 @@ final class Controller {
     func syncPreview() throws {
         engine.assign([PreviewDesktop.display], pins: aero?.pins ?? [])
         let known = engine.names.count
-        let observations = preview.windows.seen.map { source in
+        var observations = preview.windows.seen.map { source in
             var copy = source
             if let current = engine.tiles.first(where: { $0.id == source.id }), current.floating {
                 copy.frame = current.frame
@@ -135,6 +137,9 @@ final class Controller {
             if Int(copy.route) > known { copy.route = 1 }
             return copy
         }
+        try routeNewWindows(
+            &observations, labels: preview.windows.labels, areas: [PreviewDesktop.display.workArea],
+            screens: [PreviewDesktop.display])
         try engine.observe(
             observations, areas: [PreviewDesktop.display.workArea], active: preview.windows.active)
         labels = preview.windows.labels
@@ -193,8 +198,12 @@ final class Controller {
 
     func dispatch(_ action: String, activate: Bool) throws {
         if try dispatchHostCommand(action, activate: activate) { return }
+        if action.split(separator: " ").contains("--fail-if-macos-native-fullscreen"), nativeFocus != 0 {
+            throw EngineError.unavailable
+        }
         if action.hasPrefix("mode ") {
-            try enterMode(String(action.dropFirst(5)))
+            let name = action.dropFirst(5)
+            try enterMode(String(name.hasPrefix("-- ") ? name.dropFirst(3) : name))
             return
         }
         if action.hasPrefix("profile ") {
@@ -205,8 +214,11 @@ final class Controller {
             return
         }
         if let verb = action.split(separator: " ").first,
-            ["close", "close-all-windows-but-current", "macos-native-minimize", "macos-native-fullscreen"]
-                .contains(String(verb))
+            [
+                "close", "close-all-windows-but-current", "macos-native-minimize", "macos-native-fullscreen",
+                "minimize-display",
+            ]
+            .contains(String(verb))
         {
             try performNative(action)
             return
@@ -332,7 +344,7 @@ final class Controller {
     }
 
     func registerShortcuts() {
-        guard isLive, recording == nil else { return }
+        guard isLive, desktop.registersGlobalKeys, recording == nil else { return }
         conflicts = hotkeys.replace(currentShortcuts)
         if !conflicts.isEmpty { notify("Some shortcuts are in use. Review Shortcuts in Settings.") }
     }

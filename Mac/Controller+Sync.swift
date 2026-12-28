@@ -39,7 +39,9 @@ extension Controller {
             apps.filter { app in
                 !effectiveRules.contains { $0.bundleID == app.bundleID && $0.behavior == .ignore }
             })
-        let result = await server.scan(apps: apps, frontmost: frontmost, rules: effectiveRules)
+        let result = await server.scan(
+            apps: apps, frontmost: frontmost,
+            rules: config.rules.filter { ($0.workspace ?? 0) <= engine.names.count })
         guard isLive, !Task.isCancelled else { return }
         guard currentRevision == revision else {
             scheduleScan(.structure)
@@ -63,8 +65,12 @@ extension Controller {
                 if drop != nil { observed[index].frame = original.frame }
             }
             edges.stop()
-            try engine.observe(observed, areas: ordered.map(\.workArea), active: activeID)
+            let areas = ordered.map(\.workArea)
+            try routeNewWindows(&observed, labels: result.labels, areas: areas, screens: screens)
+            try engine.observe(observed, areas: areas, active: activeID)
             labels = result.labels
+            nativeFocus = result.nativeFocus
+            fullscreen = result.fullscreen
             displays = screens
             history.invalidateIfNeeded(prior, engine)
             if isDragging {

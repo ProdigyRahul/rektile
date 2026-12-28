@@ -169,7 +169,11 @@ actor WindowServer {
                 let dormant = state.fullscreen || (state.minimized && entry.parked?.minimized != true)
                 retained[entry.id] = entry
                 append(entry, sleeping: dormant, rule: rule, inventory: &inventory)
-                if !dormant, let focused, CFEqual(focused, window) { inventory.active = entry.id }
+                if state.fullscreen { inventory.fullscreen.insert(entry.id) }
+                if let focused, CFEqual(focused, window) {
+                    if !dormant { inventory.active = entry.id }
+                    if state.fullscreen { inventory.nativeFocus = entry.id }
+                }
             }
         }
         let lostParked = entries.values.contains { $0.parked != nil && retained[$0.id] == nil }
@@ -305,7 +309,15 @@ actor WindowServer {
 }
 
 extension WindowServer {
-    func performNative(_ command: String, ids: [UInt64], quitLast: Bool) async -> [UInt64] {
+    func performNative(
+        _ command: String, ids: [UInt64], quitLast: Bool, desired: Bool? = nil, requireFocus: UInt64? = nil
+    ) async -> [UInt64] {
+        if let id = requireFocus {
+            guard let entry = entries[id],
+                let focused = AXUIElement.application(entry.owner.pid).focusedWindow,
+                CFEqual(entry.element, focused)
+            else { return ids }
+        }
         var refused: [UInt64] = []
         for id in ids {
             guard let entry = entries[id], entry.parked == nil, !entry.suspended,
@@ -316,15 +328,23 @@ extension WindowServer {
             }
             let didApply: Bool
             switch command {
-            case "macos-native-minimize":
+            case "macos-native-minimize", "minimize-display":
                 didApply = entry.element.setFlag(kAXMinimizedAttribute, true)
             case "macos-native-fullscreen":
-                didApply = entry.element.setFlag("AXFullScreen", !current.fullscreen)
+                didApply =
+                    desired == current.fullscreen
+                    || entry.element.setFlag("AXFullScreen", desired ?? !current.fullscreen)
             case "close", "close-all-windows-but-current":
-                if quitLast && AXUIElement.application(entry.owner.pid).windows?.count == 1 {
+                if quitLast, let windows = AXUIElement.application(entry.owner.pid).windows,
+                    windows.count == 1, let only = windows.first, CFEqual(only, entry.element)
+                {
                     let pid = entry.owner.pid
+                    let launch = entry.owner.launched
                     didApply = await MainActor.run {
-                        NSRunningApplication(processIdentifier: pid)?.terminate() ?? false
+                        guard let app = NSRunningApplication(processIdentifier: pid),
+                            app.launchDate?.timeIntervalSince1970 == launch
+                        else { return false }
+                        return app.terminate()
                     }
                 } else if let button = entry.element.attribute(kAXCloseButtonAttribute),
                     CFGetTypeID(button) == AXUIElementGetTypeID()

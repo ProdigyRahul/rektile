@@ -1,0 +1,67 @@
+namespace raktile
+
+/// This record is the complete allowlist for commands that can close,
+/// minimize or change a native window. Invalid input never targets focus.
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct NativeAction {
+    pub window: u64 = 0
+    pub quit_last: bool = false
+    pub fail_noop: bool = false
+    pub others: bool = false
+    pub display: bool = false
+    pub fullscreen: u8 = 0
+}
+
+priv fn native_action(text: str) -> Option<NativeAction> {
+    if text.is_empty() || text.contains("\n") || text.contains("\r") { return .None }
+    let words = text.split(" ")
+    if words.is_empty() { return .None }
+    let verb = words[0]
+    let close = verb == "close" || verb == "close-all-windows-but-current"
+    let full = verb == "macos-native-fullscreen"
+    let display = verb == "minimize-display"
+    if !close && !full && verb != "macos-native-minimize" && !display { return .None }
+    let action = NativeAction { others: verb == "close-all-windows-but-current", display }
+    let i = 1u64
+    while i < words.len() {
+        let word = words[i]
+        i += 1
+        match word {
+            "" => {}
+            "--window-id" if action.window == 0 && !action.others && !display && i < words.len() => {
+                action.window = std.num.parse_u64(words[i]) ?? 0
+                if action.window == 0 { return .None }
+                i += 1
+            }
+            "--quit-if-last-window" if close && !action.quit_last => action.quit_last = true
+            "--fail-if-noop" if full && !action.fail_noop => action.fail_noop = true
+            "on" | "off" if full && action.fullscreen == 0 => action.fullscreen = if word == "on" { 1 } else { 2 }
+            _ => return .None
+        }
+    }
+    if action.fail_noop && action.fullscreen == 0 { return .None }
+    .Some(action)
+}
+
+@export("rt_native_action")
+pub fn parse_native(input: [u8], mut out: NativeAction) -> bool {
+    if input.len() > 4096 { return false }
+    let text = std.text.from_utf8_slice(input) ?? ""
+    let .Some(action) = native_action(text) else { return false }
+    out = action
+    true
+}
+
+test "native commands only affect explicit, unambiguous targets" {
+    assert native_action("close --window-id 32 --quit-if-last-window") ==
+        .Some(NativeAction { window: 32, quit_last: true })
+    assert native_action("macos-native-fullscreen off --window-id 4 --fail-if-noop") ==
+        .Some(NativeAction { window: 4, fullscreen: 2, fail_noop: true })
+    for bad in ["close --window-id", "close --window-id 3 --window-id 4", "close --window-id 0", "close everything",
+        "close-all-windows-but-current --window-id 8", "close --quit-if-last-window --quit-if-last-window",
+        "macos-native-fullscreen on off", "macos-native-fullscreen --fail-if-noop", "macos-native-minimize off",
+        "minimize-display --window-id 4", "minimize-display all", "close\nshow"] {
+        assert native_action(bad).is_none()
+    }
+}

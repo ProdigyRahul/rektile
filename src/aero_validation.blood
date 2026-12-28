@@ -1,0 +1,69 @@
+namespace raktile
+
+// Validate command-specific options before looking up a window. A typo on
+// an explicitly targeted operation must never fall back to the selection.
+priv fn allowed_option(verb: str, flag: str) -> bool {
+    if flag == "--" { return true }
+    match verb {
+        "workspace" => flag == "--wrap-around" || flag == "--auto-back-and-forth" ||
+            flag == "--fail-if-noop" || flag == "--no-stdin" || flag == "--stdin"
+        "move-node-to-workspace" | "move-app-to-workspace" => flag == "--wrap-around" ||
+            flag == "--fail-if-noop" || flag == "--focus-follows-window" || flag == "--window-id" ||
+            flag == "--no-stdin" || flag == "--stdin"
+        "summon-workspace" => flag == "--fail-if-noop"
+        "focus" => flag == "--wrap-around" || flag == "--ignore-floating" || flag == "--boundaries" ||
+            flag == "--boundaries-action" || flag == "--fail-if-fullscreen" || flag == "--fail-if-macos-native-fullscreen" ||
+            flag == "--window-id" || flag == "--dfs-index"
+        "move" => flag == "--window-id" || flag == "--boundaries" || flag == "--boundaries-action" ||
+            flag == "--fail-if-fullscreen" || flag == "--fail-if-macos-native-fullscreen"
+        "swap" => flag == "--window-id" || flag == "--swap-focus" || flag == "--wrap-around"
+        "join-with" | "resize" | "split" | "snap" => flag == "--window-id"
+        "place-frame" => flag == "--window-id" || flag == "--screen-id"
+        "layout" => flag == "--window-id" || flag == "--workspace" || flag == "--root" ||
+            flag == "--for-next-detected-window" || flag == "--fail-if-noop"
+        "fullscreen" => flag == "--window-id" || flag == "--no-outer-gaps" || flag == "--fail-if-noop"
+        "focus-monitor" => flag == "--wrap-around"
+        "move-node-to-monitor" => flag == "--window-id" || flag == "--wrap-around" ||
+            flag == "--focus-follows-window" || flag == "--fail-if-noop"
+        "move-workspace-to-monitor" => flag == "--workspace" || flag == "--wrap-around" || flag == "--fail-if-noop"
+        "balance-sizes" | "flatten-workspace-tree" => flag == "--workspace"
+        _ => false
+    }
+}
+
+priv fn compatible(r: Request, flags: Vec<str>) -> bool {
+    if !r.workspace.is_empty() && r.window != 0 { return false }
+    let relative = !r.literal && r.args.len() == 1 && (r.args[0] == "next" || r.args[0] == "prev")
+    match r.verb {
+        "focus" => {
+            if r.window != 0 || r.index.is_some() { return flags.len() == 1 && r.args.is_empty() }
+            if flags.contains("--wrap-around") && (flags.contains("--boundaries") || !r.boundary.is_empty()) { return false }
+            if !r.cross && r.boundary == "wrap-around-all-monitors" { return false }
+            if r.args.len() != 1 { return false }
+            if r.args[0] == "dfs-next" || r.args[0] == "dfs-prev" {
+                if r.cross || r.fail_full || flags.contains("--fail-if-macos-native-fullscreen") { return false }
+            }
+            r.boundary == "" || r.boundary == "fail" || r.boundary == "stop" ||
+                r.boundary == "wrap-around-the-workspace" || r.boundary == "wrap-around-all-monitors"
+        }
+        "move" => r.boundary == "" || r.boundary == "fail" || r.boundary == "stop" || r.boundary == "create-implicit-container"
+        "layout" => {
+            if r.root && (r.args.contains("tiling") || r.args.contains("floating")) { return false }
+            if !r.workspace.is_empty() && !r.root { return false }
+            if r.next_window && flags.len() != 1 { return false }
+            !r.fail_noop || r.args.len() == 1
+        }
+        "workspace" | "move-node-to-workspace" | "move-app-to-workspace" => {
+            if r.back && r.fail_noop { return false }
+            if flags.contains("--stdin") && flags.contains("--no-stdin") { return false }
+            if relative { return !r.fail_noop && !r.back && r.window == 0 }
+            !r.wrap && !flags.contains("--no-stdin") && !flags.contains("--stdin") && !r.args.is_empty()
+        }
+        "fullscreen" => !r.fail_noop || r.args.len() == 1
+        "focus-back-and-forth" | "workspace-back-and-forth" | "balance-sizes" | "flatten-workspace-tree" =>
+            r.args.is_empty()
+        "split" => r.args.len() == 1 && (r.args[0] == "horizontal" || r.args[0] == "vertical" ||
+            r.args[0] == "opposite" || r.args[0] == "right" || r.args[0] == "down" || r.args[0] == "auto")
+        _ => true
+    }
+}

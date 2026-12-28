@@ -35,6 +35,12 @@ struct PreviewDesktop {
         windows.active = id
     }
 
+    mutating func minimize(_ id: UInt64) {
+        guard let i = windows.seen.firstIndex(where: { $0.id == id }) else { return }
+        windows.seen[i].sleeping = true
+        windows.active = 0
+    }
+
     mutating func remove(_ id: UInt64) {
         windows.seen.removeAll { $0.id == id }
         windows.labels[id] = nil

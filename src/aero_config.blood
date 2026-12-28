@@ -13,10 +13,21 @@ pub struct AeroRule {
     pub bundle: str
     pub workspace: str = ""
     pub floating: bool = false
+    pub set_layout: bool = false
+    pub more: bool = false
+    pub conditions: Vec<Condition>
+}
+
+@derive(std.Json)
+pub struct GapOverride {
+    pub key: str
+    pub monitor: str
+    pub value: i64
 }
 
 @derive(std.Json)
 pub struct AeroProfile {
+    pub overrides: Vec<GapOverride> = []
     pub names: Vec<str> = []
     pub modes: Vec<str> = []
     pub shortcuts: Vec<Shortcut> = []
@@ -80,17 +91,36 @@ priv fn add_workspace(mut names: Vec<str>, name: str) fails { ConfigError } {
     names.push(name.clone())
 }
 
+priv fn read_gap(mut overrides: Vec<GapOverride>, source: toml.Value, key: str) -> i64 fails { ConfigError } {
+    let .Some(raw) = source.get(key) else { return 0 }
+    if raw is .Int(n) { return n }
+    if raw is .Array(rules) && !rules.is_empty() {
+        for i in 0..rules.len() {
+            let rule = rules[i]
+            if i + 1 == rules.len() && rule is .Int(default_gap) { return default_gap }
+            let .Some(map) = rule.get_table("monitor") else { fail .Invalid("Each monitor gap list needs a final integer fallback.") }
+            let entries = table(map)
+            if entries.len() != 1 { fail .Invalid("Use one monitor pattern per gap entry.") }
+            let entry = entries[0]
+            let .Int(value) = entry.value else { fail .Invalid("Expected an integer for a monitor gap.") }
+            if value < 0 || value > 4096 || entry.key.is_empty() { fail .Invalid("Invalid monitor gap.") }
+            overrides.push(GapOverride { key: key.clone(), monitor: entry.key.clone(), value })
+        }
+    }
+    fail .Invalid("Expected a gap in points or monitor rules with an integer fallback.")
+}
+
 priv fn read_gaps(mut profile: AeroProfile, doc: toml.Value) fails { ConfigError } {
     if doc.get_table("gaps") is .Some(gaps) {
         if gaps.get_table("inner") is .Some(inner) {
-            profile.inner = inner.get_int("horizontal") ?? 0
-            profile.vertical = inner.get_int("vertical") ?? 0
+            profile.inner = read_gap(mut profile.overrides, inner, "horizontal")?
+            profile.vertical = read_gap(mut profile.overrides, inner, "vertical")?
         }
         if gaps.get_table("outer") is .Some(outer) {
-            profile.left = outer.get_int("left") ?? 0
-            profile.top = outer.get_int("top") ?? 0
-            profile.right = outer.get_int("right") ?? 0
-            profile.bottom = outer.get_int("bottom") ?? 0
+            profile.left = read_gap(mut profile.overrides, outer, "left")?
+            profile.top = read_gap(mut profile.overrides, outer, "top")?
+            profile.right = read_gap(mut profile.overrides, outer, "right")?
+            profile.bottom = read_gap(mut profile.overrides, outer, "bottom")?
         }
     }
     for gap in [profile.inner, profile.vertical, profile.left, profile.top, profile.right, profile.bottom, profile.padding] {
@@ -112,10 +142,10 @@ priv fn add_binding(mut profile: AeroProfile, mode: str, name: str, value: toml.
             profile.warnings.push("Skipped external command on $name in $mode.")
             return
         }
-        let words = action.split(" ")
-        if words.len() > 1 && (words[0] == "workspace" || words[0] == "move-node-to-workspace") {
-            let target = words[words.len() - 1]
-            if target != "next" && target != "prev" && !target.starts_with("-") {
+        if request_of(action) is .Some(req) && (req.verb == "workspace" ||
+            req.verb == "move-node-to-workspace" || req.verb == "move-app-to-workspace" || req.verb == "summon-workspace") {
+            let target = target_text(req.args)
+            if req.literal || (target != "next" && target != "prev" && !target.starts_with("-")) {
                 add_workspace(mut profile.names, target)?
             }
         }
@@ -141,35 +171,7 @@ priv fn read_routes(mut profile: AeroProfile, doc: toml.Value) fails { ConfigErr
         }
     }
     let .Some(rules) = doc.get_array("on-window-detected") else { return }
-    for rule in rules {
-        let bundle = if rule.get_table("if") is .Some(condition) {
-            if table(condition).len() == 1 { condition.get_str("app-id") ?? "" } else { "" }
-        } else if rule.get_str("if") is .Some(predicate) {
-            let words = predicate.split(" ")
-            if words.len() == 4 && words[0] == "test" && words[1] == "%{app-bundle-id}" && words[2] == "=" {
-                words[3].clone()
-            } else { "" }
-        } else { "" }
-        if bundle.is_empty() {
-            profile.warnings.push("Skipped a window condition without an exact app ID.")
-            continue
-        }
-        let .Some(run) = rule.get("run") else { continue }
-        let route = AeroRule { bundle: move bundle }
-        for action in strings(run)? {
-            let prefix = "move-node-to-workspace "
-            if action.starts_with(prefix) {
-                let target = action[prefix.len()..action.len()].trim()
-                add_workspace(mut profile.names, target)?
-                route.workspace = move target
-            } else if action == "layout floating" {
-                route.floating = true
-            } else {
-                profile.warnings.push("Unsupported app rule action was skipped.")
-            }
-        }
-        if route.floating || !route.workspace.is_empty() { profile.routes.push(move route) }
-    }
+    for rule in rules { read_callback(mut profile, rule)? }
 }
 
 pub fn read_aero(text: str) -> AeroProfile fails { ConfigError } {

@@ -1,6 +1,6 @@
 # Raktile
 
-A keyboard-driven tiling window manager for Apple Silicon Macs running macOS 15 or later. Raktile lives in the menu bar. Its Blood engine arranges windows, manages nine virtual workspaces and resolves commands. A native SwiftUI and AppKit host talks to macOS Accessibility.
+A keyboard-driven tiling window manager for Apple Silicon Macs running macOS 15 or later. Raktile lives in the menu bar. Its Blood engine arranges windows, manages named virtual workspaces and resolves commands. A native SwiftUI and AppKit host talks to macOS Accessibility.
 
 [![Raktile workspace preview](docs/previews/workspace.png)](docs/previews/workspace.png)
 
@@ -16,6 +16,12 @@ Open **Raktile.app**. The first launch shows an interactive desktop with sample 
 4. **Pause tiling** restores original window positions and releases global shortcuts. Resume to reapply the session's workspaces. **Quit Raktile** restores managed windows and ends the session.
 
 The local builds are ad hoc signed. They have no notarization ticket. For a build on another Mac, compile from source. There is no automatic installation of login items, Accessibility permissions or background services.
+
+## Keymaps and placement
+
+Choose a profile under **Shortcuts → Keymap**. Raktile uses nine workspaces by default. The [AeroSpace reference](docs/reference/AeroSpace.md) covers all 85 stock bindings, named workspaces, import limits and the CLI. Use your own TOML file with **My AeroSpace config**. Changes to Raktile never rewrite that file.
+
+**Settings → Snapping** offers a searchable [Rectangle and Spectacle catalog](docs/reference/Rectangle.md). Keep the active keymap, add compatible Rectangle keys or switch to manual placement. The first snap preserves the old window state. Dragging to screen edges is opt-in.
 
 ## Keyboard controls
 

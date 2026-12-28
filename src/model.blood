@@ -23,7 +23,19 @@ pub struct Session {
 
 @derive(Copy, Eq, Show)
 @repr(C)
+pub struct MonitorGaps {
+    pub horizontal: i16 = -1
+    pub vertical: i16 = -1
+    pub left: i16 = -1
+    pub top: i16 = -1
+    pub right: i16 = -1
+    pub bottom: i16 = -1
+}
+
+@derive(Copy, Eq, Show)
+@repr(C)
 pub struct Screen {
+    pub gaps: MonitorGaps = MonitorGaps {}
     pub id: u64
     pub area: Rect
     pub page: u64 = 0

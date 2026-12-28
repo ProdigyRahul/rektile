@@ -221,3 +221,113 @@ extension AccessibilityTests {
         }
     }
 }
+
+extension AccessibilityTests {
+    @Test @MainActor func namedWorkspacesAndManualActionsOnRealWindows() async throws {
+        let executable = try #require(ProcessInfo.processInfo.environment["RAKTILE_FIXTURE"])
+        try #require(Accessibility.trusted)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        let input = Pipe()
+        process.standardInput = input
+        try process.run()
+        defer {
+            if process.isRunning { process.terminate() }
+            process.waitUntilExit()
+        }
+        let pid = process.processIdentifier
+        let application = AXUIElement.application(pid)
+        try await eventually { application.windows?.count == 4 }
+        let windows = try #require(application.windows?.filter(\.movableWindow))
+        let initial = windows.compactMap { $0.snapshot()?.rect }
+        try #require(initial.count == 3)
+        let info = ApplicationInfo(pid: pid, name: "Fixture", bundleID: "fixture", launched: 1, hidden: false)
+        let display = try #require(Display.connected().first)
+        let area = Display(
+            id: display.id, name: "Fixture display", bounds: display.bounds,
+            usable: display.usable.insetBy(dx: 32, dy: 48), builtIn: true)
+        let desktop = DesktopSource(
+            displays: { [area] }, applications: { [info] }, frontmost: { nil },
+            activate: { _ in })
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let manager = try Controller(store: SettingsStore(directory: folder), support: folder, desktop: desktop)
+        defer {
+            manager.events.stop()
+            manager.hotkeys.stop()
+        }
+        let config = """
+            persistent-workspaces = ["1", "2", "0"]
+            gaps.inner.horizontal = 8
+            gaps.inner.vertical = 8
+            gaps.outer.top = 8
+            gaps.outer.bottom = 8
+            [mode.main.binding]
+            cmd-0 = "workspace 0"
+            cmd-shift-0 = "move-node-to-workspace 0"
+            ctrl-cmd-1 = "move-node-to-workspace --focus-follows-window 1"
+            alt-tab = "workspace-back-and-forth"
+            alt-r = "mode resize"
+            [mode.resize.binding]
+            l = "resize width +50"
+            esc = "mode main"
+            """
+        try manager.useProfile(
+            InputProfile(keymap: .personal), imported: AeroProfile.parse(Data(config.utf8)), save: false)
+        manager.start()
+        try await eventually { manager.engine.visibleTiles.count == 3 }
+        await manager.writeTask?.value
+        func press(_ keys: String) async throws {
+            let key = try #require(manager.currentShortcuts.first { $0.keys == keys })
+            try manager.invoke(key, activate: false)
+            await manager.writeTask?.value
+        }
+        func apply(_ action: String) async throws {
+            try manager.dispatch(action, activate: false)
+            await manager.writeTask?.value
+        }
+        func visible() -> [CGRect] {
+            windows.compactMap { window in
+                guard let item = window.snapshot(), !item.minimized else { return nil }
+                let area = display.bounds.intersection(item.rect)
+                guard !area.isNull, area.width > 8, area.height > 8 else { return nil }
+                return item.rect
+            }
+        }
+        let id = manager.engine.selected
+        try await press("shift+cmd+0")
+        try await eventually { visible().count == 2 }
+        #expect(manager.workspaceKey == "1")
+        try await press("cmd+0")
+        try await eventually { visible().count == 1 }
+        #expect(manager.engine.selected == id)
+        try await press("ctrl+cmd+1")
+        try await eventually { visible().count == 3 }
+        #expect(manager.workspaceKey == "1")
+        try await press("alt+r")
+        try await press("l")
+        try await press("escape")
+        #expect(manager.bindingMode == "main")
+        try await apply("move-app-to-workspace --focus-follows-window 2")
+        #expect(manager.workspaceKey == "2")
+        #expect(manager.engine.visibleTiles.count == 3)
+        try await apply("snap left-half")
+        let left = try #require(manager.engine.selectedTile?.frame.rect)
+        try await eventually { visible().contains { $0.approximatelyEquals(left) } }
+        try await apply("snap right-half")
+        let right = try #require(manager.engine.selectedTile?.frame.rect)
+        try await eventually { visible().contains { $0.approximatelyEquals(right) } }
+        #expect(left.maxX + 8 == right.minX)
+        try await apply("snap restore")
+        #expect(manager.engine.selectedTile?.floating == false)
+        try await press("alt+tab")
+        try await eventually { visible().isEmpty }
+        try await press("alt+tab")
+        try await eventually { visible().count == 3 }
+        manager.pause()
+        try await eventually { !manager.busy }
+        await manager.shutDown()
+        for frame in visible() { #expect(initial.contains { $0.approximatelyEquals(frame) }) }
+        #expect(visible().count == initial.count)
+    }
+}

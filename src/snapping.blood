@@ -39,8 +39,8 @@ priv fn reserved(m: Model, page: u64, c: Canvas, exclude: u64) -> Canvas {
     c
 }
 
-priv fn canvas(m: Model, area: Rect, solo: bool) -> Canvas {
-    Canvas { area: work_box(m, area, solo), across: gap_for(m, true), down: gap_for(m, false) }
+priv fn canvas(m: Model, screen: Screen, solo: bool) -> Canvas {
+    Canvas { area: work_box(m, screen, solo), across: gap_for(m, screen.page, true), down: gap_for(m, screen.page, false) }
 }
 
 priv fn group_counts(count: u64, turns: u64) -> u64 {
@@ -181,7 +181,7 @@ priv fn snap_run(mut m: Model, req: Request, id: u64) -> bool {
     let .Some(si) = m.screen(page) else { return false }
     let action = req.args[0]
     let exact = req.verb == "place-frame"
-    let full = canvas(m, m.screens[si].area, false)
+    let full = canvas(m, m.screens[si], false)
     let c = reserved(m, page, full, id)
     let old = m.clients[i].frame
     if req.args.len() != 1 {

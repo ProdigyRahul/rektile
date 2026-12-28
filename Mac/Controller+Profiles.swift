@@ -1,4 +1,5 @@
 import AppKit
+import RaktileBlood
 
 extension Controller {
     var shortcuts: [Shortcut] {
@@ -146,36 +147,52 @@ extension Controller {
     }
 
     func performNative(_ command: String) throws {
-        let args = command.split(separator: " ").map(String.init)
-        guard let verb = args.first else { throw EngineError.invalidCommand }
-        let window: UInt64
-        if let i = args.firstIndex(of: "--window-id") {
-            guard i + 1 < args.count, let number = UInt64(args[i + 1]) else { throw EngineError.invalidCommand }
-            window = number
+        let bytes = Array(command.utf8)
+        var action = raktile_NativeAction()
+        guard rt_native_action(bytes, bytes.count, &action), blood_last_trap_code() == 0,
+            let first = command.split(separator: " ").first
+        else { throw EngineError.invalidCommand }
+        let verb = String(first)
+        let full = verb == "macos-native-fullscreen"
+        let implicit = action.window == 0
+        let window = implicit ? (full && nativeFocus != 0 ? nativeFocus : engine.selected) : action.window
+        guard let target = engine.tiles.first(where: { $0.id == window }),
+            !target.sleeping || (full && fullscreen.contains(window))
+        else { throw EngineError.unavailable }
+        let ids: [UInt64]
+        if action.others || action.display {
+            ids = engine.visibleTiles.filter { action.display || $0.id != window }.map(\.id)
         } else {
-            window = engine.selected
+            ids = [window]
         }
-        guard engine.tiles.contains(where: { $0.id == window && !$0.sleeping }) else {
-            throw EngineError.unavailable
-        }
-        let ids =
-            verb == "close-all-windows-but-current"
-            ? engine.visibleTiles.filter { $0.id != window }.map(\.id) : [window]
         guard !ids.isEmpty else { return }
+        let desired: Bool? = action.fullscreen == 0 ? nil : action.fullscreen == 1
         if isPreview {
-            if verb == "macos-native-fullscreen" {
-                try dispatch("fullscreen --no-outer-gaps", activate: false)
+            if full {
+                var request = "fullscreen --no-outer-gaps --window-id \(window)"
+                if let desired { request += desired ? " on" : " off" }
+                if action.fail_noop { request += " --fail-if-noop" }
+                try dispatch(request, activate: false)
             } else {
-                for id in ids { preview.remove(id) }
+                for id in ids {
+                    if verb.hasPrefix("close") { preview.remove(id) } else { preview.minimize(id) }
+                }
                 try syncPreview()
             }
             return
         }
         guard isLive else { throw SettingsError("Resume tiling to control windows.") }
-        let quit = args.contains("--quit-if-last-window")
+        if action.fail_noop && desired == fullscreen.contains(window) { throw EngineError.unavailable }
+        let quit = action.quit_last
+        let required = implicit && !action.display ? window : nil
+        if let required {
+            let front = desktop.frontmost()
+            guard front == labels[required]?.pid || front == getpid() else { throw EngineError.unavailable }
+        }
         Task { [weak self] in
             guard let self, self.isLive else { return }
-            let failures = await self.server.performNative(verb, ids: ids, quitLast: quit)
+            let failures = await self.server.performNative(
+                verb, ids: ids, quitLast: quit, desired: desired, requireFocus: required)
             if !failures.isEmpty { self.notify("Some windows didn’t accept this action.") }
             self.scheduleScan(.structure)
         }

@@ -1,10 +1,10 @@
 Package {
     name: "raktile"
-    version: "0.2.1"
+    version: "0.3.0"
     entry: "raktile.main"
     caps: [.Process, .Fs, .Env, .Stdio, .Net, .Clock]
     toolchain: "0.0.25"
     src: "src"
-    ffi: Ffi { symbols: ["rt_step", "rt_validate", "rt_preferences", "rt_aero_profile", "rt_query", "rt_destination", "rt_chord", "rt_expression", "rt_snap_bindings", "rt_snap_edge", "rt_snap_glyph"] }
+    ffi: Ffi { symbols: ["rt_step", "rt_validate", "rt_preferences", "rt_aero_profile", "rt_query", "rt_destination", "rt_chord", "rt_expression", "rt_snap_bindings", "rt_snap_edge", "rt_snap_glyph", "rt_window_rule", "rt_native_action"] }
     deps: [Dep { name: "toml", source: .Blood }]
 }

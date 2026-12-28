@@ -248,3 +248,116 @@ extension ProfileTests {
         #expect(OutputVolume.Adjustment(["volume", "set", "101"]) == .invalid)
     }
 }
+
+extension ProfileTests {
+    @Test func conditionalWindowRulesRouteOnceAndPreserveFocus() throws {
+        let source = """
+            persistent-workspaces = ["1", "2", "Project board", "0"]
+            [mode.main.binding]
+            alt-p = 'workspace "Project board"'
+            [[on-window-detected]]
+            if = 'test %{app-name} ~= "^saF" || test %{app-bundle-id} = com.example.Web'
+            check-further-callbacks = true
+            run = 'layout floating'
+            [[on-window-detected]]
+            if = 'test-not %{app-name} = Terminal && test %{workspace} = 1'
+            run = 'move-node-to-workspace -- "Project board"'
+            [[on-window-detected]]
+            if.app-id = 'com.apple.Terminal'
+            run = 'move-node-to-workspace 0'
+            """
+        let profile = try AeroProfile.parse(Data(source.utf8))
+        let app = try Controller(persistent: false)
+        try app.useProfile(InputProfile(keymap: .personal), imported: profile, save: false)
+        app.resetPreview()
+        let browser = try #require(app.engine.tiles.first { $0.id == 1 })
+        #expect(browser.floating)
+        #expect(app.engine.key(browser.page) == "Project board")
+        #expect(app.workspaceKey == "1")
+        #expect(app.engine.tiles.first { $0.id == 2 }?.page == 4)
+        #expect(app.engine.tiles.first { $0.id == 3 }?.page == 3)
+        try app.dispatch("workspace \"Project board\"", activate: false)
+        #expect(app.workspaceKey == "Project board")
+        try app.dispatch("move-node-to-workspace --window-id 1 1", activate: false)
+        try app.syncPreview()
+        #expect(app.engine.tiles.first { $0.id == 1 }?.page == 1)
+        try app.dispatch("run-callback --window-id 1 on-window-detected", activate: false)
+        #expect(app.engine.tiles.first { $0.id == 1 }?.page == 3)
+        #expect(app.workspaceKey == "1")
+    }
+}
+
+extension ProfileTests {
+    @Test func monitorGapsFollowDisplayIdentityAndUseFirstMatchingPattern() throws {
+        let config = """
+            persistent-workspaces = ["1", "2", "3"]
+            gaps.outer.top = [{ monitor.main = 17 }, { monitor."^Studio" = 23 }, 13]
+            gaps.outer.left = [{ monitor."1" = 9 }, 12]
+            gaps.inner.horizontal = [{ monitor."Studio" = 20 }, 6]
+            [mode.main.binding]
+            alt-h = "focus left"
+            """
+        let profile = try AeroProfile.parse(Data(config.utf8))
+        #expect(profile.top == 13)
+        let sizes = CGRect(x: 0, y: 0, width: 1400, height: 800)
+        let main = Display(id: 3, name: "Studio Main", bounds: sizes, usable: sizes)
+        let second = Display(
+            id: 8, name: "Studio East", bounds: sizes.offsetBy(dx: -1400, dy: 0),
+            usable: sizes.offsetBy(dx: -1400, dy: 0))
+        let fallback = Display(
+            id: 1, name: "Built in", bounds: sizes.offsetBy(dx: 1400, dy: 0),
+            usable: sizes.offsetBy(dx: 1400, dy: 0))
+        let screens = [main, second, fallback]
+        var model = Engine()
+        model.configure(profile)
+        model.assign(screens, pins: [])
+        let windows = (0..<6).map { i -> ObservedWindow in
+            let screen = screens[i / 2]
+            return ObservedWindow(
+                id: UInt64(i + 1), frame: Frame(screen.usable), route: 0, app: 1,
+                floating: false, sleeping: false, min_width: 0, min_height: 0)
+        }
+        try model.observe(windows, areas: screens.sortedForTiling.map(\.workArea))
+        #expect(model.tiles.map { $0.frame.y } == [17, 17, 23, 23, 13, 13])
+        #expect(model.tiles[0].frame.x == 12)
+        #expect(model.tiles[2].frame.x == -1391)
+        for index in [0, 2, 4] {
+            let a = model.tiles[index].frame
+            let b = model.tiles[index + 1].frame
+            #expect(b.x - (a.x + a.w) == (index == 4 ? 6 : 20))
+        }
+        #expect(throws: SettingsError.self) {
+            try AeroProfile.parse(Data(config.replacingOccurrences(of: "}, 13]", with: "}]").utf8))
+        }
+    }
+}
+
+extension ProfileTests {
+    @Test func nativeCommandsValidateTheirTargetAndRespectOnOff() throws {
+        let app = try Controller(persistent: false)
+        try app.selectProfile(.aerospace)
+        let before = app.engine.visibleTiles.map(\.id)
+        for action in [
+            "close --window-id", "close --bogus", "close 2", "close-all-windows-but-current 2",
+            "macos-native-minimize --window-id 0", "macos-native-fullscreen forever",
+        ] {
+            #expect(throws: EngineError.invalidCommand) { try app.dispatch(action, activate: false) }
+        }
+        #expect(app.engine.visibleTiles.map(\.id) == before)
+        try app.dispatch("macos-native-fullscreen on", activate: false)
+        #expect(app.engine.workspace.zoomed == 1)
+        try app.dispatch("macos-native-fullscreen on", activate: false)
+        #expect(app.engine.workspace.zoomed == 1)
+        #expect(throws: EngineError.unavailable) {
+            try app.dispatch("macos-native-fullscreen on --fail-if-noop", activate: false)
+        }
+        try app.dispatch("macos-native-fullscreen off", activate: false)
+        #expect(app.engine.workspace.zoomed == 0)
+        try app.dispatch("macos-native-minimize --window-id 3", activate: false)
+        #expect(app.engine.visibleTiles.count == 2)
+        #expect(app.engine.tiles.first { $0.id == 3 }?.sleeping == true)
+        try app.dispatch("minimize-display", activate: false)
+        #expect(app.engine.visibleTiles.isEmpty)
+        #expect(app.engine.tiles.filter { $0.page == 2 && !$0.sleeping }.count == 2)
+    }
+}

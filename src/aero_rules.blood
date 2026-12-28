@@ -1,0 +1,147 @@
+namespace raktile
+
+/// Window conditions compile to postfix instructions. Only named, non-title
+/// fields are allowed. An unsupported clause skips the entire rule, even in
+/// a negation, so it can never become an accidental match-all.
+@derive(std.Json)
+pub struct Condition {
+    pub kind: str
+    pub field: str = ""
+    pub value: str = ""
+}
+
+priv fn condition_term(mut out: Vec<Condition>, text: str) -> bool {
+    if text == "true" || text == "false" { out.push(Condition { kind: text.clone() }); return true }
+    let words = text.split(" ")
+    if words.len() < 4 || (words[0] != "test" && words[0] != "test-not") { return false }
+    let field = words[1]
+    if !field.starts_with("%{") || !field.ends_with("}") { return false }
+    let key = field[2..field.len() - 1]
+    match key {
+        "app-bundle-id" | "app-pid" | "app-name" | "window-id" | "workspace" |
+        "workspace-is-visible" | "workspace-is-focused" | "monitor-name" | "monitor-id" |
+        "monitor-is-main" | "during-aerospace-startup" | "app-bundle-path" | "app-exec-path" => {}
+        _ => return false
+    }
+    if words[2] != "=" && words[2] != "~=" { return false }
+    let value = std.text.join(words.slice(3, words.len()), " ")
+    if value.is_empty() || value.len() > 1024 { return false }
+    out.push(Condition { kind: words[2].clone(), field: key.clone(), value: move value })
+    if words[0] == "test-not" { out.push(Condition { kind: "!" }) }
+    true
+}
+
+priv fn window_conditions(rule: toml.Value) -> Option<Vec<Condition>> {
+    let out: Vec<Condition> = []
+    if rule.get_table("if") is .Some(condition) {
+        for item in table(condition) {
+            let kind = if item.key.ends_with("-regex-substring") { "~=" } else { "=" }
+            let field = match item.key {
+                "app-id" => "app-bundle-id"
+                "app-name-regex-substring" => "app-name"
+                "workspace" => "workspace"
+                "during-aerospace-startup" => "during-aerospace-startup"
+                _ => return .None
+            }
+            let value = match item.value {
+                .Str(s) => s.clone()
+                .Bool(b) => if b { "true" } else { "false" }
+                _ => return .None
+            }
+            if value.is_empty() || value.len() > 1024 { return .None }
+            out.push(Condition { kind, field, value: move value })
+            if out.len() > 1 { out.push(Condition { kind: "&&" }) }
+        }
+    } else if rule.get_str("if") is .Some(predicate) {
+        let .Ok(program) = try expression(predicate) else { return .None }
+        for operation in program {
+            match operation.kind {
+                "command" => { if !condition_term(mut out, operation.text) { return .None } }
+                "&&" | "||" => out.push(Condition { kind: operation.kind.clone() })
+                _ => return .None
+            }
+        }
+    } else if rule.get("if").is_some() { return .None }
+    if out.is_empty() { out.push(Condition { kind: "true" }) }
+    .Some(move out)
+}
+
+priv fn read_callback(mut profile: AeroProfile, rule: toml.Value) fails { ConfigError } {
+    let .Some(conditions) = window_conditions(rule) else {
+        profile.warnings.push("Skipped a window rule with a private or unsupported condition.")
+        return
+    }
+    let bundle = if conditions.len() == 1 && conditions[0].field == "app-bundle-id" && conditions[0].kind == "=" {
+        conditions[0].value.clone()
+    } else { "" }
+    let .Some(run) = rule.get("run") else { fail .Invalid("Window rules require a run action.") }
+    let route = AeroRule { bundle: move bundle, conditions: move conditions,
+        more: rule.get_bool("check-further-callbacks") ?? false }
+    for action in strings(run)? {
+        if action == "layout floating" || action == "layout tiling" {
+            route.set_layout = true
+            route.floating = action == "layout floating"
+        } else if action.starts_with("move-node-to-workspace ") && request_of(action) is .Some(req) &&
+            !req.follow && req.window == 0 && !req.args.is_empty() {
+            let name = target_text(req.args)
+            if !req.literal && (name == "next" || name == "prev") {
+                profile.warnings.push("Skipped a relative workspace rule.")
+                continue
+            }
+            add_workspace(mut profile.names, name)?
+            route.workspace = move name
+        } else { profile.warnings.push("Skipped an unsupported window rule action.") }
+    }
+    if route.set_layout || !route.workspace.is_empty() { profile.routes.push(move route) }
+}
+
+// macOS supplies one boolean per native match. Blood combines those
+// results, evaluates the ordered rules, and owns override/fallthrough.
+// 0/1 are booleans, 2/3/4 are AND/OR/NOT. Each end marker is followed
+// by layout (0 keep, 1 tile, 2 float), page (0 keep) and continuation.
+@export("rt_window_rule")
+pub fn window_rule(program: [u8]) -> u64 {
+    if program.len() > 65536 { return 0 }
+    let values: Vec<bool> = []
+    let result = 0u64
+    let layout = 0u64
+    let page = 0u64
+    let i = 0u64
+    while i < program.len() {
+        let op = program[i]
+        i += 1
+        match op {
+            0 | 1 => values.push(op == 1)
+            2 | 3 => {
+                let .Ok(b) = try values.pop() else { return 0 }
+                let .Ok(a) = try values.pop() else { return 0 }
+                values.push(if op == 2 { a && b } else { a || b })
+            }
+            4 => {
+                let .Ok(value) = try values.pop() else { return 0 }
+                values.push(!value)
+            }
+            5 => {
+                if values.len() != 1 || i + 3 > program.len() || program[i] > 2 || program[i + 1] > 128 || program[i + 2] > 1 { return 0 }
+                let matches = values.pop() ?? false
+                if matches {
+                    if program[i] != 0 { layout = program[i].to_u64() }
+                    if program[i + 1] != 0 { page = program[i + 1].to_u64() }
+                    result = 1024 + layout * 256 + page
+                    if program[i + 2] == 0 { return result }
+                }
+                i += 3
+            }
+            _ => return 0
+        }
+    }
+    if values.is_empty() { result } else { 0 }
+}
+
+priv fn target_text(args: Vec<str>) -> str {
+    let raw = std.text.join(args, " ")
+    if raw.len() >= 2 && (raw.byte(0) == 39 || raw.byte(0) == 34) && raw.byte(0) == raw.byte(raw.len() - 1) {
+        return raw[1..raw.len() - 1].clone()
+    }
+    raw
+}

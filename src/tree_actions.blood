@@ -149,6 +149,7 @@ priv fn set_style(mut m: Model, page: u64, parent: u64, style: u64) {
 
 priv fn tree_split(mut m: Model, index: u64, orientation: str) -> bool {
     if m.policy.normalize || m.clients[index].floating { return false }
+    if orientation != "opposite" && orientation != "horizontal" && orientation != "vertical" { return false }
     let page = m.clients[index].page
     let parent = m.clients[index].parent
     let across = horizontal(style_of(m, page, parent))
@@ -184,7 +185,7 @@ priv fn resize_branch(mut m: Model, index: u64, dimension: str, amount: i64, abs
                 let available = 0i64
                 let total = 0i64
                 let n = items.len()
-                let gap = gap_for(m, across)
+                let gap = gap_for(m, page, across)
                 for j in 0..n {
                     let edge = (if j == 0 { 0i64 } else { gap / 2 }) +
                         (if j + 1 == n { 0i64 } else { gap - gap / 2 })
@@ -214,4 +215,25 @@ priv fn resize_branch(mut m: Model, index: u64, dimension: str, amount: i64, abs
         group = parent_of(m, group)
     }
     false
+}
+
+/// Follow the edge of each parallel split and the most recently focused
+/// child at perpendicular splits when wrapping across a display boundary.
+priv fn edge_leaf(m: Model, page: u64, direction: Direction) -> Option<u64> {
+    let group = 0u64
+    for _ in 0..=m.groups.len() {
+        let slots = siblings(m, page, group)
+        if slots.is_empty() { return .None }
+        let best = 0u64
+        if horizontal(style_of(m, page, group)) == axis(direction) {
+            if !positive(direction) { best = slots.len() - 1 }
+        } else {
+            for i in 1..slots.len() {
+                if m.clients[slots[i].leader].recency > m.clients[slots[best].leader].recency { best = i }
+            }
+        }
+        if slots[best].child == 0 { return .Some(m.clients[slots[best].first].id) }
+        group = slots[best].child
+    }
+    .None
 }

@@ -1,7 +1,7 @@
 namespace raktile
 
 // The release gate compares the compiled CLI, manifest and both app bundles.
-pub const VERSION: str = "0.2.1"
+pub const VERSION: str = "0.3.0"
 
 priv const HELP: str = """
 Usage
@@ -9,7 +9,7 @@ Usage
   raktile preview LAYOUT COUNT [WIDTH HEIGHT]
   raktile check-config PATH | default-config | check-aerospace PATH
   raktile status | windows | show | palette | reload | pause | resume | undo | redo
-  raktile profile raktile|aerospace|personal|rectangle|spectacle|omarchy
+  raktile profile raktile|aerospace|personal|rectangle|spectacle
   raktile snap ACTION [--window-id ID] | snap grid X Y W H COLUMNS ROWS
   raktile snap size W H | snap position X Y | snap rect X Y W H | snap restore-all
   raktile list-{apps,monitors,windows,workspaces,modes,bindings} [--all|--focused] [--json|--count|--format FORMAT]
@@ -64,7 +64,7 @@ priv fn is_remote(command: str) -> bool {
                 "list-monitors" | "list-workspaces" | "list-apps" | "list-windows" | "list-modes" | "list-bindings" |
                 "list-exec-env-vars" | "config" | "debug-windows" | "mode" | "profile" | "trigger-binding" |
                 "reload-config" | "enable" | "close" | "close-all-windows-but-current" | "macos-native-fullscreen" |
-                "macos-native-minimize" | "move-mouse" | "run-callback" | "quit-server" | "volume" |
+                "macos-native-minimize" | "minimize-display" | "move-mouse" | "run-callback" | "quit-server" | "volume" |
                 "echo" | "eval" | "false" | "true" | "test" | "test-not" | "subscribe" => true
                 _ => parse(command).is_some() || aero_verb(command)
             }

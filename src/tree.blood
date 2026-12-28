@@ -149,19 +149,29 @@ priv fn normalize_tree(mut m: Model) {
     }
 }
 
-priv fn work_box(m: Model, area: Rect, solo: bool) -> Rect {
+priv fn preferred(local: i32, fallback: i64) -> i64 {
+    if local >= 0 { local.to_i64() } else { fallback }
+}
+
+priv fn work_box(m: Model, screen: Screen, solo: bool) -> Rect {
+    let area = screen.area
     if m.session.smart && solo { return area }
     let margin = m.session.margin
     if !m.policy.aero { return area.inset(margin) }
-    let left = std.num.min(margin, area.w - 1)
-    let right = std.num.min(if m.policy.right >= 0 { m.policy.right.to_i64() } else { margin }, area.w - left - 1)
-    let top = std.num.min(if m.policy.top >= 0 { m.policy.top.to_i64() } else { margin }, area.h - 1)
-    let bottom = std.num.min(if m.policy.bottom >= 0 { m.policy.bottom.to_i64() } else { margin }, area.h - top - 1)
+    let local = screen.gaps
+    let left = std.num.min(preferred(local.left.to_i32(), margin), area.w - 1)
+    let right = std.num.min(preferred(local.right.to_i32(), preferred(m.policy.right, margin)), area.w - left - 1)
+    let top = std.num.min(preferred(local.top.to_i32(), preferred(m.policy.top, margin)), area.h - 1)
+    let bottom = std.num.min(preferred(local.bottom.to_i32(), preferred(m.policy.bottom, margin)), area.h - top - 1)
     Rect { x: area.x + left, y: area.y + top, w: area.w - left - right, h: area.h - top - bottom }
 }
 
-priv fn gap_for(m: Model, across: bool) -> i64 {
-    if !across && m.policy.vertical >= 0 { m.policy.vertical.to_i64() } else { m.session.gap }
+priv fn gap_for(m: Model, page: u64, across: bool) -> i64 {
+    let fallback = if across { m.session.gap } else { preferred(m.policy.vertical, m.session.gap) }
+    if !m.policy.aero { return fallback }
+    let .Some(index) = m.screen(page) else { return fallback }
+    let local = m.screens[index].gaps
+    preferred(if across { local.horizontal.to_i32() } else { local.vertical.to_i32() }, fallback)
 }
 
 priv fn bounds_of(m: Model, slot: Slot, across: bool) -> i64 {
@@ -197,7 +207,7 @@ priv fn plan_group(mut m: Model, page: u64, parent: u64, box: Rect, depth: u64) 
     if n == 0 { return true }
     let style = style_of(m, page, parent)
     let across = horizontal(style)
-    let gap = gap_for(m, across)
+    let gap = gap_for(m, page, across)
     let bands: Vec<Band> = Vec.with_capacity(n)
     let chosen = 0u64
     let sum = 0i64

@@ -101,7 +101,7 @@ pub fn Model.arrange(mut m: Model) {
         if !m.has_page(screen.page) { continue }
         let desk = m.desks[screen.page - 1]
         let ids = m.indices(screen.page, false)
-        let box = reserved(m, screen.page, canvas(m, screen.area, ids.len() <= 1), 0).area
+        let box = reserved(m, screen.page, canvas(m, screen, ids.len() <= 1), 0).area
         let tree = m.policy.aero && tree_style(desk.layout)
         if tree && plan_group(mut m, screen.page, 0, box, 0) {
             m.desks[screen.page - 1].effective = desk.layout

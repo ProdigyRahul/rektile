@@ -259,3 +259,113 @@ test "nested navigation preserves membership and visible extents across 3 displa
         }
     }
 }
+
+test "targeted requests validate incompatible flags before mutating state" {
+    let m = aero_fixture(3)
+    for bad in ["focus --window-id 2 right", "focus --boundaries invalid left", "focus --boundaries-action invalid up",
+        "focus --dfs-index 0 --window-id 2", "focus --wrap-around --boundaries workspace right",
+        "focus --boundaries-action wrap-around-all-monitors left", "focus --fail-if-fullscreen dfs-next",
+        "workspace --auto-back-and-forth --fail-if-noop 1", "workspace --wrap-around Research",
+        "workspace --fail-if-noop next", "layout --root floating", "layout --workspace 1 tiles",
+        "layout --window-id 2 --workspace 2 --root tiles", "layout --for-next-detected-window --root tiles",
+        "move --window-id 1 --window-id 2 right", "move --boundaries-action wrap-around-the-workspace left",
+        "move dfs-next", "fullscreen --fail-if-noop", "balance-sizes foo", "flatten-workspace-tree 2",
+        "split nonsense", "join-with --wrap-around right", "swap --focus-follows-window left"] {
+        assert !m.command(bad)
+        assert m.session.current == 1 && m.focused() == 1
+        assert m.clients[0].id == 1 && m.clients[1].id == 2
+        assert m.desks[0].layout == 2 && m.desks[0].zoomed == 0
+    }
+}
+
+test "drag, focus and send honor numeric identifiers independent of ordinal" {
+    let m = aero_fixture(3)
+    m.names = ["0", "4", "3", "1", "9", "8", "2", "7", "6", "5", "A", "Project board"]
+    assert m.command("place 1 1")
+    assert m.clients[m.index(1) ?? 1000].page == 4
+    assert m.command("place 2 Project board")
+    assert m.clients[m.index(2) ?? 1000].page == 12
+    assert m.command("move-node-to-workspace --focus-follows-window 1")
+    assert m.focused() == 3 && m.session.current == 4
+    assert m.command("workspace -- Project board")
+    assert m.focused() == 2
+}
+
+test "outer monitor boundary wraps locally or across monitors according to policy" {
+    let m = aero_fixture(4)
+    m.screens.push(Screen { id: 2, page: 2, area: Rect { w: 1400, h: 900 } })
+    m.attach()
+    assert m.command("place 3 2")
+    assert m.command("place 4 2")
+    assert m.command("focus --window-id 2")
+    assert m.command("focus --boundaries all-monitors-outer-frame right")
+    assert m.session.current == 2 && m.focused() == 4
+    assert m.command("focus --boundaries all-monitors-outer-frame --boundaries-action wrap-around-the-workspace right")
+    assert m.focused() == 3 && m.session.current == 2
+    assert m.command("focus right")
+    assert m.command("focus --boundaries all-monitors-outer-frame --boundaries-action wrap-around-all-monitors right")
+    assert m.focused() == 1 && m.session.current == 1
+    assert m.command("swap --window-id 4 left")
+    assert m.session.current == 1 && m.focused() == 1
+    assert m.command("focus-back-and-forth")
+    assert m.session.current == 2 && m.focused() == 4
+}
+
+test "app rule expressions, continuation, and quoted workspace destinations" {
+    let profile = read_aero("""
+        [mode.main.binding]
+        alt-p = 'workspace "Project board"'
+        [[on-window-detected]]
+        if = "test %{app-bundle-id} = org.example.Web || test-not %{app-name} ~= ^Dev"
+        check-further-callbacks = true
+        run = "layout floating"
+        [[on-window-detected]]
+        if.workspace = "1"
+        if.during-aerospace-startup = true
+        run = 'move-node-to-workspace -- "Project board"'
+        [[on-window-detected]]
+        run = "layout tiling"
+        """)?
+    assert profile.routes.len() == 3
+    assert profile.names == ["Project board"]
+    assert profile.routes[0].more
+    assert profile.routes[0].conditions.len() == 4
+    assert profile.routes[0].conditions[2].kind == "!"
+    assert profile.routes[1].conditions[2].kind == "&&"
+    assert profile.routes[1].workspace == "Project board"
+    assert profile.routes[2].set_layout && !profile.routes[2].floating
+    assert window_rule([0, 0, 4, 3, 5, 2, 0, 1, 1, 1, 2, 5, 0, 3, 0, 1, 5, 1, 0, 0]) == 1539
+    assert window_rule([0, 1, 4, 3, 5, 2, 0, 1, 0, 1, 2, 5, 0, 3, 0, 1, 5, 1, 0, 0]) == 1280
+    assert window_rule([0, 5, 0, 1, 0]) == 0
+    assert window_rule([1, 2, 5, 2, 7, 0]) == 0
+    assert window_rule([0, 1, 5, 2, 7, 0]) == 0
+    assert window_rule([1, 5, 2, 255, 0]) == 0
+}
+
+test "a private condition never becomes an unconditional match under negation" {
+    let profile = read_aero("""
+        [mode.main.binding]
+        alt-a = "workspace A"
+        [[on-window-detected]]
+        if = "true && test-not %{window-title} ~= .*"
+        run = "layout floating"
+        """)?
+    assert profile.routes.is_empty()
+    assert profile.warnings.len() == 1
+}
+
+test "targeted layout and transfer keep focus and append outside destination subtrees" {
+    let m = aero_fixture(4)
+    assert m.command("layout --window-id 3 floating")
+    assert m.focused() == 1
+    assert m.command("layout --window-id 3 tiling")
+    assert m.command("join-with right")
+    assert m.command("move-node-to-workspace --window-id 3 2")
+    assert m.command("move-node-to-workspace --window-id 3 1")
+    assert m.clients[m.index(3) ?? 1000].parent == 0
+    assert m.focused() == 1
+    assert m.command("focus --window-id 1")
+    assert m.command("move-node-to-workspace --window-id 3 2")
+    assert m.command("layout --window-id 3 floating")
+    assert m.session.current == 1 && m.focused() == 1
+}

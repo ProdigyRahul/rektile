@@ -1,5 +1,13 @@
 # Changes
 
+## 0.3.0 · 28 December 2026
+
+- Load stock and personal AeroSpace keymaps, modes, callbacks, application rules, display assignments and per-monitor gaps.
+- Add named workspaces, nested tile and accordion containers, app-wide moves and directional monitor navigation.
+- Add 144 Rectangle actions, both shortcut presets, a searchable snapping inspector and optional drag previews.
+- Extend the CLI with filtered queries, event subscriptions, safe command sequences and explicit native window operations.
+- Check both keyboard presets and the actual window management path using disposable AppKit windows.
+
 ## 0.2.1 · 28 December 2026
 
 - Preserve changes made by an external editor while an app settings save is pending.

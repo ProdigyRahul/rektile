@@ -112,16 +112,21 @@ extension Controller {
         let old = engine
         var next = old
         for tile in old.tiles where !tile.sleeping && (all || tile.id == id) {
-            guard let label = labels[tile.id],
-                let rule = effectiveRules.first(where: { $0.bundleID == label.bundleID }),
-                rule.behavior != .ignore
-            else { continue }
-            if let page = rule.workspace {
-                try next.execute("move-node-to-workspace --window-id \(tile.id) \(engine.key(UInt64(page)))")
+            guard let label = labels[tile.id] else { continue }
+            let rule: AeroProfile.Decision?
+            if let local = config.rules.first(where: { $0.bundleID == label.bundleID }) {
+                guard local.behavior != .ignore else { continue }
+                rule = .init(page: local.workspace.map(UInt64.init), floating: local.behavior == .float)
+            } else {
+                rule = aero.flatMap {
+                    matchRule($0, model: old, tile: tile, label: label, screens: displays, startup: false)
+                }
             }
-            if tile.floating != (rule.behavior == .float) {
-                try next.execute(
-                    "layout --window-id \(tile.id) \(rule.behavior == .float ? "floating" : "tiling")")
+            if let page = rule?.page, page != tile.page {
+                try next.execute("move-node-to-workspace --window-id \(tile.id) -- " + engine.key(page))
+            }
+            if let floating = rule?.floating, tile.floating != floating {
+                try next.execute("layout --window-id \(tile.id) \(floating ? "floating" : "tiling")")
             }
         }
         history.record(old)

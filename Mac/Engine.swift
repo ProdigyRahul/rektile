@@ -28,6 +28,18 @@ enum Arrangement: UInt64, CaseIterable, Codable, Identifiable, Sendable {
     }
 }
 
+extension WorkArea {
+    init(id: UInt64, area: Frame, page: UInt64) {
+        self.init(gaps: .inherited, id: id, area: area, page: page)
+    }
+}
+
+extension raktile_MonitorGaps {
+    static var inherited: Self {
+        .init(horizontal: -1, vertical: -1, left: -1, top: -1, right: -1, bottom: -1)
+    }
+}
+
 extension Frame {
     init(_ rect: CGRect) {
         self.init(
@@ -70,6 +82,8 @@ struct Engine {
         aero: false, manual: false, snap: .init(), normalize: true, opposite: true, padding: 30, vertical: -1,
         top: -1, right: -1, bottom: -1, primary: 0, builtin: 0)
     private(set) var names = (1...9).map(String.init)
+    private var gapRules: [AeroProfile.GapOverride] = []
+    private var monitorGaps: [UInt64: raktile_MonitorGaps] = [:]
     private var screenNames: [String] = []
     private(set) var groups: [raktile_Branch] = []
     var pages: [UInt64] { names.indices.map { UInt64($0 + 1) } }
@@ -85,6 +99,7 @@ struct Engine {
     }
     mutating func configure(_ profile: AeroProfile) {
         names = profile.names
+        gapRules = profile.overrides
         session.gap = profile.inner
         session.margin = profile.left
         session.smart = false
@@ -101,6 +116,24 @@ struct Engine {
     mutating func assign(_ displays: [Display], pins: [AeroProfile.Pin]) {
         let ordered = displays.sortedForTiling
         screenNames = ordered.map { $0.name.replacingOccurrences(of: "\n", with: " ") }
+        if !gapRules.isEmpty {
+            monitorGaps.removeAll(keepingCapacity: true)
+            for display in ordered {
+                var local = raktile_MonitorGaps.inherited
+                for rule in gapRules where displays.matches(display, pattern: rule.monitor) {
+                    switch rule.key {
+                    case "horizontal" where local.horizontal < 0: local.horizontal = rule.value
+                    case "vertical" where local.vertical < 0: local.vertical = rule.value
+                    case "left" where local.left < 0: local.left = rule.value
+                    case "right" where local.right < 0: local.right = rule.value
+                    case "top" where local.top < 0: local.top = rule.value
+                    case "bottom" where local.bottom < 0: local.bottom = rule.value
+                    default: break
+                    }
+                }
+                monitorGaps[display.id] = local
+            }
+        }
         policy.primary = displays.first?.id ?? 0
         policy.builtin = displays.first(where: { $0.builtIn })?.id ?? 0
         for index in desks.indices {
@@ -162,6 +195,7 @@ struct Engine {
         var next = self
         next.screens = areas.map { area in
             var copy = area
+            if let local = monitorGaps[area.id] { copy.gaps = local }
             copy.page = screens.first(where: { $0.id == area.id })?.page ?? 0
             return copy
         }

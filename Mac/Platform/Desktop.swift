@@ -80,6 +80,8 @@ struct Inventory: Sendable {
     var seen: [ObservedWindow] = []
     var labels: [UInt64: WindowLabel] = [:]
     var active: UInt64 = 0
+    var nativeFocus: UInt64 = 0
+    var fullscreen: Set<UInt64> = []
 }
 
 /// The set of processes and work areas forms the desktop boundary. Tests
@@ -87,6 +89,7 @@ struct Inventory: Sendable {
 @MainActor
 struct DesktopSource {
     var controlsPointer = false
+    var registersGlobalKeys = false
     var displays: () -> [Display] = { Display.connected() }
     var applications: () -> [ApplicationInfo] = { ApplicationInfo.running() }
     var frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
@@ -103,24 +106,23 @@ extension Array where Element == Display {
         }
     }
 
+    func matches(_ display: Display, pattern: String) -> Bool {
+        switch pattern {
+        case "main": return first?.id == display.id
+        case "secondary": return count == 2 && last?.id == display.id
+        case "built-in": return display.builtIn
+        default:
+            if let index = Int(pattern) {
+                return index > 0 && index <= count && sortedForTiling[index - 1].id == display.id
+            }
+            return display.name.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        }
+    }
+
     func resolve(_ patterns: [String]) -> Display? {
         let ordered = sortedForTiling
         for pattern in patterns {
-            let match: Display?
-            switch pattern {
-            case "main": match = first
-            case "secondary": match = count == 2 ? last : nil
-            case "built-in": match = first(where: { $0.builtIn })
-            default:
-                if let index = Int(pattern) {
-                    match = index > 0 && index <= count ? ordered[index - 1] : nil
-                } else {
-                    match = ordered.first {
-                        $0.name.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
-                    }
-                }
-            }
-            if let match { return match }
+            if let display = ordered.first(where: { matches($0, pattern: pattern) }) { return display }
         }
         return nil
     }

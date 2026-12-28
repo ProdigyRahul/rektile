@@ -28,10 +28,19 @@ struct AeroProfile: Decodable, Sendable {
         let workspace: String
         let patterns: [String]
     }
+    struct GapOverride: Decodable, Sendable {
+        let monitor: String
+        let key: String
+        let value: Int16
+    }
+    let overrides: [GapOverride]
     struct Route: Decodable, Sendable {
         let bundle: String
         let workspace: String
         let floating: Bool
+        let setLayout: Bool
+        let more: Bool
+        let conditions: [Condition]
     }
     let names: [String]
     let modes: [String]
@@ -61,8 +70,9 @@ struct AeroProfile: Decodable, Sendable {
     let onStart: [String]
 
     var appRules: [AppRule] {
-        routes.compactMap { route in
-            guard !route.bundle.isEmpty else { return nil }
+        var seen: Set<String> = []
+        return routes.compactMap { route in
+            guard !route.bundle.isEmpty, seen.insert(route.bundle).inserted else { return nil }
             return AppRule(
                 bundleID: route.bundle, behavior: route.floating ? .float : .tile,
                 workspace: names.firstIndex(of: route.workspace).map { $0 + 1 })

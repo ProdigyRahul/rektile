@@ -15,6 +15,10 @@ priv fn valid_state(m: Model) -> bool {
         s.margin < 0 || s.margin > 4096 || s.serial > std.u64.MAX - 4096 { return false }
     let ids: Set<u64> = Set.new()
     for screen in m.screens {
+        let g = screen.gaps
+        for n in [g.horizontal, g.vertical, g.left, g.top, g.right, g.bottom] {
+            if n < -1 || n > 4096 { return false }
+        }
         if !screen.area.valid() || screen.id == 0 || !ids.insert(screen.id) { return false }
     }
     for desk in m.desks {
