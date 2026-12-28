@@ -1,0 +1,31 @@
+{
+  "Rectangle": {
+    "version": "2.0.7",
+    "main_architectures": [
+      "x86_64",
+      "arm64"
+    ],
+    "main_bytes": 5578240,
+    "files": 155,
+    "bundle_bytes": 12456914
+  },
+  "AeroSpace": {
+    "version": "0.20.3-Beta",
+    "main_architectures": [
+      "x86_64",
+      "arm64"
+    ],
+    "main_bytes": 19913760,
+    "files": 7,
+    "bundle_bytes": 20399590
+  },
+  "Rektile": {
+    "version": "0.4.11",
+    "main_architectures": [
+      "arm64"
+    ],
+    "main_bytes": 5954528,
+    "files": 11,
+    "bundle_bytes": 11257229
+  }
+}

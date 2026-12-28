@@ -55,7 +55,7 @@ The default modifier is **Control–Option** (⌃⌥). Change the preset or clic
 
 Shortcuts work locally in the workspace preview. Global shortcuts are registered only during live tiling. If a key is already taken, the app flags it in Shortcuts. The Option-only preset can interfere with typing accented characters.
 
-The [0.4.10 performance report](docs/benchmarks/0.4.10/README.md) compares the new build with 0.4.9 and repeats the [original three-way benchmark](docs/benchmarks/three-way/README.md) of real AppKit layouts, individual snaps and workspace navigation. Run `make test-benchmarks` for offline validation or follow the [reproduction guide](Benchmarks/Comparison/README.md) to run a fresh comparison.
+The [0.4.11 performance report](docs/benchmarks/0.4.11/README.md) compares the new build with 0.4.10 and repeats the [original three-way benchmark](docs/benchmarks/three-way/README.md) of real AppKit layouts, individual snaps and workspace navigation. Run `make test-benchmarks` for offline validation or follow the [reproduction guide](Benchmarks/Comparison/README.md) to run a fresh comparison.
 
 ## Layout behavior
 

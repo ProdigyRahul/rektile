@@ -58,32 +58,36 @@ class ComparisonTests(unittest.TestCase):
                 report.validate(run, "split", 2, "Rectangle")
 
     def test_complete_report(self):
-        for version in ("three-way", "0.4.10"):
+        for version in ("three-way", "0.4.10", "0.4.11"):
             with self.subTest(version=version):
                 self.verify_report(BENCHMARKS / version)
 
     def test_crossover(self):
-        directory = BENCHMARKS / "0.4.10"
-        sessions, deltas = changes.crossover(directory / "cross")
-        self.assertEqual([s["build"] for s in sessions], ["previous", "current", "current", "previous"] * 2)
-        self.assertEqual(sum(s["attempts"] for s in sessions), 384)
-        self.assertEqual(len(deltas), len(changes.METRICS))
         self.assertAlmostEqual(changes.percent(100, 75), -25)
         self.assertIsNone(changes.percent(0, 1))
-        self.verify_tables(directory, {
-            "crossover": deltas, "crossover-sessions": sessions,
-            "historical": changes.historical(BENCHMARKS / "three-way/raw", directory / "raw"),
-        })
+        for version, earlier in (("0.4.10", "three-way"), ("0.4.11", "0.4.10")):
+            with self.subTest(version=version):
+                directory = BENCHMARKS / version
+                sessions, deltas = changes.crossover(directory / "cross")
+                self.assertEqual([s["build"] for s in sessions],
+                                 ["previous", "current", "current", "previous"] * 2)
+                self.assertEqual(sum(s["attempts"] for s in sessions), 384)
+                self.assertEqual(len(deltas), len(changes.METRICS))
+                self.verify_tables(directory, {
+                    "crossover": deltas, "crossover-sessions": sessions,
+                    "historical": changes.historical(BENCHMARKS / earlier / "raw", directory / "raw"),
+                })
 
     def test_snap_and_workspace_regression_checks(self):
-        directory = BENCHMARKS / "0.4.10"
-        for case, attempts in (("snap", 576), ("workspace", 448)):
-            with self.subTest(case=case):
-                sessions, deltas = changes.crossover(directory / case, case)
-                self.assertEqual(len(sessions), 8)
-                self.assertEqual(sum(s["attempts"] for s in sessions), attempts)
-                self.assertEqual(len(deltas), len(changes.METRICS))
-                self.verify_tables(directory, {case + "-sessions": sessions, case: deltas})
+        for version in ("0.4.10", "0.4.11"):
+            directory = BENCHMARKS / version
+            for case, attempts in (("snap", 576), ("workspace", 448)):
+                with self.subTest(version=version, case=case):
+                    sessions, deltas = changes.crossover(directory / case, case)
+                    self.assertEqual(len(sessions), 8)
+                    self.assertEqual(sum(s["attempts"] for s in sessions), attempts)
+                    self.assertEqual(len(deltas), len(changes.METRICS))
+                    self.verify_tables(directory, {case + "-sessions": sessions, case: deltas})
 
     def test_exploratory_layout_checks(self):
         folder = BENCHMARKS / "0.4.10/passes"

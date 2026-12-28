@@ -1,6 +1,6 @@
 # Three-way Mac window benchmark
 
-[0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.20.3-Beta](https://github.com/nikitabobko/AeroSpace/tree/6dde91ba43f62b407b2faf3739b837318266e077) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
+[0.4.11 results](../../docs/benchmarks/0.4.11/README.md) · [0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.20.3-Beta](https://github.com/nikitabobko/AeroSpace/tree/6dde91ba43f62b407b2faf3739b837318266e077) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
 
 ## What runs
 
@@ -28,7 +28,7 @@ python3 -B Benchmarks/Comparison/report.py .build/compare/results --out .build/c
 
 The build uses the pinned upstream revisions and their build dependencies. It builds everything in `.build/compare`. Each benchmark run starts a new host with an isolated home directory. The first build needs network access. For a partial build, select one or more of `aero rectangle rektile fixture` after `build.py`. Use `--resume` only when continuing the same run with unchanged code and machine settings. It preserves completed sessions. Use a fresh directory after a code change. If the display would sleep during the test, run the measurement command under `caffeinate -di`. A lost-focus session stops without writing results. Resume only when the Mac is available again.
 
-Compare installed package sizes separately with `python3 -B Benchmarks/Comparison/packages.py .build/compare/packages.json`. The default expects Rektile 0.4.9. Pass `--rektile-version 0.4.10` for the newer release. Use `--aerospace` or `--rektile` to provide a different path. Sizes sum ordinary files, excluding symbolic links.
+Compare installed package sizes separately with `python3 -B Benchmarks/Comparison/packages.py .build/compare/packages.json`. The default expects Rektile 0.4.9. Pass `--rektile-version` for a newer release. Use `--aerospace` or `--rektile` to provide a different path. Sizes sum ordinary files, excluding symbolic links.
 
 ## Protocol
 
