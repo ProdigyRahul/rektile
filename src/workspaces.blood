@@ -1,0 +1,134 @@
+namespace raktile
+
+pub fn valid_page(page: u64) -> bool { page >= 1 && page <= WORKSPACES }
+
+pub fn Model.screen(m: Model, page: u64) -> Option<u64> {
+    for i in 0..m.screens.len() {
+        if m.screens[i].page == page { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Model.index(m: Model, id: u64) -> Option<u64> {
+    for i in 0..m.clients.len() {
+        if m.clients[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Model.focused(m: Model) -> u64 { m.desks[m.session.current - 1].focused }
+
+pub fn Model.closest(m: Model, frame: Rect) -> u64 {
+    let best = 0u64
+    let overlap = -1i64
+    let distance_sq = std.i64.MAX
+    for i in 0..m.screens.len() {
+        let area = m.screens[i].area
+        let shared = area.intersection(frame)
+        let dist = area.distance_squared(frame)
+        if shared > overlap || (shared == overlap && dist < distance_sq) {
+            overlap = shared
+            distance_sq = dist
+            best = i
+        }
+    }
+    best
+}
+
+/// Preserve each connected display's workspace. A new screen takes an
+/// unused one. Removing a screen leaves its workspaces reachable by number.
+pub fn Model.attach(mut m: Model) {
+    for i in 0..m.screens.len() {
+        let page = m.screens[i].page
+        if !valid_page(page) || (m.screen(page) ?? i) != i {
+            m.screens[i].page = 0
+        }
+    }
+    for i in 0..m.screens.len() {
+        if m.screens[i].page != 0 { continue }
+        if m.screen(m.session.current).is_none() {
+            m.screens[i].page = m.session.current
+            continue
+        }
+        for page in 1..=WORKSPACES {
+            if m.screen(page).is_none() {
+                m.screens[i].page = page
+                break
+            }
+        }
+    }
+    if m.screen(m.session.current).is_none() {
+        m.session.previous = m.session.current
+        m.session.current = m.screens[0].page
+    }
+}
+
+pub fn Model.activate(mut m: Model, page: u64) {
+    if m.session.current == page || !valid_page(page) { return }
+    let source = m.screen(m.session.current) ?? 0
+    if m.screen(page).is_none() {
+        m.screens[source].page = page
+    }
+    m.session.previous = m.session.current
+    m.session.current = page
+}
+
+pub fn Model.focus(mut m: Model, id: u64) -> bool {
+    let .Some(i) = m.index(id) else { return false }
+    if m.clients[i].sleeping { return false }
+    let page = m.clients[i].page
+    m.activate(page)
+    if m.desks[page - 1].focused != id {
+        m.desks[page - 1].focused = id
+        m.desks[page - 1].zoomed = 0
+    }
+    true
+}
+
+pub fn Model.repair(mut m: Model) {
+    for page in 1..=WORKSPACES {
+        let focused = m.desks[page - 1].focused
+        let first = 0u64
+        let found = for client in m.clients {
+            if client.page != page || client.sleeping { continue }
+            if first == 0 { first = client.id }
+            if client.id == focused { break true }
+        } else { false }
+        if !found {
+            m.desks[page - 1].focused = first
+            m.desks[page - 1].zoomed = 0
+        }
+    }
+}
+
+pub fn Model.indices(m: Model, page: u64, include_floating: bool) -> Vec<u64> {
+    let result: Vec<u64> = []
+    for i in 0..m.clients.len() {
+        let client = m.clients[i]
+        if client.page == page && !client.sleeping && (include_floating || !client.floating) {
+            result.push(i)
+        }
+    }
+    result
+}
+
+pub fn Model.arrange(mut m: Model) {
+    m.repair()
+    for si in 0..m.screens.len() {
+        let screen = m.screens[si]
+        let desk = m.desks[screen.page - 1]
+        let ids = m.indices(screen.page, false)
+        let tiles = [m.clients[i].clone() for i in ids]
+        let margin = if m.session.smart && ids.len() <= 1 { 0i64 } else { m.session.margin }
+        let box = screen.area.inset(margin)
+        let plan = frames(box, desk, tiles, m.session.gap)
+        for i in 0..ids.len() {
+            m.clients[ids[i]].frame = plan[i]
+        }
+        for client in mut m.clients {
+            if client.page != screen.page || client.sleeping { continue }
+            if client.floating { client.frame = client.home.inside(screen.area) }
+            if client.id == desk.zoomed { client.frame = box }
+        }
+    }
+}

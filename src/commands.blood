@@ -1,0 +1,140 @@
+namespace raktile
+
+@derive(Copy, Eq, Show)
+pub enum Destination {
+    Number(u64)
+    Next
+    Previous
+    Back
+    NextScreen
+    PreviousScreen
+}
+
+@derive(Copy, Eq, Show)
+pub enum Command {
+    Workspace(Destination)
+    Send(Destination)
+    Follow(Destination)
+    Focus(Direction)
+    Move(Direction)
+    CycleFocus(bool)
+    Raise(u64)
+    Swap { source: u64, target: u64 }
+    Place { id: u64, page: u64 }
+    Float
+    Zoom
+    Layout(Layout)
+    Cycle
+    Split(u64)
+    Rotate
+    Resize(i64)
+    Balance
+    Ratio(i64)
+    Gap(i64)
+    Margin(i64)
+    Smart(bool)
+}
+
+priv fn destination(s: str) -> Option<Destination> {
+    match s {
+        "next" => .Some(.Next)
+        "prev" => .Some(.Previous)
+        "back" => .Some(.Back)
+        "next-screen" => .Some(.NextScreen)
+        "prev-screen" => .Some(.PreviousScreen)
+        _ => {
+            let page = std.num.parse_u64(s) ?? 0
+            if valid_page(page) { .Some(.Number(page)) } else { .None }
+        }
+    }
+}
+
+priv fn direction(s: str) -> Option<Direction> {
+    match s {
+        "left" => .Some(.Left)
+        "down" => .Some(.Down)
+        "up" => .Some(.Up)
+        "right" => .Some(.Right)
+        _ => .None
+    }
+}
+
+priv fn single(verb: str) -> Option<Command> {
+    match verb {
+        "cycle" => .Some(.Cycle)
+        "rotate" => .Some(.Rotate)
+        "float" => .Some(.Float)
+        "zoom" => .Some(.Zoom)
+        "balance" => .Some(.Balance)
+        "grow" => .Some(.Resize(5))
+        "shrink" => .Some(.Resize(-5))
+        _ => .None
+    }
+}
+
+priv fn with_value(verb: str, s: str) -> Option<Command> {
+    match verb {
+        "layout" => {
+            let .Some(layout) = Layout.parse(s) else { return .None }
+            .Some(.Layout(layout))
+        }
+        "workspace" | "send" | "follow" => {
+            let .Some(dest) = destination(s) else { return .None }
+            if verb == "send" { return .Some(.Send(dest)) }
+            if verb == "follow" { return .Some(.Follow(dest)) }
+            .Some(.Workspace(dest))
+        }
+        "focus" | "move" => {
+            if verb == "focus" && (s == "next" || s == "prev") { return .Some(.CycleFocus(s == "next")) }
+            let .Some(d) = direction(s) else { return .None }
+            if verb == "focus" { .Some(.Focus(d)) } else { .Some(.Move(d)) }
+        }
+        "raise" => {
+            let id = std.num.parse_u64(s) ?? 0
+            if id != 0 { .Some(.Raise(id)) } else { .None }
+        }
+        "gap" | "margin" | "ratio" => {
+            let n = std.num.parse_i64(s) ?? -1
+            if verb == "ratio" {
+                if n < 20 || n > 80 { return .None }
+                return .Some(.Ratio(n))
+            }
+            if n < 0 || n > 64 { return .None }
+            if verb == "gap" { .Some(.Gap(n)) } else { .Some(.Margin(n)) }
+        }
+        "split" => match s {
+            "right" => .Some(.Split(1))
+            "down" => .Some(.Split(2))
+            "auto" => .Some(.Split(0))
+            _ => .None
+        }
+        "smart" => match s {
+            "on" => .Some(.Smart(true))
+            "off" => .Some(.Smart(false))
+            _ => .None
+        }
+        _ => .None
+    }
+}
+
+/// The menu, shortcut recorder and IPC client share this exact grammar.
+/// No shell syntax, command chaining or arbitrary process execution.
+pub fn parse(command: str) -> Option<Command> {
+    if command.len() > 128 || command.contains("\n") || command.contains("\r") { return .None }
+    let parts = command.split(" ")
+    match parts.len() {
+        1 => single(parts[0])
+        2 => with_value(parts[0], parts[1])
+        3 => {
+            let source = std.num.parse_u64(parts[1]) ?? 0
+            let target = std.num.parse_u64(parts[2]) ?? 0
+            if source == 0 || target == 0 { return .None }
+            if parts[0] == "swap" { return .Some(.Swap { source, target }) }
+            if parts[0] == "place" && valid_page(target) {
+                return .Some(.Place { id: source, page: target })
+            }
+            .None
+        }
+        _ => .None
+    }
+}

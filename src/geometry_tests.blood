@@ -1,0 +1,18 @@
+namespace raktile
+
+test "signed coordinates stay on the target screen" {
+    let area = Rect { x: -1512, y: -80, w: 1512, h: 900 }
+    assert area.inset(10) == Rect { x: -1502, y: -70, w: 1492, h: 880 }
+    let moved = Rect { x: 600, y: 40, w: 500, h: 250 }.inside(area)
+    assert moved.x == -500
+    assert moved.intersection(area) == 125000
+    assert Rect {}.inset(100) == Rect {}
+}
+
+test "directional focus rejects opposite and prioritizes aligned neighbors" {
+    let origin = Rect { x: 0, y: 0, w: 20, h: 20 }
+    let right = Rect { x: 100, y: 0, w: 30, h: 20 }
+    let diagonal = Rect { x: 21, y: 22, w: 10, h: 10 }
+    assert origin.score(right, .Left).is_none()
+    assert (origin.score(right, .Right) ?? -1) < (origin.score(diagonal, .Right) ?? -1)
+}

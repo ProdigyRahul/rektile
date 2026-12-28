@@ -1,0 +1,98 @@
+namespace raktile
+
+priv fn sample(count: u64) -> Vec<Client> {
+    let tiles: Vec<Client> = []
+    for i in 0..count {
+        tiles.push(Client { id: i + 1, page: 1, cut: Cut { order: i } })
+    }
+    tiles
+}
+
+test "layouts cover empty and singleton desktops" {
+    let area = Rect { w: 1920, h: 1080 }
+    for code in 0..LAYOUT_COUNT {
+        let desk = Desk { layout: code }
+        assert frames(area, desk, [], 10).is_empty()
+        let tiles = sample(1)
+        assert frames(area, desk, tiles, 10) == [area]
+        assert Layout.parse(Layout.from_code(code).name()) == .Some(Layout.from_code(code))
+        assert Layout.from_code(code).code() == code
+    }
+}
+
+test "tall layout accounts for asymmetric bounds, gaps and ratio" {
+    let area = Rect { x: -1440, y: 35, w: 1440, h: 901 }
+    let plan = frames(area, Desk { ratio: 60 }, sample(3), 10)
+    assert plan[0] == Rect { x: -1440, y: 35, w: 857, h: 901 }
+    assert plan[1] == Rect { x: -573, y: 35, w: 573, h: 445 }
+    assert plan[2] == Rect { x: -573, y: 490, w: 573, h: 446 }
+}
+
+test "columns share spare points by weight without accumulating rounding errors" {
+    let tiles = sample(3)
+    tiles[0].weight = 200
+    let plan = frames(Rect { w: 1019, h: 800 }, Desk { layout: 2 }, tiles, 8)
+    assert plan[0].w == 501
+    assert plan[1].w == 251
+    assert plan[2].x + plan[2].w == 1019
+}
+
+test "grid stretches its final row and transposes for portrait displays" {
+    let grid_desk = Desk { layout: 4 }
+    let plan = frames(Rect { w: 1200, h: 800 }, grid_desk, sample(5), 4)
+    assert plan[0].w < plan[4].w
+    assert plan[4].x + plan[4].w == 1200
+    let portrait = frames(Rect { w: 800, h: 1200 }, grid_desk, sample(3), 0)
+    assert portrait[2] == Rect { x: 400, y: 0, w: 400, h: 1200 }
+}
+
+test "binary dividers encode a nested tree with independent orientations" {
+    let tiles = sample(4)
+    tiles[1].cut = Cut { order: 3, axis: 2, ratio: 40 }
+    tiles[2].cut = Cut { order: 1, axis: 1 }
+    tiles[3].cut = Cut { order: 2, axis: 2 }
+    let plan = frames(Rect { w: 1200, h: 800 }, Desk { layout: 5 }, tiles, 0)
+    assert plan[0].w == 600
+    assert plan[0].h == 320
+    assert plan[1].y == 320
+    assert plan[2].x == 600
+    assert plan[3].y == 400
+}
+
+test "accordion exposes a strip for each inactive window" {
+    let desk = Desk { layout: 6, focused: 2 }
+    let plan = frames(Rect { w: 1200, h: 800 }, desk, sample(3), 0)
+    assert plan[0].w == 1128
+    assert plan[1].x == 36
+    assert plan[2].x + plan[2].w == 1200
+}
+
+test "all layouts keep frames positive and contained under extreme spacing" (seed: u64) {
+    let w = (seed % 100 + 1).to_i64()
+    let area = Rect { x: -408, y: -85, w, h: (seed % 53 + 1).to_i64() }.inset(10)
+    let tiles = sample(1 + seed % 19)
+    for code in 0..LAYOUT_COUNT {
+        let plan = frames(area, Desk { layout: code }, tiles, 64)
+        assert plan.len() == tiles.len()
+        for r in plan {
+            assert r.valid()
+            assert r.intersection(area) == r.w * r.h
+        }
+    }
+}
+
+test "a zero gap partition covers every point exactly once" (seed: u64) {
+    let area = Rect { x: -1024, y: -92, w: 1024 + (seed % 580).to_i64(), h: 780 }
+    let tiles = sample(2 + seed % 10)
+    for code in 0..6 {
+        let plan = frames(area, Desk { layout: code }, tiles, 0)
+        let occupied = 0i64
+        for i in 0..plan.len() {
+            let r = plan[i]
+            occupied += r.w * r.h
+            assert r.intersection(area) == r.w * r.h
+            for j in 0..i { assert r.intersection(plan[j]) == 0 }
+        }
+        assert occupied == area.w * area.h
+    }
+}

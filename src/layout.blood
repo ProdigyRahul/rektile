@@ -1,0 +1,182 @@
+namespace raktile
+
+pub const LAYOUT_COUNT: u64 = 7
+
+@derive(Copy, Eq, Show)
+pub enum Layout { Tall, Wide, Columns, Rows, Grid, Split, Accordion }
+
+pub fn Layout.from_code(code: u64) -> Layout {
+    match code {
+        1 => .Wide
+        2 => .Columns
+        3 => .Rows
+        4 => .Grid
+        5 => .Split
+        6 => .Accordion
+        _ => .Tall
+    }
+}
+
+pub fn Layout.code(layout: Layout) -> u64 {
+    match layout {
+        .Tall => 0
+        .Wide => 1
+        .Columns => 2
+        .Rows => 3
+        .Grid => 4
+        .Split => 5
+        .Accordion => 6
+    }
+}
+
+pub fn Layout.name(layout: Layout) -> str {
+    match layout {
+        .Tall => "tall"
+        .Wide => "wide"
+        .Columns => "columns"
+        .Rows => "rows"
+        .Grid => "grid"
+        .Split => "split"
+        .Accordion => "accordion"
+    }
+}
+
+pub fn Layout.parse(name: str) -> Option<Layout> {
+    for i in 0..LAYOUT_COUNT {
+        let layout = Layout.from_code(i)
+        if layout.name() == name { return .Some(layout) }
+    }
+    .None
+}
+
+// Reserve one point per tile before dividing the rest. Rounding cumulative
+// endpoints, instead of each width, makes the last edge exact at any scale.
+@derive(Copy)
+priv struct Track {
+    priv box: Rect
+    priv across: bool
+    priv gap: i64
+    priv free: i64
+    priv total: i64
+}
+
+priv fn track(box: Rect, across: bool, count: u64, gap: i64, total: i64) -> Track {
+    let span = if across { box.w } else { box.h }
+    let n = count.to_i64()
+    let spacing = if n > 1 { std.num.clamp(gap, 0, std.num.max(0, span - n) / (n - 1)) } else { 0 }
+    Track { box, across, gap: spacing, free: std.num.max(0, span - n - spacing * (n - 1)), total }
+}
+
+priv fn Track.part(t: Track, index: u64, before: i64, weight: i64) -> Rect {
+    let span = if t.across { t.box.w } else { t.box.h }
+    let lo = t.free * before / t.total
+    let hi = t.free * (before + weight) / t.total
+    let start = std.num.min(span - 1, index.to_i64() * (t.gap + 1) + lo)
+    let size = 1 + hi - lo
+    if t.across {
+        Rect { x: t.box.x + start, w: size, ..t.box }
+    } else {
+        Rect { y: t.box.y + start, h: size, ..t.box }
+    }
+}
+
+priv fn line(mut out: Vec<Rect>, box: Rect, across: bool, gap: i64, clients: [Client]) {
+    if clients.is_empty() { return }
+    let total = 0i64
+    for tile in clients { total += tile.weight }
+    let axis = track(box, across, clients.len(), gap, total)
+    let before = 0i64
+    for i in 0..clients.len() {
+        let weight = clients[i].weight
+        out.push(axis.part(i, before, weight))
+        before += weight
+    }
+}
+
+priv fn pair(box: Rect, across: bool, gap: i64, ratio: i64) -> (Rect, Rect) {
+    let axis = track(box, across, 2, gap, 100)
+    (axis.part(0, 0, ratio), axis.part(1, ratio, 100 - ratio))
+}
+
+priv fn grid(mut out: Vec<Rect>, box: Rect, gap: i64, clients: [Client]) {
+    let n = clients.len()
+    if n == 0 { return }
+    let columns = 1u64
+    while columns * columns < n { columns += 1 }
+    let landscape = box.w >= box.h
+    let rows = (n + columns - 1) / columns
+    let axis = track(box, !landscape, rows, gap, rows.to_i64())
+    for row in 0..rows {
+        let start = row * columns
+        let end = std.num.min(n, start + columns)
+        line(mut out, axis.part(row, row.to_i64(), 1), landscape, gap, clients[start..end])
+    }
+}
+
+priv fn root(clients: [Client]) -> u64 {
+    let pivot = 1u64
+    for i in 2..clients.len() {
+        if clients[i].cut.order < clients[pivot].cut.order { pivot = i }
+    }
+    pivot
+}
+
+// Folding by divider order encodes a full binary tree without pointers.
+// Deep one-sided splits fall back to a grid once the remaining branch
+// cannot reasonably be partitioned any further.
+priv fn split(mut out: Vec<Rect>, box: Rect, gap: i64, clients: [Client], depth: u64) {
+    if clients.len() == 1 {
+        out.push(box)
+        return
+    }
+    let pivot = root(clients)
+    let cut = clients[pivot].cut
+    let across = if cut.axis == 0 { box.w >= box.h } else { cut.axis == 1 }
+    if depth >= 40 || (across && box.w < 2) || (!across && box.h < 2) {
+        grid(mut out, box, gap, clients)
+        return
+    }
+    let (a, b) = pair(box, across, gap, cut.ratio)
+    split(mut out, a, gap, clients[0..pivot], depth + 1)
+    split(mut out, b, gap, clients[pivot..clients.len()], depth + 1)
+}
+
+priv fn accordion(mut out: Vec<Rect>, box: Rect, clients: [Client]) {
+    let across = box.w >= box.h
+    let span = if across { box.w } else { box.h }
+    let count = clients.len().to_i64()
+    let edge = std.num.min(36, (span / 2) / (count - 1))
+    let size = span - edge * (count - 1)
+    for i in 0..clients.len() {
+        let start = i.to_i64() * edge
+        if across {
+            out.push(Rect { x: box.x + start, w: size, ..box })
+        } else {
+            out.push(Rect { y: box.y + start, h: size, ..box })
+        }
+    }
+}
+
+/// Return logical rectangles in stable client order. In accordion mode
+/// frames intentionally overlap, with
+/// the focused client raised by the platform adapter.
+pub fn frames(box: Rect, desk: Desk, clients: [Client], gap: i64) -> Vec<Rect> {
+    let n = clients.len()
+    if n == 0 { return [] }
+    if n == 1 { return [box] }
+    let result: Vec<Rect> = Vec.with_capacity(n)
+    let style = Layout.from_code(desk.layout)
+    match style {
+        .Tall | .Wide => {
+            let across = style is .Tall
+            let (primary, rest) = pair(box, across, gap, desk.ratio)
+            result.push(primary)
+            line(mut result, rest, !across, gap, clients[1..n])
+        }
+        .Columns | .Rows => line(mut result, box, style is .Columns, gap, clients)
+        .Grid => grid(mut result, box, gap, clients)
+        .Split => split(mut result, box, gap, clients, 0)
+        .Accordion => accordion(mut result, box, clients)
+    }
+    result
+}

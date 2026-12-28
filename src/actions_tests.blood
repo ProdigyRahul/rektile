@@ -1,0 +1,208 @@
+namespace raktile
+
+priv fn fixture(count: u64) -> Model {
+    let m = Model.new(Rect { x: -100, y: 40, w: 1400, h: 900 })
+    let obs: Vec<Observation> = []
+    for i in 0..count {
+        obs.push(Observation { id: i + 1, frame: Rect { x: 50, y: 60, w: 800, h: 600 } })
+    }
+    m.observe(obs, 1)
+    m
+}
+
+priv fn run_cmd(mut m: Model, name: str) -> bool {
+    let .Some(c) = parse(name) else { return false }
+    m.apply(c)
+}
+
+test "the command language rejects invalid input and out-of-range values" {
+    for bad in ["", " ", "float 2", "focus beyond", "raise 0", "layout not-found", "workspace 0",
+                "workspace 10", "gap 65", "margin -1", "ratio 19", "ratio 81", "send 2\nfloat",
+                "place 18446744073709551616 1", "focus  left", "smart 2", "swap 0 2"] {
+        assert parse(bad).is_none()
+    }
+    assert parse("send next-screen") == .Some(.Send(.NextScreen))
+    assert parse("layout grid") == .Some(.Layout(.Grid))
+    assert parse("split auto") == .Some(.Split(0))
+    assert parse("ratio 80") == .Some(.Ratio(80))
+}
+
+test "focus and swap select a spatial neighbor and keep the moving window focused" {
+    let m = fixture(3)
+    let primary = m.clients[0].frame
+    assert !run_cmd(mut m, "focus left")
+    assert run_cmd(mut m, "focus right")
+    assert m.focused() == 2
+    assert run_cmd(mut m, "focus down")
+    assert m.focused() == 3
+    assert run_cmd(mut m, "move left")
+    assert m.clients[0].id == 3
+    assert m.clients[0].frame == primary
+    assert m.focused() == 3
+    assert run_cmd(mut m, "swap 1 3")
+    assert m.clients[0].id == 1
+    assert !run_cmd(mut m, "swap 11 12")
+}
+
+test "zoom, float and smart margins are reversible" {
+    let m = fixture(2)
+    let initial = m.clients[0].frame
+    assert run_cmd(mut m, "zoom")
+    assert m.clients[0].frame == m.screens[0].area.inset(12)
+    assert run_cmd(mut m, "zoom")
+    assert m.clients[0].frame == initial
+    assert run_cmd(mut m, "float")
+    assert m.clients[1].floating
+    assert m.clients[1].frame == m.clients[1].home
+    assert run_cmd(mut m, "smart on")
+    assert m.clients[0].frame == m.screens[0].area
+    assert run_cmd(mut m, "float")
+    assert !m.clients[1].floating
+    assert m.clients[0].frame == initial
+}
+
+test "each workspace retains its layout and last focus" {
+    let m = fixture(3)
+    assert run_cmd(mut m, "layout columns")
+    assert run_cmd(mut m, "send 2")
+    assert m.session.current == 1
+    assert m.focused() == 2
+    assert run_cmd(mut m, "workspace 2")
+    assert m.focused() == 1
+    assert run_cmd(mut m, "cycle")
+    assert m.desks[1].layout == 1
+    assert run_cmd(mut m, "workspace back")
+    assert m.desks[0].layout == 2
+    assert m.focused() == 2
+    assert run_cmd(mut m, "follow 2")
+    assert m.session.current == 2
+    assert m.focused() == 2
+    assert run_cmd(mut m, "place 2 9")
+    assert m.focused() == 1
+    assert run_cmd(mut m, "workspace 9")
+    assert run_cmd(mut m, "workspace next")
+    assert m.session.current == 1
+    assert run_cmd(mut m, "workspace prev")
+    assert m.session.current == 9
+}
+
+test "monitor selection never assigns one workspace to two displays" {
+    let m = fixture(3)
+    m.screens.push(Screen { id: 2, page: 1, area: Rect { x: 1300, w: 1920, h: 1080 } })
+    m.attach()
+    assert m.screens[1].page == 2
+    assert m.closest(Rect { x: 1200, w: 500, h: 70 }) == 1
+    assert run_cmd(mut m, "send next-screen")
+    assert m.clients[2].id == 1
+    assert m.clients[2].frame.x == 1312
+    assert run_cmd(mut m, "workspace 2")
+    assert m.screens[0].page == 1
+    assert run_cmd(mut m, "workspace 6")
+    assert m.screens[1].page == 6
+    assert run_cmd(mut m, "workspace prev-screen")
+    assert m.session.current == 1
+    assert run_cmd(mut m, "workspace next-screen")
+    let _ = m.screens.pop()?
+    m.attach()
+    assert m.session.current == 1
+    assert run_cmd(mut m, "workspace back")
+    assert m.session.current == 6
+}
+
+test "temporary hiding, reopening and removal preserve valid focus" {
+    let m = fixture(3)
+    let hidden = Observation { id: 1, frame: m.clients[0].frame, sleeping: true }
+    let second = Observation { id: 2, frame: m.clients[1].frame }
+    let third = Observation { id: 3, frame: m.clients[2].frame }
+    let ignored = Observation { id: 4, frame: Rect {}, sleeping: true }
+    m.observe([third, second, hidden, ignored], 1)
+    assert m.focused() == 2
+    assert m.clients.len() == 3
+    assert m.clients[0].sleeping
+    m.observe([third, Observation { sleeping: false, ..hidden }, second], 1)
+    assert m.clients[0].id == 1
+    assert m.focused() == 1
+    m.observe([second], 0)
+    assert m.focused() == 2
+    assert m.clients.len() == 1
+    m.observe([], 0)
+    assert m.focused() == 0
+    assert !run_cmd(mut m, "zoom")
+    assert !run_cmd(mut m, "focus next")
+}
+
+test "a new routed window does not pull the user to another desk" {
+    let m = fixture(1)
+    let one = Observation { id: 1, frame: m.clients[0].frame }
+    let routed = Observation { id: 2, route: 4, frame: Rect { w: 600, h: 500 }, floating: true }
+    m.observe([one, routed], 2)
+    assert m.session.current == 1
+    assert m.clients[1].page == 4
+    m.observe([one, routed], 2)
+    assert m.session.current == 4
+    assert m.clients[1].floating
+    assert run_cmd(mut m, "follow 7")
+    m.observe([routed, one], 0)
+    assert m.clients[1].page == 7
+}
+
+test "resizing, balance and orientation modify the intended divider" {
+    let m = fixture(3)
+    assert run_cmd(mut m, "grow")
+    assert m.desks[0].ratio == 61
+    assert run_cmd(mut m, "balance")
+    assert m.desks[0].ratio == 50
+    assert run_cmd(mut m, "split down")
+    assert m.clients[1].cut.axis == 2
+    assert run_cmd(mut m, "rotate")
+    assert m.clients[1].cut.axis == 1
+    assert run_cmd(mut m, "raise 3")
+    assert run_cmd(mut m, "grow")
+    assert m.clients[2].cut.ratio == 45
+    assert run_cmd(mut m, "layout columns")
+    assert run_cmd(mut m, "shrink")
+    assert m.clients[2].weight == 80
+    assert run_cmd(mut m, "balance")
+    assert m.clients[2].weight == 100
+}
+
+test "binary tree insertion splits the focused leaf and removal collapses it" {
+    let m = fixture(3)
+    assert run_cmd(mut m, "split right")
+    let before = m.clients.clone()
+    let obs = [Observation { id: c.id, frame: c.frame } for c in m.clients]
+    obs.push(Observation { id: 4, frame: Rect { w: 300, h: 300 } })
+    m.observe(obs, 4)
+    assert m.clients[1].id == 4
+    assert m.clients[2].id == 2
+    assert m.clients[1].cut.order > m.clients[2].cut.order
+    assert m.clients[2].frame == before[1].frame
+    m.observe(obs[0..3], 1)
+    assert m.clients == before
+}
+
+test "random action sequences keep window identity, focus and screens valid" (seed: u64) {
+    let m = fixture(7)
+    let commands = ["zoom", "float", "cycle", "focus prev", "focus next", "balance", "grow", "shrink",
+        "send next", "workspace next", "workspace prev", "workspace back", "follow 2", "follow 1", "rotate",
+        "split right", "split down", "move left", "move up", "focus right", "place 2 1", "raise 3", "layout grid"]
+    let state = seed % 2147483646 + 1
+    for _ in 0..120 {
+        state = state * 48271 % 2147483647
+        let _ = run_cmd(mut m, commands[state % commands.len()])
+        assert valid_state(m)
+        assert m.screen(m.session.current).is_some()
+        assert m.clients.len() == 7
+        for id in 1..=7 { assert m.index(id).is_some() }
+        for page in 1..=WORKSPACES {
+            let ids = m.indices(page, true)
+            let focused = m.desks[page - 1].focused
+            if ids.is_empty() {
+                assert focused == 0
+            } else {
+                let i = m.index(focused) ?? m.clients.len()
+                assert ids.contains(i)
+            }
+        }
+    }
+}

@@ -1,0 +1,161 @@
+namespace raktile
+
+priv fn resolve(m: Model, dest: Destination) -> u64 {
+    let current = m.session.current
+    match dest {
+        .Number(page) => page
+        .Back => m.session.previous
+        .Next | .Previous => cycle_index(current - 1, WORKSPACES, dest is .Next) + 1
+        .NextScreen | .PreviousScreen => {
+            let i = m.screen(current) ?? 0
+            let next = cycle_index(i, m.screens.len(), dest is .NextScreen)
+            m.screens[next].page
+        }
+    }
+}
+
+priv fn set_layout(mut m: Model, code: u64) {
+    let page = m.session.current - 1
+    m.desks[page].layout = code
+    m.desks[page].zoomed = 0
+}
+
+priv fn balance(mut m: Model) {
+    let page = m.session.current
+    m.desks[page - 1].ratio = 50
+    for tile in mut m.clients {
+        if tile.page != page { continue }
+        tile.weight = 100
+        tile.cut.ratio = 50
+    }
+}
+
+// The parent of a leaf is the most recently introduced adjacent split.
+priv fn parent_cut(m: Model, ids: [u64], slot: u64) -> u64 {
+    if slot == 0 { return ids[1] }
+    if slot + 1 == ids.len() { return ids[slot] }
+    let left = ids[slot]
+    let right = ids[slot + 1]
+    if m.clients[left].cut.order > m.clients[right].cut.order { left } else { right }
+}
+
+priv fn orient(mut m: Model, axis: u64) {
+    let page = m.session.current
+    set_layout(mut m, Layout.Split.code())
+    m.desks[page - 1].next_axis = axis
+    let ids = m.indices(page, false)
+    let .Some(i) = m.index(m.focused()) else { return }
+    if ids.len() < 2 || m.clients[i].floating { return }
+    let slot = ids.index_of(i) ?? 0
+    let divider = parent_cut(m, ids, slot)
+    m.clients[divider].cut.axis = axis
+}
+
+priv fn rotate(mut m: Model) -> bool {
+    let page = m.session.current
+    match Layout.from_code(m.desks[page - 1].layout) {
+        .Tall => set_layout(mut m, Layout.Wide.code())
+        .Wide => set_layout(mut m, Layout.Tall.code())
+        .Columns => set_layout(mut m, Layout.Rows.code())
+        .Rows => set_layout(mut m, Layout.Columns.code())
+        .Split => {
+            let ids = m.indices(page, false)
+            let .Some(i) = m.index(m.focused()) else { return false }
+            if ids.len() < 2 || m.clients[i].floating { return false }
+            let divider = parent_cut(m, ids, ids.index_of(i) ?? 0)
+            let pivot = ids.index_of(divider) ?? 1
+            let a = m.clients[ids[pivot - 1]].frame
+            let b = m.clients[divider].frame
+            let across = a.x + a.w <= b.x
+            orient(mut m, if across { 2 } else { 1 })
+        }
+        .Grid | .Accordion => {
+            let ids = m.indices(page, false)
+            if ids.len() < 2 { return false }
+            for j in 1..ids.len() {
+                let a = m.clients[ids[j - 1]].id
+                let b = m.clients[ids[j]].id
+                let _ = m.exchange(a, b)
+            }
+        }
+    }
+    true
+}
+
+priv fn resize(mut m: Model, delta: i64) -> bool {
+    let .Some(i) = m.index(m.focused()) else { return false }
+    let page = m.session.current
+    let desk = m.desks[page - 1]
+    let ids = m.indices(page, false)
+    if ids.len() < 2 || m.clients[i].floating { return false }
+    let slot = ids.index_of(i) ?? 0
+    match Layout.from_code(desk.layout) {
+        .Tall | .Wide => {
+            let change = if slot == 0 { delta } else { -delta }
+            m.desks[page - 1].ratio = std.num.clamp(desk.ratio + change, 20, 80)
+        }
+        .Split => {
+            let divider = parent_cut(m, ids, slot)
+            let change = if divider == i { -delta } else { delta }
+            let ratio = m.clients[divider].cut.ratio
+            m.clients[divider].cut.ratio = std.num.clamp(ratio + change, 15, 85)
+        }
+        .Columns | .Rows | .Grid => {
+            let weight = m.clients[i].weight
+            m.clients[i].weight = std.num.clamp(weight + delta * 4, 20, 500)
+        }
+        .Accordion => return false
+    }
+    true
+}
+
+priv fn execute(mut m: Model, cmd: Command) -> bool {
+    let page = m.session.current
+    let focused = m.focused()
+    let desk = m.desks[page - 1]
+    match cmd {
+        .Workspace(dest) => {
+            let target = resolve(m, dest)
+            m.activate(target)
+        }
+        .Send(dest) | .Follow(dest) => {
+            let target = resolve(m, dest)
+            return m.transfer(focused, target, cmd is .Follow(_))
+        }
+        .Focus(d) | .Move(d) => {
+            if desk.zoomed != 0 {
+                m.desks[page - 1].zoomed = 0
+                m.arrange()
+            }
+            let .Some(target) = m.neighbor(d, cmd is .Move(_)) else { return false }
+            if cmd is .Move(_) { return m.exchange(focused, target) }
+            return m.focus(target)
+        }
+        .CycleFocus(forward) => return m.cycle_focus(forward)
+        .Raise(id) => return m.focus(id)
+        .Swap { source, target } => return m.exchange(source, target)
+        .Place { id, page: target } => return m.transfer(id, target, false)
+        .Float => return m.toggle_float(focused)
+        .Zoom => {
+            if focused == 0 { return false }
+            m.desks[page - 1].zoomed = if desk.zoomed == 0 { focused } else { 0 }
+        }
+        .Layout(layout) => set_layout(mut m, layout.code())
+        .Cycle => set_layout(mut m, (desk.layout + 1) % LAYOUT_COUNT)
+        .Split(axis) => orient(mut m, axis)
+        .Rotate => return rotate(mut m)
+        .Resize(delta) => return resize(mut m, delta)
+        .Balance => balance(mut m)
+        .Ratio(n) => m.desks[page - 1].ratio = n
+        .Gap(n) => m.session.gap = n
+        .Margin(n) => m.session.margin = n
+        .Smart(on) => m.session.smart = on
+    }
+    true
+}
+
+pub fn Model.apply(mut m: Model, cmd: Command) -> bool {
+    let ok = execute(mut m, cmd)
+    m.arrange()
+    ok
+}

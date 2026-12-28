@@ -1,0 +1,78 @@
+namespace raktile
+
+// Each call is a transaction. Work on private copies and commit only when
+// every import, command and output length is valid. The host checks Blood's
+// trap record too. Window IDs belong to the host for one session only.
+pub const INVALID_STATE: i64 = -1
+pub const INVALID_COMMAND: i64 = -2
+pub const UNAVAILABLE: i64 = -3
+pub const CAPACITY: i64 = -4
+
+priv fn valid_state(m: Model) -> bool {
+    if m.screens.is_empty() || m.screens.len() > WORKSPACES || m.desks.len() != WORKSPACES { return false }
+    let s = m.session
+    if !valid_page(s.current) || !valid_page(s.previous) || s.gap < 0 || s.gap > 64 ||
+        s.margin < 0 || s.margin > 64 || s.serial > std.u64.MAX - MAX_WINDOWS - 1 { return false }
+    let ids: Set<u64> = Set.new()
+    for screen in m.screens {
+        if !screen.area.valid() || screen.id == 0 || !ids.insert(screen.id) { return false }
+    }
+    for desk in m.desks {
+        if desk.layout >= LAYOUT_COUNT || desk.ratio < 20 || desk.ratio > 80 || desk.next_axis > 2 { return false }
+    }
+    let windows: Set<u64> = Set.new()
+    for client in m.clients {
+        if !valid_page(client.page) || client.id == 0 || !windows.insert(client.id) ||
+            !client.frame.valid() || !client.home.valid() || client.weight < 20 || client.weight > 500 ||
+            client.cut.ratio < 15 || client.cut.ratio > 85 || client.cut.axis > 2 { return false }
+    }
+    true
+}
+
+priv fn valid_observations(seen: [Observation]) -> bool {
+    let ids: Set<u64> = Set.new()
+    for obs in seen {
+        if obs.id == 0 || !ids.insert(obs.id) || !obs.frame.valid() || obs.route > WORKSPACES { return false }
+    }
+    true
+}
+
+@export("rt_validate")
+pub fn validate(input: [u8]) -> bool {
+    if input.len() > 128 { return false }
+    let text = std.text.from_utf8_slice(input) ?? ""
+    parse(text).is_some()
+}
+
+/// Empty commands reconcile a complete observation list. Otherwise seen
+/// is ignored. A positive result is the number of live records plus one.
+/// A negative result leaves the caller's visible state unchanged.
+@export("rt_step")
+pub fn step(
+    mut session: Session, mut desks: [Desk], mut screens: [Screen],
+    mut clients: [Client], count: u64, seen: [Observation], active: u64, input: [u8]
+) -> i64 {
+    if count > clients.len() || count > MAX_WINDOWS || seen.len() > MAX_WINDOWS { return CAPACITY }
+    if desks.len() != WORKSPACES || screens.len() > WORKSPACES { return INVALID_STATE }
+    if input.len() > 128 { return INVALID_COMMAND }
+    let model = Model {
+        session, desks: std.slice.to_vec(desks), screens: std.slice.to_vec(screens),
+        clients: std.slice.to_vec(clients[0..count])
+    }
+    if !valid_state(model) { return INVALID_STATE }
+    model.attach()
+    if input.is_empty() {
+        if !valid_observations(seen) { return INVALID_STATE }
+        model.observe(seen, active)
+    } else {
+        let text = std.text.from_utf8_slice(input) ?? ""
+        let .Some(cmd) = parse(text) else { return INVALID_COMMAND }
+        if !model.apply(cmd) { return UNAVAILABLE }
+    }
+    if model.clients.len() > clients.len() { return CAPACITY }
+    session = model.session
+    let _ = std.slice.copy_from(mut desks, model.desks)
+    let _ = std.slice.copy_from(mut screens, model.screens)
+    for i in 0..model.clients.len() { clients[i] = model.clients[i].clone() }
+    model.clients.len().to_i64() + 1
+}

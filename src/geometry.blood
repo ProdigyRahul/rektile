@@ -1,0 +1,74 @@
+namespace raktile
+
+// All coordinates use a top-left origin and logical points. Monitors may
+// extend above or to the left of the primary display.
+@derive(Copy, Eq, Show, std.Json)
+@repr(C)
+pub struct Rect {
+    pub x: i64 = 0
+    pub y: i64 = 0
+    pub w: i64 = 1
+    pub h: i64 = 1
+}
+
+pub fn Rect.valid(r: Rect) -> bool {
+    r.w >= 1 && r.h >= 1 && r.w <= 1000000 && r.h <= 1000000 &&
+        r.x >= -1000000 && r.x <= 1000000 && r.y >= -1000000 && r.y <= 1000000
+}
+
+pub fn Rect.inset(r: Rect, margin: i64) -> Rect {
+    let dx = std.num.clamp(margin, 0, (r.w - 1) / 2)
+    let dy = std.num.clamp(margin, 0, (r.h - 1) / 2)
+    Rect { x: r.x + dx, y: r.y + dy, w: r.w - 2 * dx, h: r.h - 2 * dy }
+}
+
+/// Bring a floating window back within reach after changing displays.
+pub fn Rect.inside(r: Rect, area: Rect) -> Rect {
+    let w = std.num.min(r.w, area.w)
+    let h = std.num.min(r.h, area.h)
+    Rect {
+        x: std.num.clamp(r.x, area.x, area.x + area.w - w)
+        y: std.num.clamp(r.y, area.y, area.y + area.h - h)
+        w, h
+    }
+}
+
+pub fn Rect.intersection(r: Rect, other: Rect) -> i64 {
+    let w = std.num.min(r.x + r.w, other.x + other.w) - std.num.max(r.x, other.x)
+    let h = std.num.min(r.y + r.h, other.y + other.h) - std.num.max(r.y, other.y)
+    std.num.max(0, w) * std.num.max(0, h)
+}
+
+priv fn distance(a: i64, b: i64) -> i64 {
+    if a > b { a - b } else { b - a }
+}
+
+pub fn Rect.distance_squared(r: Rect, other: Rect) -> i64 {
+    let dx = (2 * r.x + r.w) - (2 * other.x + other.w)
+    let dy = (2 * r.y + r.h) - (2 * other.y + other.h)
+    dx * dx + dy * dy
+}
+
+@derive(Copy, Eq, Show)
+pub enum Direction { Left, Down, Up, Right }
+
+/// Resolve directional focus by edge proximity. A window on the same
+/// visual row/column always beats a diagonal, even on a wider monitor.
+pub fn Rect.score(r: Rect, other: Rect, direction: Direction) -> Option<i64> {
+    let horizontal = direction is .Left | .Right
+    let reverse = direction is .Left | .Up
+    let a = if horizontal { r.x } else { r.y }
+    let b = if horizontal { other.x } else { other.y }
+    let u = if horizontal { r.w } else { r.h }
+    let v = if horizontal { other.w } else { other.h }
+    let advance = (2 * b + v) - (2 * a + u)
+    if (reverse && advance >= 0) || (!reverse && advance <= 0) { return .None }
+    let cross_a = if horizontal { r.y } else { r.x }
+    let cross_b = if horizontal { other.y } else { other.x }
+    let len_a = if horizontal { r.h } else { r.w }
+    let len_b = if horizontal { other.h } else { other.w }
+    let offset = distance(2 * cross_a + len_a, 2 * cross_b + len_b)
+    let gap = if reverse { a - b - v } else { b - a - u }
+    let diagonal = if offset >= len_a + len_b { 1000000000000000i64 } else { 0i64 }
+    .Some(diagonal + std.num.max(0, gap) * 10000000 + offset + distance(advance, 0) / 4)
+}

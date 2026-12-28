@@ -1,0 +1,85 @@
+namespace raktile
+
+pub const WORKSPACES: u64 = 9
+pub const MAX_WINDOWS: u64 = 1024
+
+// Plain records are also the native host boundary. No operating-system
+// handles, Swift references, allocations or strings cross it.
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct Session {
+    pub current: u64 = 1
+    pub previous: u64 = 1
+    pub gap: i64 = 10
+    pub margin: i64 = 12
+    pub smart: bool = false
+    pub serial: u64 = 0
+}
+
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct Screen {
+    pub id: u64
+    pub area: Rect
+    pub page: u64 = 0
+}
+
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct Desk {
+    pub layout: u64 = 0
+    pub ratio: i64 = 56
+    pub focused: u64 = 0
+    pub zoomed: u64 = 0
+    pub next_axis: u64 = 0
+}
+
+/// One internal binary split lives just before each non-leading tile.
+/// Smaller sequence numbers are ancestors. Swapping window identities
+/// keeps the divider tree, its orientations and its ratios in place.
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct Cut {
+    pub order: u64 = 0
+    pub axis: u64 = 0
+    pub ratio: i64 = 50
+}
+
+@derive(Eq, Show)
+@repr(C)
+pub struct Client {
+    pub id: u64
+    pub page: u64
+    pub frame: Rect = Rect {}
+    pub home: Rect = Rect {}
+    pub floating: bool = false
+    pub sleeping: bool = false
+    pub weight: i64 = 100
+    pub cut: Cut = Cut {}
+}
+
+/// The host reports a stable identity and current physical rectangle.
+/// An explicit route or floating rule only affects newly admitted windows.
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct Observation {
+    pub id: u64
+    pub frame: Rect
+    pub route: u64 = 0
+    pub floating: bool = false
+    pub sleeping: bool = false
+}
+
+pub struct Model {
+    pub session: Session = Session {}
+    pub desks: Vec<Desk>
+    pub screens: Vec<Screen>
+    pub clients: Vec<Client> = []
+}
+
+pub fn Model.new(area: Rect) -> Model {
+    Model {
+        desks: Vec.filled(WORKSPACES, Desk {})
+        screens: [Screen { id: 1, area, page: 1 }]
+    }
+}

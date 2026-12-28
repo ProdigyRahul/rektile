@@ -1,0 +1,140 @@
+namespace raktile
+
+// A divider right before a leaf belongs either to that leaf's parent or
+// to an ancestor. On removal keep the older of the two surrounding cuts.
+priv fn detach(mut m: Model, i: u64) -> Client {
+    let client = m.clients[i].clone()
+    if !client.floating {
+        for j in i + 1..m.clients.len() {
+            if m.clients[j].page == client.page && !m.clients[j].floating {
+                if m.clients[j].cut.order > client.cut.order { m.clients[j].cut = client.cut }
+                break
+            }
+        }
+    }
+    let _ = m.clients.try_remove(i)
+    if m.desks[client.page - 1].focused == client.id {
+        m.desks[client.page - 1].focused = 0
+        m.desks[client.page - 1].zoomed = 0
+    }
+    client
+}
+
+priv fn next_cut(mut m: Model, axis: u64) -> Cut {
+    m.session.serial += 1
+    Cut { order: m.session.serial, axis }
+}
+
+priv fn admit(mut m: Model, move client: Client) {
+    let desk = m.desks[client.page - 1]
+    let is_tree = Layout.from_code(desk.layout) is .Split
+    let cut = next_cut(mut m, if is_tree { desk.next_axis } else { 0 })
+    let item = Client { weight: 100, cut, ..client }
+    if is_tree && !item.floating {
+        if m.index(desk.focused) is .Some(i) && !m.clients[i].floating {
+            m.clients.insert(i + 1, move item) ?? ()
+            return
+        }
+    }
+    m.clients.push(move item)
+}
+
+/// Reconcile a complete snapshot. Repeated observations do not change
+/// tile order. A temporarily minimized or hidden client keeps its slot.
+pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
+    let known: Map<u64, u64> = Map.new()
+    for i in 0..seen.len() { known.insert(seen[i].id, i) }
+    let pos = m.clients.len()
+    while pos > 0 {
+        pos -= 1
+        let item = m.clients[pos]
+        let .Some(index) = known.remove(item.id) else {
+            let _ = detach(mut m, pos)
+            continue
+        }
+        let obs = seen[index]
+        if item.floating && !item.sleeping && !obs.sleeping &&
+            m.screen(item.page).is_some() && m.desks[item.page - 1].zoomed != item.id {
+            m.clients[pos].home = obs.frame
+        }
+        m.clients[pos].sleeping = obs.sleeping
+    }
+    for obs in seen {
+        if !known.contains(obs.id) || obs.sleeping { continue }
+        let natural = m.screens[m.closest(obs.frame)].page
+        let page = if valid_page(obs.route) { obs.route } else { natural }
+        admit(mut m, Client {
+            id: obs.id, page, frame: obs.frame, home: obs.frame, floating: obs.floating
+        })
+    }
+    // A rule that assigns a new app to another desk must not steal focus.
+    if active != 0 && m.index(active) is .Some(index) {
+        let routed = known.contains(active) && m.screen(m.clients[index].page).is_none()
+        if !routed { let _ = m.focus(active) }
+    }
+    m.arrange()
+}
+
+pub fn Model.transfer(mut m: Model, id: u64, page: u64, follow: bool) -> bool {
+    let .Some(i) = m.index(id) else { return false }
+    if !valid_page(page) || m.clients[i].sleeping { return false }
+    if m.clients[i].page == page { return true }
+    let client = detach(mut m, i)
+    admit(mut m, Client { page, ..client })
+    m.desks[page - 1].focused = id
+    m.desks[page - 1].zoomed = 0
+    if follow { m.activate(page) }
+    m.repair()
+    true
+}
+
+pub fn Model.toggle_float(mut m: Model, id: u64) -> bool {
+    let .Some(i) = m.index(id) else { return false }
+    let client = detach(mut m, i)
+    admit(mut m, Client { floating: !client.floating, ..client })
+    m.focus(id)
+}
+
+/// Swap occupants without swapping the geometry or divider of either slot.
+pub fn Model.exchange(mut m: Model, source: u64, target: u64) -> bool {
+    let .Some(i) = m.index(source) else { return false }
+    let .Some(j) = m.index(target) else { return false }
+    let a = m.clients[i].clone()
+    let b = m.clients[j].clone()
+    if a.page != b.page || a.floating || b.floating || a.sleeping || b.sleeping { return false }
+    m.clients[i].id = b.id
+    m.clients[i].home = b.home
+    m.clients[j].id = a.id
+    m.clients[j].home = a.home
+    m.desks[a.page - 1].zoomed = 0
+    m.focus(source)
+}
+
+pub fn Model.neighbor(m: Model, direction: Direction, tiled_only: bool) -> Option<u64> {
+    let .Some(i) = m.index(m.focused()) else { return .None }
+    let origin = m.clients[i]
+    let best: Option<u64> = .None
+    let score = std.i64.MAX
+    for client in m.clients {
+        if client.page != origin.page || client.id == origin.id || client.sleeping { continue }
+        if tiled_only && client.floating { continue }
+        if origin.frame.score(client.frame, direction) is .Some(value) && value < score {
+            score = value
+            best = .Some(client.id)
+        }
+    }
+    best
+}
+
+priv fn cycle_index(index: u64, count: u64, forward: bool) -> u64 {
+    if forward { (index + 1) % count } else { (index + count - 1) % count }
+}
+
+pub fn Model.cycle_focus(mut m: Model, forward: bool) -> bool {
+    let ids = m.indices(m.session.current, true)
+    if ids.is_empty() { return false }
+    let index = m.index(m.focused()) ?? ids[0]
+    let slot = ids.index_of(index) ?? 0
+    let selected = m.clients[ids[cycle_index(slot, ids.len(), forward)]].id
+    m.focus(selected)
+}
