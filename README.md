@@ -1,0 +1,117 @@
+# Raktile
+
+A keyboard-driven tiling window manager for Apple Silicon Macs running macOS 15 or later. Raktile lives in the menu bar. Its Blood engine arranges windows, manages nine virtual workspaces and resolves commands. A native SwiftUI and AppKit host talks to macOS Accessibility.
+
+## Try it on a Mac
+
+Open **Raktile.app**. The first launch shows an interactive desktop with sample windows. Try a layout, drag a tile onto another tile or workspace, and press **Control–Option–P** to search for a window or command. You can do all of this without Accessibility access.
+
+1. Pause any other automatic tiler, including AeroSpace. Two managers can compete for the same windows.
+2. Choose **Start tiling**. If macOS prompts, allow Raktile in **System Settings → Privacy & Security → Accessibility**. Raktile starts arranging eligible windows once access is available.
+3. Close the window to keep working. The tiled menu bar icon shows your current workspace number. Choose **Show Raktile** to reopen the controls.
+4. **Pause tiling** restores original window positions and releases global shortcuts. Resume to reapply the session's workspaces. **Quit Raktile** restores managed windows and ends the session.
+
+The local builds are ad hoc signed. They have no notarization ticket. For a build on another Mac, compile from source. There is no automatic installation of login items, Accessibility permissions or background services.
+
+## Keyboard controls
+
+The default modifier is **Control–Option** (⌃⌥). Change the preset or click any binding in **Shortcuts** to record a replacement. Escape cancels recording. Delete disables a binding. The displayed keys use physical ANSI positions.
+
+| Keys | Action |
+| --- | --- |
+| ⌃⌥ P | Open Quick Actions. Type a name, use the arrows and press Return |
+| ⌃⌥ H / J / K / L | Focus left, down, up or right |
+| ⌃⌥ ⇧ H / J / K / L | Swap with a neighbor |
+| ⌃⌥ Tab / ⇧ Tab | Focus next or previous |
+| ⌃⌥ 1–9 | Switch workspace |
+| ⌃⌥ ⇧ 1–9 | Send the focused window without following it |
+| ⌃⌥ Esc | Return to the previous workspace |
+| ⌃⌥ . / ⇧ . | Focus the next display or send a window there |
+| ⌃⌥ / | Cycle Tall, Wide, Columns, Rows, Grid, Split and Accordion |
+| ⌃⌥ R / B | Rotate the layout or balance tile sizes |
+| ⌃⌥ = / − | Grow or shrink the selected tile |
+| ⌃⌥ `\` / ⇧ `\` | Split to the right or below |
+| ⌃⌥ ⇧ Return | Make the selected window the main tile |
+| ⌃⌥ Space / F | Float or zoom a window. Repeat to restore |
+| ⌃⌥ Z / ⇧ Z | Undo or redo |
+| ⌃⌥ Return | Show Raktile |
+| ⌃⌥ ⇧ P | Pause and restore windows |
+
+Shortcuts work locally in the workspace preview. Global shortcuts are registered only during live tiling. If a key is already taken, the app flags it in Shortcuts. The Option-only preset can interfere with typing accented characters.
+
+## Layout behavior
+
+Tall and Wide split off a primary pane. Columns and Rows support weighted sizes. Grid fills the final row and follows the long axis of the display. Split keeps a binary divider tree. Use **Join** in Quick Actions to group the selection with a neighbor, then rotate or resize the pair independently. Accordion stacks windows with exposed edges.
+
+Raktile preserves a tile's slot while it floats. If an app enforces a minimum size, Raktile redistributes space and can reduce gutters. When a layout cannot fit, the preview indicates a temporary Grid or Accordion fallback. The requested layout returns when it fits again. A window larger than the entire usable display can still exceed its bounds.
+
+These workspaces are separate from macOS Spaces. Each connected display shows a distinct workspace. Switching to one already visible focuses its display. Keep one native Space per display for predictable results. Native fullscreen, hidden apps, manually minimized windows and non-resizable dialogs are normally left alone. Some third-party apps expose incomplete or nonstandard Accessibility behavior.
+
+## Command line
+
+The installed app includes the Blood CLI. From this checkout, use `dist/raktile` or the helper inside the app. There is no need to modify your shell profile.
+
+```sh
+rt="$HOME/Applications/Raktile.app/Contents/Helpers/raktile"
+"$rt" --version
+"$rt" help
+"$rt" preview tall 3 1600 900
+"$rt" status
+"$rt" windows
+"$rt" layout split
+"$rt" join right
+"$rt" follow 3
+"$rt" undo
+```
+
+`preview`, `default-config` and `check-config PATH` run offline. The remaining desktop commands operate on the current mode of the running app. A successful command acknowledges a model update. Physical window changes run asynchronously. Commands return 0 for success, 1 for a connection or runtime failure and 2 for invalid input. Use `--debug` before a desktop command to address Raktile Debug.
+
+## Configuration
+
+Raktile saves settings to `~/.config/raktile/config.json`. **Settings → General → Show in Finder** creates it if needed. After editing, run the following commands.
+
+```sh
+dist/raktile check-config "$HOME/.config/raktile/config.json"
+dist/raktile reload
+```
+
+See [the example](examples/config.json) for workspace names, app rules and shortcut overrides. The app validates the complete document before applying it. Unknown fields, duplicate bindings, conflicting keys and out-of-range values fail validation. Gap and margin values range from 0 to 64 logical points. Main pane ratios range from 20 to 80 percent.
+
+Rules match exact bundle identifiers. New windows can tile, float or go to a workspace. Ignored apps are excluded. Putting a rule on an already open window does not retroactively route it. Window order and workspace assignments belong to the live session. Names, preferred layouts, ratios, gaps, rules and shortcut changes survive a restart.
+
+## Building
+
+Use an Apple Silicon Mac with Xcode and the Swift 6 toolchain. The project pins Blood 0.0.25. The setup script checks the versioned installer digest and uses the official installer's release checksum verification.
+
+```sh
+make setup
+make verify
+make preview
+```
+
+| Target | Result |
+| --- | --- |
+| `make app` | Optimized `dist/Raktile.app` and `dist/raktile` |
+| `make debug` | Separate `dist/Raktile Debug.app` and `dist/raktile-debug` |
+| `make preview` | Disposable sample-only session with live controls locked |
+| `make run` | Install the release in `~/Applications` and open it |
+| `make engine` | Blood check, lint and tests |
+| `make test` | Blood and Swift tests including CLI round trips and native controls |
+| `make test-ax` | Opt-in live integration tests against a disposable AppKit process |
+| `make stress` | 1,024 seeds per randomized test in release mode |
+| `make bench` | Measure the Blood engine independently of macOS IPC |
+| `make snapshots` | Render sample views to `.build/previews` |
+| `make verify` | Lint, tests, stress, both bundles and signature checks |
+| `make release` | Verify the installer, ZIP, DMG and SHA-256 checksums in `dist/releases` |
+
+Use `make native cli` before invoking SwiftPM directly. The build creates the C header and both versions of the static library. Read the [engineering notes](docs/Engineering.md) before changing the bridge or the native adapter.
+
+## Privacy and recovery
+
+Raktile works locally. The map uses app icons and geometry. It does not capture screenshots, record keystrokes, read window titles or upload desktop data. A private Unix-domain socket accepts bounded commands from the current account.
+
+Inactive workspaces park windows at the screen edge, with minimization as a fallback when an app prevents that move. Before parking, Raktile records process identity and frame information in `~/Library/Application Support/Raktile/recovery.json`. After an interrupted session, start tiling again to recover matching windows, then pause to restore them. Recovery depends on the same processes still running, Accessibility access and a matching parked frame.
+
+## Project status
+
+Early local release for macOS. Windows has no adapter yet. The platform-independent policy is in [Blood](https://blood-lang.org/) and the workspace model takes inspiration from [AeroSpace](https://nikitabobko.github.io/AeroSpace/guide). [Artwork details](docs/Artwork.md) describe the bundled preview background.
