@@ -50,13 +50,21 @@ extension AccessibilityTests {
                 let window = try #require(physical.first { $0.snapshot()?.rect == item.frame.rect })
                 return (item.id, window)
             })
-        app.start()
-        for _ in 0..<100 {
-            if app.engine.visibleTiles.count == 3 { break }
+        // Enter the same waiting state as the installed app. Only this
+        // test runner already has permission. The next poll should start
+        // the isolated desktop without a prompt or a second request.
+        if app.hasCompetitor {
+            app.start()
+        } else {
+            app.waitForPermission()
+            try #require(app.mode == .waiting && app.permissionTask != nil)
+        }
+        for _ in 0..<160 {
+            if app.isLive && app.engine.visibleTiles.count == 3 { break }
             try await Task.sleep(for: .milliseconds(25))
         }
         await app.writeTask?.value
-        try #require(app.engine.visibleTiles.count == 3)
+        try #require(app.isLive && app.permissionTask == nil && app.engine.visibleTiles.count == 3)
         let ids = app.engine.visibleTiles.map(\.id)
         let selected = ids[1]
         var hits = Set<String>()
