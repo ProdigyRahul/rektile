@@ -3,7 +3,16 @@ import SwiftUI
 /// A bundled image keeps the preview private and independent of whatever
 /// desktop picture the user has set.
 struct Wallpaper: View {
-    @MainActor private static let picture: NSImage? = {
+    /// The decoded picture takes 6 MB. Keep it only while a window shows it.
+    @MainActor private static var loaded: NSImage?
+    @MainActor private static var picture: NSImage? {
+        if loaded == nil { loaded = load() }
+        return loaded
+    }
+
+    @MainActor static func release() { loaded = nil }
+
+    private static func load() -> NSImage? {
         if let url = Bundle.main.url(forResource: "Sunrise", withExtension: "png") {
             return NSImage(contentsOf: url)
         }
@@ -15,7 +24,7 @@ struct Wallpaper: View {
         #else
             return nil
         #endif
-    }()
+    }
 
     var body: some View {
         GeometryReader { proxy in

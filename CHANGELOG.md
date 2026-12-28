@@ -1,5 +1,12 @@
 # Changes
 
+## 0.4.12 · 29 December 2026
+
+- Ask macOS for its space-efficient memory allocator when the app is opened. An idle session needs about 2 MiB less.
+- Create the application menu when a window or panel first opens instead of at launch.
+- Release the preview wallpaper when the control window closes, and the menu bar menu items after the menu closes.
+- Apply the launch environment in each product's `Info.plist` to its benchmark host, as macOS does when it opens an app.
+
 ## 0.4.11 · 28 December 2026
 
 - Resize each window once per action. Pick the order of moving and resizing that keeps the window inside the visible area, including when it returns from an inactive workspace.

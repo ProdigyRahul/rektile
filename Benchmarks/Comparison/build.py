@@ -36,13 +36,15 @@ def adapt(tree, file, edits, tail=""):
     (tree / file).write_text(original + "\n" + tail)
 
 
-def wrap(name, binary, identifier):
+def wrap(name, binary, identifier, launch=None):
     folder = WORK / (name + ".app/Contents")
     (folder / "MacOS").mkdir(parents=True, exist_ok=True)
     (folder / "Resources").mkdir(exist_ok=True)
     shutil.copy2(binary, folder / "MacOS" / name)
     info = dict(CFBundleExecutable=name, CFBundleIdentifier=identifier, CFBundleName=name,
                 CFBundlePackageType="APPL", LSUIElement=True, CFBundleVersion="1")
+    if launch:
+        info["LSEnvironment"] = launch
     (folder / "Info.plist").write_bytes(plistlib.dumps(info))
     return folder
 
@@ -101,7 +103,9 @@ def rektile():
     entry.write_text(entry.read_text().replace("@main\n", "", 1))
     (tree / "Mac/Comparison.swift").write_text(COMMON + (HERE / "Rektile.swift").read_text())
     run("./scripts/swift-native.sh", "release", "build", "-c", "release", "-j", "5", cwd=tree)
-    folder = wrap("Local", tree / ".build/release/Rektile", "app.rektile.comparison.local")
+    shipped = plistlib.loads((ROOT / "Resources/Info.plist").read_bytes())
+    folder = wrap("Local", tree / ".build/release/Rektile", "app.rektile.comparison.local",
+                  shipped.get("LSEnvironment"))
     for file in ("AeroSpace-default.toml", "Omarchy.toml"):
         shutil.copy2(ROOT / "Resources" / file, folder / "Resources")
     sign(folder.parent)

@@ -179,10 +179,17 @@ final class Driver: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let thermal = ProcessInfo.processInfo.thermalState.rawValue
         guard idleRatio >= 0.75 && b.pressure == 1 && thermal <= 1 else { throw Failure.load }
         child.executableURL = URL(fileURLWithPath: host)
-        child.environment = [
-            "HOME": work, "CFFIXED_USER_HOME": work, "TMPDIR": work + "/",
-            "BENCH_CASE": mode, "BENCH_COUNT": String(count), "PATH": "/usr/bin:/bin",
-        ]
+        // LaunchServices applies this key when it opens an app. The driver
+        // starts every host itself, so do the same for each product.
+        let bundle = URL(fileURLWithPath: host).deletingLastPathComponent().deletingLastPathComponent()
+        let info = NSDictionary(contentsOf: bundle.appendingPathComponent("Info.plist"))
+        var settings = info?["LSEnvironment"] as? [String: String] ?? [:]
+        settings.merge(
+            [
+                "HOME": work, "CFFIXED_USER_HOME": work, "TMPDIR": work + "/",
+                "BENCH_CASE": mode, "BENCH_COUNT": String(count), "PATH": "/usr/bin:/bin",
+            ], uniquingKeysWith: { _, own in own })
+        child.environment = settings
         child.standardInput = commands
         child.standardOutput = ack
         let start = now

@@ -53,7 +53,16 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         }
     }
 
+    /// Items are rebuilt for every opening. Release them once the chosen
+    /// action has been sent instead of keeping them until the next one.
+    func menuDidClose(_ menu: NSMenu) {
+        perform(#selector(clear), with: nil, afterDelay: 1)
+    }
+
+    @objc private func clear() { menu.removeAllItems() }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(clear), object: nil)
         menu.removeAllItems()
         menu.addItem(withTitle: BuildInfo.label, action: nil, keyEquivalent: "")
         item("Quick actions…", "palette", symbol: "magnifyingglass", in: menu)

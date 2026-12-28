@@ -11,6 +11,7 @@ test "$(plutil -extract CFBundleIdentifier raw "$plist")" = "$identifier"
 test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "$version"
 test "$(plutil -extract CFBundleVersion raw "$plist")" = "$build"
 test "$(plutil -extract LSUIElement raw "$plist")" = true
+test "$(plutil -extract LSEnvironment.MallocSpaceEfficient raw "$plist")" = 1
 scheme=rektile
 if [ "$identifier" = app.rektile.mac.debug ]; then scheme=rektile-debug; fi
 test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$plist")" = "$scheme"

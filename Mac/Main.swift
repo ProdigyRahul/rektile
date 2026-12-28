@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var quickPanel: QuickPanel?
     private var gridPanel: GridPanel?
     private var terminating = false
+    private var hasApplicationMenu = false
     #if REKTILE_BENCHMARK
         private var benchmark: BenchmarkScope?
     #endif
@@ -97,6 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     self.quickPanel?.orderOut(nil)
                     return
                 }
+                self.installApplicationMenu()
                 let panel = QuickPanel(controller: manager)
                 panel.onDismiss = { [weak self, weak panel] in
                     if self?.quickPanel === panel { self?.quickPanel = nil }
@@ -110,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     self.gridPanel?.orderOut(nil)
                     return
                 }
+                self.installApplicationMenu()
                 do {
                     let panel = try GridPanel(controller: manager)
                     panel.onDismiss = { [weak self, weak panel] in
@@ -129,7 +132,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     scope.readyIfSelected()
                 #endif
             }
-            installApplicationMenu()
             #if REKTILE_BENCHMARK
                 scope.start()
             #else
@@ -185,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             closing.contentView = nil
             window = nil
             WindowLabel.clearIcons()
+            Wallpaper.release()
         }
     }
 
@@ -194,6 +197,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func showWindow() {
         guard let controller else { return }
+        installApplicationMenu()
         if window == nil {
             let view = NSHostingView(rootView: RootView(controller: controller))
             view.sizingOptions = []
@@ -218,7 +222,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    /// Only a visible window needs this menu, for its keyboard commands.
+    /// Building it at launch would cost 0.7 MiB for as long as the app runs.
     private func installApplicationMenu() {
+        guard !hasApplicationMenu else { return }
+        hasApplicationMenu = true
         let bar = NSMenu()
         let main = NSMenu()
         let settings = main.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
