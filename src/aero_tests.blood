@@ -77,6 +77,27 @@ test "workspace zero is distinct, send stays and follow moves focus" {
     assert m.session.current == 10
 }
 
+test "following a transfer or visiting its destination updates focus recency" {
+    for follow in [true, false] {
+        let m = aero_fixture(4)
+        assert m.command("focus --window-id 2")
+        assert m.command("move-node-to-workspace 0")
+        assert m.command("focus --window-id 3")
+        assert m.command("move-node-to-workspace 0")
+        assert m.focused() == 1
+        if follow {
+            assert m.command("move-node-to-workspace --focus-follows-window 0")
+        } else {
+            assert m.command("move-node-to-workspace 0")
+            assert m.command("workspace 0")
+        }
+        assert m.session.current == 10 && m.focused() == 1
+        assert m.command("focus --window-id 2")
+        assert m.command("move-node-to-workspace 1")
+        assert m.session.current == 10 && m.focused() == 1
+    }
+}
+
 test "moving an entire app gathers its windows and leaves unrelated windows" {
     let m = aero_fixture(4)
     assert m.command("move-node-to-workspace --window-id 2 3")
@@ -368,6 +389,26 @@ test "targeted layout and transfer keep focus and append outside destination sub
     assert m.command("move-node-to-workspace --window-id 3 2")
     assert m.command("layout --window-id 3 floating")
     assert m.session.current == 1 && m.focused() == 1
+}
+
+test "single key moves and visits agree with the full workspace grammar" (seed: u64) {
+    let a = aero_fixture(4 + seed % 6)
+    let b = aero_fixture(4 + seed % 6)
+    let commands = ["workspace 0", "workspace 1", "workspace A", "move-node-to-workspace 0",
+        "move-node-to-workspace A", "move-node-to-workspace 1", "move-node-to-workspace --focus-follows-window 0",
+        "move-node-to-workspace --focus-follows-window A", "move-node-to-workspace --focus-follows-window 1",
+        "workspace 2", "move-node-to-workspace 2", "workspace Z"]
+    let state = seed % 2147483646 + 1
+    for _ in 0..32 {
+        state = state * 48271 % 2147483647
+        let text = commands[state % commands.len()]
+        let .Some(req) = request_of(text) else { assert false; return }
+        let ok = aero_run(mut a, req)
+        if ok { a.arrange() }
+        assert b.command(text) == ok
+        assert a.desks == b.desks && a.screens == b.screens && a.session == b.session
+        assert a.clients == b.clients && a.groups == b.groups
+    }
 }
 
 test "optimized focus transitions agree with unconditional layout" (seed: u64) {

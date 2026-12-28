@@ -233,22 +233,23 @@ struct Engine {
         guard !command.isEmpty else { throw EngineError.invalidCommand }
         var next = self
         let bytes = Array(command.utf8)
-        if policy.aero
-            && (command.hasPrefix("workspace ") || command.hasPrefix("move-") || command.hasPrefix("summon-"))
-        {
+        do {
+            try next.step(observations: [], active: 0, command: bytes)
+        } catch EngineError.unavailable where policy.aero {
+            // Only query for a dynamic destination if the ordinary
+            // transaction couldn't resolve it. Never reuse failed storage.
             var nameBytes = [UInt8](repeating: 0, count: 96)
             let n = rt_destination(bytes, bytes.count, &nameBytes, 96)
-            guard blood_last_trap_code() == 0 else { throw EngineError.invalidCommand }
-            if n > 0 {
-                let name = String(decoding: nameBytes.prefix(Int(n)), as: UTF8.self)
-                if !names.contains(name) {
-                    guard names.count < 128 else { throw EngineError.capacity }
-                    next.names.append(name)
-                    next.desks.append(Self.emptyDesk(layout: 2, automatic: true))
-                }
-            }
+            guard blood_last_trap_code() == 0, n <= nameBytes.count else { throw EngineError.invalidCommand }
+            guard n > 0 else { throw EngineError.unavailable }
+            let name = String(decoding: nameBytes.prefix(Int(n)), as: UTF8.self)
+            guard !names.contains(name) else { throw EngineError.unavailable }
+            guard names.count < 128 else { throw EngineError.capacity }
+            next = self
+            next.names.append(name)
+            next.desks.append(Self.emptyDesk(layout: 2, automatic: true))
+            try next.step(observations: [], active: 0, command: bytes)
         }
-        try next.step(observations: [], active: 0, command: bytes)
         self = next
     }
 

@@ -129,13 +129,18 @@ actor WindowServer {
     func scan(apps: [ApplicationInfo], frontmost: pid_t?, rules: [AppRule]) -> Inventory {
         var inventory = Inventory()
         var retained: [UInt64: Tracked] = [:]
+        retained.reserveCapacity(entries.count)
+        inventory.seen.reserveCapacity(entries.count)
+        inventory.labels.reserveCapacity(entries.count)
+        let byPID = Dictionary(grouping: entries.values, by: \.owner.pid)
         let recovering = !pendingRecovery.isEmpty
         pendingRecovery.removeAll { marker in
             !apps.contains { $0.pid == marker.pid && $0.launched == marker.launched }
         }
         for app in apps {
             let rule = rules.first { $0.bundleID == app.bundleID }
-            let old = entries.values.filter { $0.owner.pid == app.pid && $0.owner.launched == app.launched }
+            let previousForPID = byPID[app.pid] ?? []
+            let old = previousForPID.first?.owner.launched == app.launched ? previousForPID : []
             if rule?.behavior == .ignore {
                 for entry in old { _ = entry.restore() }
                 continue
@@ -149,10 +154,15 @@ actor WindowServer {
                 }
                 continue
             }
+            // CF equality identifies a window across scans. Keep the
+            // cheaper linear path for applications with just a few windows.
+            let indexed =
+                old.count > 4
+                ? Dictionary(old.map { ($0.element, $0) }, uniquingKeysWith: { first, _ in first }) : nil
             let focused = frontmost == app.pid ? application.focusedWindow : nil
             for window in windows {
                 AXUIElementSetMessagingTimeout(window, 0.12)
-                let previous = old.first { CFEqual($0.element, window) }
+                let previous = indexed == nil ? old.first { CFEqual($0.element, window) } : indexed?[window]
                 guard var state = window.snapshot() else {
                     if let entry = previous {
                         retained[entry.id] = entry
@@ -182,7 +192,15 @@ actor WindowServer {
                 append(entry, sleeping: dormant, rule: rule, inventory: &inventory)
                 if state.fullscreen { inventory.fullscreen.insert(entry.id) }
                 if let focused, CFEqual(focused, window) {
-                    if !dormant { inventory.active = entry.id }
+                    // AX can keep reporting a parked window as the focused
+                    // window long after switching to an empty workspace.
+                    if !dormant {
+                        if entry.parked == nil {
+                            inventory.active = entry.id
+                        } else {
+                            inventory.parkedFocus = entry.id
+                        }
+                    }
                     if state.fullscreen { inventory.nativeFocus = entry.id }
                 }
             }
@@ -193,22 +211,14 @@ actor WindowServer {
         return inventory
     }
 
-    private func hide(_ entry: Tracked, corner: CGPoint, displays: [Display]) -> Bool {
+    private func hide(_ entry: Tracked, at expected: ParkedFrame, displays: [Display]) -> Bool {
         let element = entry.element
-        if let marker = entry.parked {
-            if marker.minimized && entry.last.minimized { return true }
-            if !marker.minimized && entry.last.rect.approximatelyEquals(marker.parked)
-                && abs(marker.parked.minX - corner.x) < 8
-            {
-                return true
-            }
-        }
         if entry.resumeFrame == nil { entry.resumeFrame = entry.managedFrame }
         entry.requested = nil
         entry.adjusted = nil
-        var marker = entry.record(at: corner)
+        var marker = expected
         entry.movedByRaktile = true
-        let moved = element.position(corner)
+        let moved = element.position(expected.parked.origin)
         let snapshot = element.snapshot() ?? entry.last
         entry.last = snapshot
         marker.parked = snapshot.rect
@@ -224,6 +234,7 @@ actor WindowServer {
                 entry.parked = marker
                 return false
             }
+            entry.last = WindowSnapshot(rect: snapshot.rect, minimized: true, fullscreen: false)
         }
         entry.parked = marker
         return true
@@ -231,8 +242,11 @@ actor WindowServer {
 
     private func show(_ entry: Tracked, at frame: CGRect, visible: CGRect?) -> Bool {
         let element = entry.element
-        if entry.parked?.minimized == true && element.flag(kAXMinimizedAttribute) {
-            guard element.setFlag(kAXMinimizedAttribute, false) else { return false }
+        if entry.parked?.minimized == true {
+            if element.flag(kAXMinimizedAttribute) && !element.setFlag(kAXMinimizedAttribute, false) {
+                return false
+            }
+            if let actual = element.snapshot() { entry.last = actual }
         }
         let current = entry.last.rect
         if entry.parked == nil, entry.requested == frame, let adjusted = entry.adjusted,
@@ -243,66 +257,115 @@ actor WindowServer {
         }
         if !current.approximatelyEquals(frame) { entry.movedByRaktile = true }
         guard element.place(frame, from: current, visible: visible) else { return false }
-        entry.parked = nil
-        entry.resumeFrame = nil
         if !current.approximatelyEquals(frame) {
             let result = element.snapshot() ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)
             entry.last = result
+            if entry.parked != nil, let visible, !visible.intersects(result.rect) { return false }
             entry.requested = frame
             entry.adjusted = result.rect
         }
+        entry.parked = nil
+        entry.resumeFrame = nil
         return true
     }
 
     struct Report: Sendable {
         var refused: Set<String> = []
         var recoveryError = false
+        var journalWrites = 0
         var focusPID: pid_t?
+        var parkedFocusPID: pid_t?
         var limitsChanged = false
     }
 
-    func apply(_ model: Engine, displays: [Display], focus: Bool) -> Report {
+    private func place(_ tile: Tile, _ entry: Tracked, screens: [WorkArea], report: inout Report) {
+        let usable = screens.first(where: { $0.page == tile.page })?.area.rect
+        if !show(entry, at: tile.frame.rect, visible: usable) {
+            report.refused.insert(entry.owner.name)
+        } else if (!tile.floating || tile.snap.page != 0)
+            && entry.learnLimits(requested: tile.frame.rect, actual: entry.last.rect)
+        {
+            report.limitsChanged = true
+        }
+    }
+
+    func apply(_ model: Engine, displays: [Display], focus: Bool, frontmostOnEmpty: pid_t? = nil) -> Report {
         var report = Report()
         guard !Task.isCancelled, let edge = displays.max(by: { $0.bounds.maxX < $1.bounds.maxX }) else {
             return report
         }
-        let corner = CGPoint(x: edge.bounds.maxX - 1, y: edge.bounds.maxY - 1)
+        // AppKit keeps a title bar above the Dock. Requesting the
+        // physical bottom edge instead forces a clamp and makes the
+        // preflight record stale before the first move has completed.
+        let corner = CGPoint(x: edge.bounds.maxX - 1, y: max(edge.usable.minY, edge.usable.maxY - 32))
         let visible = model.visiblePages
-        let active = model.tiles.filter { !$0.sleeping }
-        let hidden = active.filter { !visible.contains($0.page) || $0.state.concealed }
-        let parkedBefore = entries.values.compactMap(\.parked)
-        let newMarkers = hidden.compactMap { tile -> ParkedFrame? in
-            guard let entry = entries[tile.id], entry.parked == nil else { return nil }
-            return entry.record(at: corner)
+        var hiding: [(Tracked, ParkedFrame)] = []
+        var arranging: [(Tile, Tracked)] = []
+        var resumed = false
+        var reconcile = false
+        for tile in model.tiles where !tile.sleeping {
+            guard let entry = entries[tile.id] else { continue }
+            if visible.contains(tile.page) && !tile.state.concealed {
+                if entry.parked != nil {
+                    // Unpark before hiding the outgoing page. The previous
+                    // journal stays on disk while old markers are in use.
+                    place(tile, entry, screens: model.screens, report: &report)
+                    if entry.parked == nil { resumed = true }
+                } else {
+                    arranging.append((tile, entry))
+                }
+                continue
+            }
+            if let prior = entry.parked {
+                if prior.minimized && entry.last.minimized { continue }
+                if !prior.minimized && entry.last.rect.approximatelyEquals(prior.parked)
+                    && abs(prior.parked.minX - corner.x) < 8
+                {
+                    continue
+                }
+                // Keep both positions recoverable while reparking.
+                reconcile = true
+            }
+            hiding.append((entry, entry.record(at: corner)))
         }
-        if !newMarkers.isEmpty {
-            // Preflight durable recovery before making any window inaccessible.
-            do { try journal.save(pendingRecovery + parkedBefore + newMarkers) } catch {
+        if !hiding.isEmpty {
+            do {
+                let prior = entries.values.compactMap(\.parked)
+                // One atomic commit covers the remaining parked windows
+                // and every upcoming move, including a change of display.
+                try journal.save(pendingRecovery + prior + hiding.map { $0.1 })
+                report.journalWrites += 1
+            } catch {
                 report.recoveryError = true
                 return report
             }
         }
-        for tile in hidden {
-            guard let entry = entries[tile.id] else { continue }
-            if !hide(entry, corner: corner, displays: displays) { report.refused.insert(entry.owner.name) }
+        for (entry, expected) in hiding {
+            if !hide(entry, at: expected, displays: displays) { report.refused.insert(entry.owner.name) }
+            if entry.parked != expected { reconcile = true }
         }
-        for tile in active where visible.contains(tile.page) && !tile.state.concealed {
-            guard let entry = entries[tile.id] else { continue }
-            let usable = model.screens.first(where: { $0.page == tile.page })?.area.rect
-            if !show(entry, at: tile.frame.rect, visible: usable) {
-                report.refused.insert(entry.owner.name)
-            } else if (!tile.floating || tile.snap.page != 0)
-                && entry.learnLimits(requested: tile.frame.rect, actual: entry.last.rect)
-            {
-                report.limitsChanged = true
-            }
+        if reconcile || (resumed && hiding.isEmpty) {
+            do {
+                try persist()
+                report.journalWrites += 1
+            } catch { report.recoveryError = true }
         }
-        if !newMarkers.isEmpty || parkedBefore != entries.values.compactMap(\.parked) {
-            do { try persist() } catch { report.recoveryError = true }
+        for (tile, entry) in arranging {
+            place(tile, entry, screens: model.screens, report: &report)
         }
         if focus, let entry = entries[model.selected], entry.parked == nil {
             report.focusPID = entry.owner.pid
             if !entry.element.raise() { report.refused.insert(entry.owner.name) }
+        } else if focus, model.selected == 0, let pid = frontmostOnEmpty,
+            hiding.contains(where: { $0.0.owner.pid == pid }),
+            let focused = AXUIElement.application(pid).focusedWindow,
+            hiding.contains(where: {
+                $0.0.owner.pid == pid && $0.0.parked != nil && CFEqual($0.0.element, focused)
+            })
+        {
+            // A parked window can still receive keystrokes on an empty
+            // page. Leave another display's visible focus untouched.
+            report.parkedFocusPID = pid
         }
         return report
     }
@@ -382,6 +445,18 @@ extension WindowServer {
 }
 
 extension WindowServer {
+    /// Only query a PID already admitted by this desktop's inventory.
+    /// A hidden, unrecognized or unavailable window is never a move target.
+    func visibleFocus(in pid: pid_t) -> UInt64? {
+        guard entries.values.contains(where: { $0.owner.pid == pid && !$0.suspended }),
+            let focused = AXUIElement.application(pid).focusedWindow
+        else { return nil }
+        return entries.values.first {
+            $0.owner.pid == pid && !$0.suspended && $0.parked == nil && !$0.last.fullscreen
+                && !$0.last.minimized && CFEqual($0.element, focused)
+        }?.id
+    }
+
     func isFocused(_ id: UInt64) -> Bool {
         guard let entry = entries[id], entry.parked == nil, !entry.suspended,
             let focused = AXUIElement.application(entry.owner.pid).focusedWindow

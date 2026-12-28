@@ -86,6 +86,12 @@ extension QuickPanelTests {
         // Dispatch directly inside this test process, never system-wide.
         #expect(SendEventToEventTarget(event, GetApplicationEventTarget()) == noErr)
         #expect(received == ["palette"])
+        // A late event from a previous mode must never trigger the action
+        // occupying that position in the new mode.
+        let replacement = Shortcut(command: "balance-sizes", title: "Balance", group: "Raktile", keys: key.keys)
+        try #require(hotkeys.replace([replacement]).isEmpty)
+        _ = SendEventToEventTarget(event, GetApplicationEventTarget())
+        #expect(received == ["palette"])
         hotkeys.stop()
         _ = SendEventToEventTarget(event, GetApplicationEventTarget())
         #expect(received == ["palette"])

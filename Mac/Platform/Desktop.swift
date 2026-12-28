@@ -95,6 +95,7 @@ struct Inventory: Sendable {
     var seen: [ObservedWindow] = []
     var labels: [UInt64: WindowLabel] = [:]
     var active: UInt64 = 0
+    var parkedFocus: UInt64 = 0
     var nativeFocus: UInt64 = 0
     var fullscreen: Set<UInt64> = []
 }
@@ -105,6 +106,7 @@ struct Inventory: Sendable {
 struct DesktopSource {
     var controlsPointer = false
     var registersGlobalKeys = false
+    var focusEmptyWorkspace: () -> Void = {}
     var displays: () -> [Display] = { Display.connected() }
     var applications: () -> [ApplicationInfo] = { ApplicationInfo.running() }
     var frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }

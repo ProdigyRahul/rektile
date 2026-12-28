@@ -51,3 +51,20 @@ python3 Benchmarks/report.py docs/benchmarks/raw/0.4.*.json --out docs/benchmark
 ```
 
 `make bench-ui` prints one JSON record after each `MEASUREMENT` marker. Each value is the per-iteration duration of a batch in nanoseconds. The first three batches are excluded. The UI suite constructs an offscreen panel and a fixed set of sample windows. It uses no global keyboard or mouse hooks. Supplementary `blood-VERSION.txt` and `interaction-VERSION.json` files in the input folder populate the separate microbenchmark table. Check that the action count and checksums agree before comparing releases.
+
+## Workspace navigation
+
+`make test-navigation` is an opt-in check for a three-mode AeroSpace profile with 74 bindings. It expects digit workspaces including `0`, ⌘ to switch, ⇧⌘ to send, ⌃⌘ to follow, ⌥Tab to go back, ⌥R for resize, ⌥⇧Semicolon for service, and workspace 1 pinned to the built-in display. For other personal mappings, use `RAKTILE_CHECK_PERSONAL=1 make test` for the generic replay.
+
+The test dispatches physical key positions inside the preview and checks 360 ordered transfers across one- and two-display models. It uses a separate, disposable AppKit process to verify geometry, visibility, native focus and restoration. Only the test runner needs prior Accessibility access for these fixture checks. No key is posted to the system. To probe conflicts on a Mac with all tilers stopped, use `RAKTILE_CHECK_REGISTRATION=1 make test-navigation`. It briefly reserves each combination individually and unregisters it without triggering a command.
+
+`make bench-navigation` requires the same local keymap, Accessibility access for the test runner and the local Git history for v0.4.5. It builds the prior release in a temporary directory, copies the current fixture into that checkout and excludes checks that rely on newer APIs. Both versions run one warm-up followed by twelve alternating pairs, first control then candidate and then the reverse. Before each run the script requires normal memory pressure and at least 75% idle CPU over two seconds.
+
+Each run sends ten windows, switches ten times, follows a window thirty times and goes back twenty times. Timing starts at the global binding callback and ends after the placement task finishes. The harness checks the actual AX state after each timed operation. The interval excludes physical key delivery, the registration system, display scanout and the cost of the assertions. It includes the new asynchronous focus check. Each build controls only the fixture PID. The test simulates a foreground PID and never activates personal apps.
+
+The default output is `.build/workspace-timings.json`. An even number of pairs is required. The offline report command validates completeness, action counts, order, memory pressure and CPU load before reporting pooled medians and 95th percentiles.
+
+```sh
+python3 -B Benchmarks/navigation.py --pairs 20 --out .build/timings.json
+python3 -B Benchmarks/navigation.py --report .build/timings.json
+```

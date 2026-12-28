@@ -64,6 +64,9 @@ final class Controller {
     @ObservationIgnored var refreshTask: Task<Void, Never>?
     @ObservationIgnored var permissionTask: Task<Void, Never>?
     @ObservationIgnored var writeTask: Task<Void, Never>?
+    @ObservationIgnored var placingFocus = false
+    @ObservationIgnored var shortcutTask: Task<Void, Never>?
+    @ObservationIgnored var pendingShortcuts: [Shortcut] = []
     @ObservationIgnored var saveTask: Task<Void, Never>?
     @ObservationIgnored var messageTask: Task<Void, Never>?
     @ObservationIgnored var inCallback = false
@@ -73,7 +76,7 @@ final class Controller {
     @ObservationIgnored var pointerTask: Task<Void, Never>?
     @ObservationIgnored var shortcutDepth = 0
     @ObservationIgnored var revision: UInt64 = 0
-    @ObservationIgnored var suppressFocusUntil: TimeInterval = 0
+    @ObservationIgnored var activatedPID: pid_t?
     @ObservationIgnored var wantsFocus = false
     @ObservationIgnored var refreshInventory = true
     @ObservationIgnored var knownApps: [ApplicationInfo] = []
@@ -86,7 +89,8 @@ final class Controller {
 
     init(
         store: SettingsStore = .standard, support: URL = SettingsStore.support, persistent: Bool = true,
-        desktop: DesktopSource = .init(controlsPointer: true, registersGlobalKeys: true)
+        desktop: DesktopSource = .init(
+            controlsPointer: true, registersGlobalKeys: true, focusEmptyWorkspace: { NSApp.activate() })
     ) throws {
         self.desktop = desktop
         self.store = store
@@ -118,7 +122,7 @@ final class Controller {
         if snapLayer.items.isEmpty { snapLayer = try SnapLayer.resolve(input, against: initial.shortcuts) }
         try showPreview()
         self.message = loadError ?? aero?.warnings.first
-        hotkeys.onBinding = { [weak self] shortcut in self?.trigger(shortcut, activate: true) }
+        hotkeys.onBinding = { [weak self] shortcut in self?.receiveShortcut(shortcut) }
         events.hide = { [weak self] app in self?.handleHide(app) }
         events.change = { [weak self] reason in self?.scheduleScan(reason) }
     }
@@ -290,29 +294,22 @@ final class Controller {
         }
         captureSettings()
         revision &+= 1
-        if isLive { apply(focus: activate || action == "zoom" || engine.effective == .accordion) }
+        if isLive {
+            let changedFocus = old.page != engine.page || old.selected != engine.selected
+            apply(focus: activate || changedFocus || action == "zoom" || engine.effective == .accordion)
+        }
         onChange?()
     }
 
-    func start() {
+    func start(prompt: Bool = true) {
         guard persistent, !isLive, !busy else { return }
         guard permissionGranted else {
-            mode = .waiting
-            Accessibility.request()
-            permissionTask?.cancel()
-            permissionTask = Task { [weak self] in
-                while !Task.isCancelled, let self, self.mode == .waiting {
-                    try? await Task.sleep(for: .seconds(1))
-                    if !Task.isCancelled && self.permissionGranted {
-                        self.start()
-                        break
-                    }
-                }
-            }
-            onChange?()
+            if prompt { Accessibility.request() }
+            waitForPermission()
             return
         }
         permissionTask?.cancel()
+        permissionTask = nil
         if isPreview {
             engine = makeEngine()
             labels = [:]
@@ -329,8 +326,32 @@ final class Controller {
         onChange?()
     }
 
+    /// A request is valid only for this running instance. Poll macOS for
+    /// the user's decision without opening Settings or changing login items.
+    func waitForPermission() {
+        guard persistent, !isLive, !busy, mode != .waiting else { return }
+        mode = .waiting
+        permissionTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1), tolerance: .milliseconds(160)) } catch { return }
+                guard let self, !Task.isCancelled, self.mode == .waiting else { return }
+                guard self.permissionGranted else { continue }
+                if self.hasCompetitor || self.unreadableSettings {
+                    self.cancelWaiting()
+                    self.notify(self.settingsIssue ?? "Pause the other tiling app before starting Raktile.")
+                    return
+                }
+                self.start(prompt: false)
+                return
+            }
+        }
+        onChange?()
+    }
+
     func cancelWaiting() {
+        guard mode == .waiting else { return }
         permissionTask?.cancel()
+        permissionTask = nil
         mode = isPreview ? .preview : .paused
         onChange?()
     }
@@ -347,6 +368,7 @@ final class Controller {
         bindingMode = "main"
         conflicts = []
         wantsFocus = false
+        activatedPID = nil
         refreshInventory = true
         knownApps = []
         catalogTask?.cancel()
@@ -355,6 +377,8 @@ final class Controller {
         permissionTask?.cancel()
         refreshTask?.cancel()
         writeTask?.cancel()
+        placingFocus = false
+        cancelPendingShortcuts()
     }
 
     func pause() {
@@ -379,6 +403,7 @@ final class Controller {
     }
 
     func registerShortcuts() {
+        cancelPendingShortcuts()
         guard isLive, desktop.registersGlobalKeys, recording == nil else { return }
         conflicts = hotkeys.replace(currentShortcuts)
         if !conflicts.isEmpty { notify("Some shortcuts are in use. Review Shortcuts in Settings.") }
@@ -386,7 +411,12 @@ final class Controller {
 
     func record(_ action: String?) {
         recording = action
-        if action != nil { hotkeys.stop() } else { registerShortcuts() }
+        if action != nil {
+            cancelPendingShortcuts()
+            hotkeys.stop()
+        } else {
+            registerShortcuts()
+        }
     }
 
     func refreshLoginStatus() {

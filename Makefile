@@ -10,7 +10,7 @@ CLI := .build/raktile
 SWIFT_PATHS := Mac Tests Package.swift scripts/icon.swift Benchmarks/*.swift
 SWIFT_NATIVE := ./scripts/swift-native.sh
 
-.PHONY: bench-host bench-ax bench-ui setup check engine native cli app debug install run preview test test-ax test-local test-ui test-install test-release stress bench lint format verify snapshots zip release clean
+.PHONY: bench-host bench-ax bench-ui bench-navigation setup check engine native cli app debug install run preview test test-ax test-navigation test-local test-ui test-install test-release stress bench lint format verify snapshots zip release clean
 
 setup:
 	./scripts/setup.sh
@@ -86,6 +86,13 @@ test-install: app
 
 test-ax: native cli .build/fixture
 	RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" $(SWIFT_NATIVE) debug test --filter AccessibilityTests
+
+# Opt in only on a Mac with the documented three-mode navigation profile.
+test-navigation: native cli .build/fixture
+	RAKTILE_VERIFY_NAVIGATION=1 RAKTILE_CHECK_PERSONAL=1 RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" $(SWIFT_NATIVE) debug test --no-parallel --filter 'NavigationTests|localProfileReplay|personalWorkspaceTransfers'
+
+bench-navigation:
+	python3 -B Benchmarks/navigation.py
 
 # Explicit local verification. The AX suite can only enumerate its own fixture PID.
 LOCAL_TEST_ENV := RAKTILE_UI_TEST=1 RAKTILE_AX_TEST=1 RAKTILE_FIXTURE="$(CURDIR)/.build/fixture" RAKTILE_INTERACTION_BENCH=1

@@ -1,5 +1,13 @@
 # Changes
 
+## 0.4.6 · 28 December 2026
+
+- Check macOS focus before a keyboard move. Rapid moves stay in order, and an untracked dialog cannot send the previous window to another workspace.
+- Ignore stale focus events from parked windows, honor application switches and remember the last focused window after a transfer. Keep keyboard input away from hidden windows on empty workspaces.
+- Apply focus changes made from the workspace map, keep queued shortcut events in their original binding mode and support a cancellable `enable on --wait` request.
+- Reduce command parsing, repeated window lookups and redundant recovery writes. Keep preflight protection and reconcile changes when macOS adjusts a parked frame.
+- Add isolated navigation tests and paired benchmarks for switching, sending, following and going back.
+
 ## 0.4.5 · 28 December 2026
 
 - Fix an AppKit one-point sizing error when growing a window against the bottom of the visible display.

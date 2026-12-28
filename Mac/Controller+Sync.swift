@@ -7,14 +7,18 @@ extension Controller {
         if immediately || reason == .structure || reason == .screens || reason == .periodic {
             refreshInventory = true
         }
-        let now = ProcessInfo.processInfo.systemUptime
-        if reason == .focus && now >= suppressFocusUntil { wantsFocus = true }
+        if case .activation(let pid) = reason {
+            activatedPID = pid
+            wantsFocus = true
+        } else if reason == .focus {
+            wantsFocus = true
+        }
         if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 {
             isDragging = true
             edges.begin(self)
         }
         if immediately { wantsFocus = true }
-        let delay = immediately ? 0 : (reason == .screens ? 240 : reason == .focus ? 30 : 85)
+        let delay = immediately ? 0 : (reason == .screens ? 240 : wantsFocus ? 30 : 85)
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
             if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
@@ -32,6 +36,12 @@ extension Controller {
             pause()
             notify("Accessibility access was removed. Re-enable it to manage windows.")
             return
+        }
+        // Only read focus once the last requested placement has settled.
+        // A delayed frame notification can arrive while the AX actor is busy.
+        if wantsFocus {
+            await writeTask?.value
+            guard isLive, !Task.isCancelled else { return }
         }
         // Screen and application topology change on explicit notifications.
         // Coalescing a later frame event must not discard a pending refresh.
@@ -60,8 +70,16 @@ extension Controller {
         }
         do {
             let prior = engine
-            let activeID = (wantsFocus || isDragging) ? result.active : 0
+            var activeID = (wantsFocus || isDragging) ? result.active : 0
+            // Switching apps can reveal a parked window. An ordinary AX
+            // focus echo or a notification from a different PID cannot.
+            if let pid = activatedPID, pid == frontmost, result.parkedFocus != 0,
+                result.labels[result.parkedFocus]?.pid == pid
+            {
+                activeID = result.parkedFocus
+            }
             wantsFocus = false
+            activatedPID = nil
             if full { engine.assign(screens, pins: aero?.pins ?? []) }
             let ordered = aero == nil ? screens : screens.sortedForTiling
             var observed = result.seen
@@ -145,23 +163,31 @@ extension Controller {
 
     func apply(focus: Bool) {
         guard isLive else { return }
-        if focus { suppressFocusUntil = ProcessInfo.processInfo.systemUptime + 0.3 }
+        let focus = focus || placingFocus
+        placingFocus = focus
+        if focus {
+            // A new explicit selection supersedes pending observer events.
+            wantsFocus = false
+            activatedPID = nil
+        }
         writeTask?.cancel()
         let model = engine
         let screens = displays
+        let outgoing = focus && model.selected == 0 ? desktop.frontmost() : nil
         // Send the immutable transaction straight to the serial AX actor.
         // Waiting for a second main run-loop turn here also waits behind
         // menu bar rendering, which is independent of placing a window.
         let server = self.server
         writeTask = Task.detached(priority: .userInitiated) { [weak self] in
             guard !Task.isCancelled else { return }
-            let report = await server.apply(model, displays: screens, focus: focus)
+            let report = await server.apply(model, displays: screens, focus: focus, frontmostOnEmpty: outgoing)
             if !Task.isCancelled { await self?.finishPlacement(report) }
         }
     }
 
     private func finishPlacement(_ report: WindowServer.Report) {
         guard isLive, !Task.isCancelled else { return }
+        placingFocus = false
         if report.recoveryError {
             pause()
             notify("Tiling paused. Raktile couldn’t save window recovery data.")
@@ -171,7 +197,10 @@ extension Controller {
         if !report.refused.isEmpty {
             notify("Couldn’t arrange \(report.refused.sorted().joined(separator: ", ")).")
         }
-        if let pid = report.focusPID { desktop.activate(pid) }
+        if let pid = report.focusPID, desktop.frontmost() != pid { desktop.activate(pid) }
+        if let pid = report.parkedFocusPID, engine.selected == 0 && desktop.frontmost() == pid {
+            desktop.focusEmptyWorkspace()
+        }
     }
 
     func captureSettings() {

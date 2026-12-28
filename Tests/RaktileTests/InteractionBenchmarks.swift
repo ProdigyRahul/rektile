@@ -63,6 +63,11 @@ struct InteractionBenchmarks {
             return Int(app.engine.selected)
         }
         try app.selectProfile(.aerospace)
+        try measure("bridge-follow", samples: 31, iterations: 100) {
+            let target = app.engine.page == 1 ? "W" : "1"
+            try app.engine.execute("move-node-to-workspace --focus-follows-window " + target)
+            return Int(app.engine.selected)
+        }
         try measure("bridge-workspace", samples: 31, iterations: 100) {
             try app.engine.execute(app.engine.page == 1 ? "workspace W" : "workspace 1")
             return Int(app.engine.page)

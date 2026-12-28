@@ -48,17 +48,19 @@ pub fn Model.closest(m: Model, frame: Rect) -> u64 {
     best
 }
 
+priv fn mark_focused(mut m: Model, i: u64) {
+    m.session.serial += 1
+    m.clients[i].recency = m.session.serial
+}
+
 pub fn Model.focus(mut m: Model, id: u64) -> bool {
     let .Some(i) = m.index(id) else { return false }
     if m.clients[i].sleeping { return false }
     if m.clients[i].state.layer == STASHED { return summon_scratch(mut m, id) }
     let page = m.clients[i].page
     if m.session.current == page && m.focused() != id { remember(mut m) }
-    m.activate(page)
-    if m.policy.aero {
-        m.session.serial += 1
-        m.clients[i].recency = m.session.serial
-    }
+    activate_page(mut m, page)
+    if m.policy.aero { mark_focused(mut m, i) }
     if m.desks[page - 1].focused != id {
         m.desks[page - 1].focused = id
         m.desks[page - 1].zoomed = 0

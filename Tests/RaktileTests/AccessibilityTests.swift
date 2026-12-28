@@ -75,6 +75,22 @@ struct AccessibilityTests {
             try #require(window.place(initial.rect, from: end))
         }
         let layoutDisplay = Display(id: display.id, name: "Test", bounds: display.bounds, usable: area)
+        // A failed preflight must leave outgoing windows visible and
+        // untouched. A regular file cannot serve as a journal directory.
+        let obstacle = directory.appendingPathComponent("file")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data().write(to: obstacle)
+        let blocked = WindowServer(
+            journal: RecoveryJournal(url: obstacle.appendingPathComponent("recovery.json")))
+        let initialScan = await blocked.scan(apps: [info], frontmost: nil, rules: [])
+        var guarded = Engine()
+        try guarded.observe(initialScan.seen, areas: [layoutDisplay.workArea], active: initialScan.seen[0].id)
+        try guarded.execute("workspace 2")
+        let rejected = await blocked.apply(guarded, displays: [layoutDisplay], focus: true)
+        #expect(rejected.recoveryError && rejected.journalWrites == 0 && rejected.focusPID == nil)
+        for item in initialScan.seen {
+            #expect(movable.contains { $0.snapshot()?.rect.approximatelyEquals(item.frame.rect) == true })
+        }
         let scanned = await server.scan(apps: [info], frontmost: nil, rules: [])
         try #require(scanned.seen.count == 3)
         let firstID = try #require(scanned.seen.first?.id)
@@ -117,10 +133,18 @@ struct AccessibilityTests {
         #expect(sent.refused.isEmpty)
         #expect(!sent.recoveryError)
         #expect(journal.read().count == 1)
+        #expect(
+            journal.read().allSatisfy { marker in
+                movable.contains { $0.snapshot()?.rect.approximatelyEquals(marker.parked) == true }
+            })
+        #expect(sent.journalWrites == 1)
+        let unchanged = await server.apply(model, displays: [layoutDisplay], focus: false)
+        #expect(unchanged.journalWrites == 0)
         try model.execute("workspace 2")
         let switched = await server.apply(model, displays: [layoutDisplay], focus: false)
         #expect(switched.refused.isEmpty)
         #expect(journal.read().count == 2)
+        #expect(switched.journalWrites == 1)
         try await Task.sleep(for: .milliseconds(100))
         let visible = movable.filter { win in
             guard let s = win.snapshot() else { return false }

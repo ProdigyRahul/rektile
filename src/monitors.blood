@@ -87,8 +87,16 @@ priv fn remember(mut m: Model) {
     m.session.last_page = m.session.current
 }
 
+/// A workspace switch also focuses its remembered window. Do not update
+/// the recency of a window merely because it was sent to a hidden page.
 pub fn Model.activate(mut m: Model, page: u64) {
     if m.session.current == page || !m.has_page(page) { return }
+    activate_page(mut m, page)
+    if m.policy.aero && m.index(m.focused()) is .Some(i) { mark_focused(mut m, i) }
+}
+
+priv fn activate_page(mut m: Model, page: u64) {
+    if m.session.current == page { return }
     dismiss_scratch(mut m)
     let source = m.screen(m.session.current) ?? 0
     let target = m.monitor_index(m.desks[page - 1].owner) ?? source

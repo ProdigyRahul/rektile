@@ -1,7 +1,7 @@
 namespace raktile
 
 // The release gate compares the compiled CLI, manifest and both app bundles.
-pub const VERSION: str = "0.4.5"
+pub const VERSION: str = "0.4.6"
 
 priv const HELP: str = """
 Usage
@@ -9,6 +9,7 @@ Usage
   raktile preview LAYOUT COUNT [WIDTH HEIGHT]
   raktile check-config PATH | default-config | check-aerospace PATH
   raktile status | windows | show | palette | reload | pause | resume | undo | redo
+  raktile enable on [--wait] | enable off | enable toggle
   raktile profile raktile|aerospace|personal|omarchy|rectangle|spectacle
   raktile group toggle|leave|join DIRECTION|focus next|prev|NUMBER
   raktile scratchpad move|toggle|restore | pin | pseudo | scrolling toggle|on|off|wider|narrower

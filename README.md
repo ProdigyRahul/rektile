@@ -15,11 +15,13 @@ Open **Raktile.app**. The first launch shows an interactive desktop with sample 
 3. Close the window to keep working. The tiled menu bar icon shows your current workspace number. Choose **Show Raktile** to reopen the controls.
 4. **Pause tiling** restores original window positions and releases global shortcuts. Resume to reapply the session's workspaces. **Quit Raktile** restores managed windows and ends the session.
 
+To start from a terminal, run `raktile enable on`. If macOS still needs your decision, `raktile enable on --wait` waits silently in the current process. Check `raktile status` for `mode`, `accessibility` and `conflicts`. Cancel a pending start with `raktile enable off` or **Cancel**. A pending request ends when the app quits.
+
 The local builds are ad hoc signed. They have no notarization ticket. For a build on another Mac, compile from source. There is no automatic installation of login items, Accessibility permissions or background services.
 
 ## Keymaps and placement
 
-Choose a profile under **Shortcuts → Keymap**. Raktile uses nine workspaces by default. The [AeroSpace reference](docs/reference/AeroSpace.md) covers all 85 stock bindings, named workspaces, import limits and the CLI. Use your own TOML file with **My AeroSpace config**. Changes to Raktile never rewrite that file.
+Choose a profile under **Shortcuts → Keymap**. Raktile uses nine workspaces by default. The [AeroSpace reference](docs/reference/AeroSpace.md) covers all 85 stock bindings, named workspaces, import limits and the CLI. Use your own TOML file with **My AeroSpace config**. Changes to Raktile never rewrite that file. The [three-mode shortcut reference](docs/reference/Navigation.md) covers switching, sending, following and display navigation for the Command–digit profile.
 
 The optional [Omarchy for Mac profile](docs/reference/Omarchy.md) maps Super to Control–Command and adds groups, a scratchpad, pinning, a scrolling layout and modifier drags.
 
@@ -119,6 +121,8 @@ make preview
 | `make test` | Blood and Swift tests including CLI round trips and native controls |
 | `make test-release` | Run the native integration suite against the optimized Swift and Blood libraries |
 | `make test-ax` | Opt-in live integration tests against a disposable AppKit process |
+| `make test-navigation` | [Verify a local 74-binding AeroSpace profile](Benchmarks/README.md#workspace-navigation) and exercise send and follow on disposable windows |
+| `make bench-navigation` | Compare the same fixture with 0.4.5 on an idle Mac |
 | `make test-local` | Run the UI, isolated Accessibility and control-surface tests together in debug and release. Set `RAKTILE_CHECK_PERSONAL=1` to also replay the local AeroSpace file in preview |
 | `make stress` | 1,024 seeds per randomized test in release mode |
 | `make bench` | Measure the Blood engine independently of macOS IPC |

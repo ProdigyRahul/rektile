@@ -21,6 +21,7 @@ struct Fixture {
         }
 
         var windows = (0..<4).map(makeWindow)
+        if CommandLine.arguments.contains("--select-first") { windows[0].makeKeyAndOrderFront(nil) }
         let input = DispatchSource.makeReadSource(fileDescriptor: STDIN_FILENO, queue: .main)
         input.setEventHandler {
             var byte: UInt8 = 0

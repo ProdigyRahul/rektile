@@ -70,6 +70,8 @@ struct Chord: Equatable, Hashable {
 final class Hotkeys {
     private static let signature: UInt32 = 0x524B_544C
     private var handler: EventHandlerRef?
+    // Queued events retain their original Carbon ID across a mode change.
+    private var nextID: UInt32 = 1
     private var registrations: [EventHotKeyRef] = []
     private var actions: [UInt32: Shortcut] = [:]
     var onBinding: ((Shortcut) -> Void)?
@@ -102,13 +104,14 @@ final class Hotkeys {
         guard result == noErr else { return ["Global shortcuts"] }
 
         var conflicts: [String] = []
-        for (index, shortcut) in shortcuts.enumerated() where shortcut.keys != "off" {
+        for shortcut in shortcuts where shortcut.keys != "off" {
             guard let chord = Chord(shortcut.keys, modal: shortcut.mode != "main") else {
                 conflicts.append(shortcut.title)
                 continue
             }
             var ref: EventHotKeyRef?
-            let identifier = EventHotKeyID(signature: Self.signature, id: UInt32(index + 1))
+            let identifier = EventHotKeyID(signature: Self.signature, id: nextID)
+            nextID &+= 1
             let status = RegisterEventHotKey(
                 chord.code, chord.flags, identifier, GetApplicationEventTarget(), 0, &ref)
             if status == noErr, let ref {

@@ -64,6 +64,19 @@ pub fn bench_named_workspace_12(mut b: std.perf.Bencher) -> u64 {
     sum
 }
 
+pub fn bench_follow_12(mut b: std.perf.Bencher) -> u64 {
+    let m = bench_profile(12, false)
+    let sum = 0u64
+    while b.step() {
+        let command = if m.session.current == 1 {
+            "move-node-to-workspace --focus-follows-window 0"
+        } else { "move-node-to-workspace --focus-follows-window 1" }
+        let _ = m.command(command)
+        sum = sum.wrapping_add(m.focused() + m.session.current)
+    }
+    sum
+}
+
 pub fn bench_nested_focus_12(mut b: std.perf.Bencher) -> u64 {
     let m = bench_profile(12, true)
     let sum = 0u64

@@ -373,7 +373,29 @@ priv fn aero_run(mut m: Model, req: Request) -> bool {
     }
 }
 
+/// Digit and letter shortcuts have exact, single-character destinations.
+/// Leave names, quoting, flags and relative targets to the full grammar.
+priv fn direct_workspace(mut m: Model, text: str) -> Option<bool> {
+    if !m.policy.aero || text.len() < 11 { return .None }
+    let end = text.len() - 1
+    let key = text.byte(end)
+    if !((key >= 48 && key <= 57) || (key >= 65 && key <= 90) || (key >= 97 && key <= 122)) { return .None }
+    let verb = text[0..end]
+    let follow = verb == "move-node-to-workspace --focus-follows-window "
+    if !follow && verb != "workspace " && verb != "move-node-to-workspace " { return .None }
+    let .Some(page) = m.page_number(text[end..text.len()]) else { return .Some(false) }
+    if verb == "workspace " {
+        m.activate(page)
+    } else {
+        let selected = m.focused()
+        if !stage_transfer(mut m, selected, page, follow) { return .Some(false) }
+    }
+    m.arrange()
+    .Some(true)
+}
+
 pub fn Model.command(mut m: Model, text: str) -> bool {
+    if direct_workspace(mut m, text) is .Some(ok) { return ok }
     if text == "refresh-layout" { m.arrange(); return true }
     let .Some(req) = request_of(text) else { return false }
     let is_layout = req.verb == "layout" && req.args.len() == 1 && req.args[0] != "accordion"

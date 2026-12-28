@@ -130,8 +130,12 @@ extension AXUIElement {
     }
 
     func raise() -> Bool {
-        _ = setFlag(kAXMainAttribute, true)
-        return AXUIElementPerformAction(self, kAXRaiseAction as CFString) == .success
+        // AppKit normally makes the raised window main in one action.
+        // Some applications require setting AXMain explicitly as well.
+        let raised = AXUIElementPerformAction(self, kAXRaiseAction as CFString) == .success
+        if raised && flag(kAXMainAttribute) { return true }
+        let main = setFlag(kAXMainAttribute, true)
+        return raised || (main && AXUIElementPerformAction(self, kAXRaiseAction as CFString) == .success)
     }
 }
 

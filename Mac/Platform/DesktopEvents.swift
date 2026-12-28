@@ -3,7 +3,11 @@ import ApplicationServices
 
 @MainActor
 final class DesktopEvents: NSObject {
-    enum Reason { case focus, structure, frame, screens, periodic }
+    enum Reason: Equatable {
+        case focus
+        case activation(pid_t)
+        case structure, frame, screens, periodic
+    }
 
     private var observers: [pid_t: AXObserver] = [:]
     private var timer: Timer?
@@ -14,7 +18,7 @@ final class DesktopEvents: NSObject {
         stop()
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(
-            self, selector: #selector(activation), name: NSWorkspace.didActivateApplicationNotification,
+            self, selector: #selector(activation(_:)), name: NSWorkspace.didActivateApplicationNotification,
             object: nil)
         workspace.addObserver(
             self, selector: #selector(hidden(_:)), name: NSWorkspace.didHideApplicationNotification, object: nil
@@ -96,7 +100,14 @@ final class DesktopEvents: NSObject {
         change?(.structure)
     }
 
-    @objc private func activation() { change?(.focus) }
+    @objc private func activation(_ notification: Notification) {
+        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        else {
+            change?(.focus)
+            return
+        }
+        change?(.activation(app.processIdentifier))
+    }
     @objc private func structure() { change?(.structure) }
     @objc private func screens() { change?(.screens) }
     @objc private func periodic() { change?(.periodic) }

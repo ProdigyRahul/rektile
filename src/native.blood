@@ -53,6 +53,31 @@ pub fn parse_native(input: [u8], mut out: NativeAction) -> bool {
     true
 }
 
+/// Transferring the implicit selection needs a fresh system focus check.
+/// An explicit ID continues to address that ID even if another app is active.
+@export("rt_implicit_move")
+pub fn implicit_window_move(input: [u8]) -> bool {
+    if input.len() > 4096 { return false }
+    let text = std.text.from_utf8_slice(input) ?? ""
+    let .Some(r) = request_of(text) else { return false }
+    if r.window != 0 { return false }
+    match r.verb {
+        "send" | "follow" | "move" | "move-node-to-workspace" | "move-node-to-monitor" | "move-app-to-workspace" => true
+        _ => false
+    }
+}
+
+test "only implicit transfers request a native focus check" {
+    for text in ["send 2", "follow 1", "move left", "move-node-to-workspace --focus-follows-window 0",
+        "move-app-to-workspace 3", "move-node-to-monitor --wrap-around left"] {
+        assert implicit_window_move(std.bytes.of_str(text))
+    }
+    for text in ["workspace 1", "focus left", "move-node-to-workspace --window-id 8 1", "move-workspace-to-monitor next",
+        "move-node-to-monitor --window-id 12 next", "move-app-to-workspace --window-id 2 0"] {
+        assert !implicit_window_move(std.bytes.of_str(text))
+    }
+}
+
 test "native commands only affect explicit, unambiguous targets" {
     assert native_action("close --window-id 32 --quit-if-last-window") ==
         .Some(NativeAction { window: 32, quit_last: true })

@@ -2,7 +2,7 @@
 
 Select **Shortcuts → Keymap → My AeroSpace config** to read an existing TOML file. **AeroSpace defaults** loads the [stock v0.23.0-Beta keymap](https://github.com/nikitabobko/AeroSpace/blob/v0.23.0-Beta/docs/config-examples/default-config.toml). Both profiles use the Blood tree engine. The controls work on sample windows in preview. In live mode, macOS can reserve keys and the app flags registration failures.
 
-Raktile looks for `~/.aerospace.toml` and `$XDG_CONFIG_HOME/aerospace/aerospace.toml` (normally `~/.config/aerospace/aerospace.toml`). Exactly one source must exist. The importer leaves it intact. The profile choice lives separately in `~/.config/raktile/profile.json`. Use `raktile check-aerospace PATH` for an offline count and import warnings. Review `raktile list-bindings --mode main` for the active assignments. A custom file owns the complete keymap, including missing or intentionally unbound keys.
+Raktile looks for `~/.aerospace.toml` and `$XDG_CONFIG_HOME/aerospace/aerospace.toml` (normally `~/.config/aerospace/aerospace.toml`). Exactly one source must exist. The importer leaves it intact. The profile choice lives separately in `~/.config/raktile/profile.json`. Use `raktile check-aerospace PATH` for an offline count and import warnings. Review `raktile list-bindings --mode main` for the active assignments. A custom file owns the complete keymap, including missing or intentionally unbound keys. For the three-mode profile with Command and digits, see the [workspace navigation reference](Navigation.md).
 
 ## Common workflows
 

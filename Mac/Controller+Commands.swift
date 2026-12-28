@@ -163,17 +163,22 @@ extension Controller {
             }
             try moveMouse(position, failIfUnchanged: words.contains("--fail-if-noop"))
         case "enable":
-            guard words.count > 1, ["on", "off", "toggle"].contains(words[1]) else {
-                throw EngineError.invalidCommand
-            }
-            let next = words[1] == "toggle" ? !isLive : words[1] == "on"
-            if isLive == next {
+            let wait = words.contains("--wait")
+            guard words.count > 1, ["on", "off", "toggle"].contains(words[1]),
+                !wait || words[1] == "on",
+                words.dropFirst(2).allSatisfy({ $0 == "--wait" || $0 == "--fail-if-noop" })
+            else { throw EngineError.invalidCommand }
+            let pending = mode == .waiting
+            let next = words[1] == "toggle" ? !(isLive || pending) : words[1] == "on"
+            if !next && pending {
+                cancelWaiting()
+            } else if isLive == next || (pending && wait && !permissionGranted) {
                 if words.contains("--fail-if-noop") { throw EngineError.unavailable }
             } else if next {
-                guard permissionGranted, persistent, !busy, !hasCompetitor else {
+                guard persistent, !busy, !hasCompetitor, !unreadableSettings, wait || permissionGranted else {
                     throw EngineError.unavailable
                 }
-                start()
+                start(prompt: false)
             } else {
                 pause()
             }

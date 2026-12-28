@@ -5,6 +5,29 @@ import Testing
 
 @MainActor
 struct ControllerTests {
+    @Test func waitingForAccessIsSessionOnlyAndCancelable() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = SettingsStore(directory: directory)
+        let isolated = DesktopSource(
+            displays: { [] }, applications: { [] }, frontmost: { nil }, activate: { _ in })
+        let app = try Controller(store: store, support: directory, desktop: isolated)
+        for action in ["enable off", "enable toggle"] {
+            app.waitForPermission()
+            #expect(app.mode == .waiting && app.isPreview && app.permissionTask != nil)
+            let waiting = try Controller(store: store, support: directory, desktop: isolated)
+            #expect(waiting.mode == .preview && waiting.permissionTask == nil)
+            try app.dispatch(action, activate: false)
+            #expect(app.mode == .preview && app.permissionTask == nil && !app.isLive)
+        }
+        for action in ["enable off --wait", "enable toggle --wait", "enable on --unknown"] {
+            #expect(throws: EngineError.invalidCommand) { try app.dispatch(action, activate: false) }
+        }
+        let preview = try Controller(persistent: false, desktop: isolated)
+        #expect(throws: EngineError.unavailable) { try preview.dispatch("enable on --wait", activate: false) }
+        #expect(preview.mode == .preview && preview.permissionTask == nil)
+    }
+
     @Test func previewTracksEditsWithoutRealWindows() throws {
         let app = try Controller(persistent: false)
         #expect(app.mode == .preview)

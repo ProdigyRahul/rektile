@@ -39,6 +39,26 @@ struct ProfileTests {
         #expect(manager.engine.pages.count == 9)
     }
 
+    @Test func dynamicDestinationsCommitOnlyAfterAValidMove() throws {
+        let app = try Controller(persistent: false)
+        try app.selectProfile(.aerospace)
+        let original = app.engine.names
+        let selected = app.engine.selected
+        #expect(throws: EngineError.unavailable) {
+            try app.engine.execute("move-node-to-workspace --window-id 123456 -- Scratch desk")
+        }
+        #expect(app.engine.names == original)
+        #expect(app.engine.selected == selected)
+        try app.engine.execute("move-node-to-workspace --focus-follows-window -- Scratch desk")
+        #expect(app.engine.names == original + ["Scratch desk"])
+        #expect(app.workspaceKey == "Scratch desk" && app.engine.selected == selected)
+        try app.engine.execute("workspace -- next")
+        #expect(app.workspaceKey == "next")
+        try app.engine.execute("workspace -- Scratch desk")
+        #expect(app.engine.names == original + ["Scratch desk", "next"])
+        #expect(app.engine.selected == selected)
+    }
+
     @Test func namedProfilesSurviveReloadWithoutReplacingRaktileSettings() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -141,6 +141,14 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
 }
 
 pub fn Model.transfer(mut m: Model, id: u64, page: u64, follow: bool) -> bool {
+    if !stage_transfer(mut m, id, page, follow) { return false }
+    m.repair()
+    true
+}
+
+/// Callers that immediately arrange all workspaces can defer election of
+/// the source's replacement window to that pass.
+priv fn stage_transfer(mut m: Model, id: u64, page: u64, follow: bool) -> bool {
     let .Some(i) = m.index(id) else { return false }
     if !m.has_page(page) || m.clients[i].sleeping { return false }
     if m.clients[i].page == page { return true }
@@ -151,8 +159,7 @@ pub fn Model.transfer(mut m: Model, id: u64, page: u64, follow: bool) -> bool {
         m.desks[page - 1].focused = id
         m.desks[page - 1].zoomed = 0
     }
-    if follow { m.activate(page) }
-    m.repair()
+    if follow { let _ = m.focus(id) }
     true
 }
 
