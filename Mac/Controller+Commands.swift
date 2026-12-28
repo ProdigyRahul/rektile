@@ -189,7 +189,11 @@ extension Controller {
             try OutputVolume.perform(adjustment)
         case "quit-server":
             guard persistent else { throw EngineError.unavailable }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { NSApp.terminate(nil) }
+            // AppKit runs a nested loop for terminateLater. Enter it from
+            // a run-loop timer so the main queue can finish restoration.
+            Timer.scheduledTimer(withTimeInterval: 0.12, repeats: false) { _ in
+                MainActor.assumeIsolated { NSApp.terminate(nil) }
+            }
         default: return false
         }
         return true

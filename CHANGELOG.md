@@ -1,5 +1,10 @@
 # Changes
 
+## 0.4.8 · 28 December 2026
+
+- Prefer a visible menu bar slot on notched displays while respecting a position you have already saved.
+- Let the main queue finish restoring windows when you use `quit-server`.
+
 ## 0.4.7 · 28 December 2026
 
 - Rename the app, CLI, package, settings directory and URL scheme to Rektile. The new app identifier requires a fresh Accessibility approval.

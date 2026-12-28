@@ -2,7 +2,14 @@ import AppKit
 
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
-    private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let status: NSStatusItem
+
+    /// AppKit's saved position wins. On a crowded notched display the
+    /// default leftmost slot can land underneath the camera housing.
+    static func registerInitialPosition(rightWidth: CGFloat?, defaults: UserDefaults) {
+        guard let rightWidth, rightWidth >= 200 else { return }
+        defaults.register(defaults: ["NSStatusItem Preferred Position Item-0": min(310, rightWidth / 2)])
+    }
     private let manager: Controller
     private let menu = NSMenu()
     private var displayedTitle: String?
@@ -10,6 +17,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     init(manager: Controller) {
         self.manager = manager
+        Self.registerInitialPosition(
+            rightWidth: NSScreen.screens.first?.auxiliaryTopRightArea?.width, defaults: .standard)
+        status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
         let mark = NSImage(size: NSSize(width: 17, height: 16), flipped: false) { _ in
             NSColor.black.setFill()

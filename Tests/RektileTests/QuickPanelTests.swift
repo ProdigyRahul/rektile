@@ -79,6 +79,21 @@ func routeLocalHotkey(_ token: UInt32) throws -> OSStatus {
 }
 
 extension QuickPanelTests {
+    @Test func statusItemPositionRespectsUserChoice() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "NSStatusItem Preferred Position Item-0"
+        let original = defaults.double(forKey: key)
+        StatusMenu.registerInitialPosition(rightWidth: nil, defaults: defaults)
+        #expect(defaults.double(forKey: key) == original)
+        StatusMenu.registerInitialPosition(rightWidth: 772, defaults: defaults)
+        #expect(defaults.double(forKey: key) == 310)
+        defaults.set(150.0, forKey: key)
+        StatusMenu.registerInitialPosition(rightWidth: 500, defaults: defaults)
+        #expect(defaults.double(forKey: key) == 150)
+    }
+
     @Test func registeredCarbonEventRoutesOnlyToTheMatchingAction() throws {
         _ = NSApplication.shared
         let hotkeys = Hotkeys()
