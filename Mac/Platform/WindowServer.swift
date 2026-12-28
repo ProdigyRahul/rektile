@@ -1,0 +1,258 @@
+import ApplicationServices
+import Foundation
+
+/// AX objects never leave this actor. A slow target app cannot block
+/// rendering, keyboard shortcuts or the menu bar.
+actor WindowServer {
+    private final class Tracked {
+        let id: UInt64
+        let owner: ApplicationInfo
+        let element: AXUIElement
+        let original: CGRect
+        var last: WindowSnapshot
+        var parked: ParkedFrame?
+        var requested: CGRect?
+        var adjusted: CGRect?
+
+        init(id: UInt64, app: ApplicationInfo, element: AXUIElement, snapshot: WindowSnapshot) {
+            self.id = id
+            self.owner = app
+            self.element = element
+            self.original = snapshot.rect
+            self.last = snapshot
+        }
+
+        func restore() -> Bool {
+            guard var current = element.snapshot() else { return false }
+            if parked?.minimized == true && current.minimized {
+                guard element.setFlag(kAXMinimizedAttribute, false) else { return false }
+                current = element.snapshot() ?? current
+            }
+            guard !current.fullscreen else { return parked == nil }
+            let result = element.place(original, from: current.rect)
+            if result { parked = nil }
+            return result
+        }
+
+        func record(at point: CGPoint) -> ParkedFrame {
+            ParkedFrame(
+                pid: owner.pid, launched: owner.launched, bundleID: owner.bundleID,
+                original: original, parked: CGRect(origin: point, size: last.rect.size), minimized: false)
+        }
+    }
+
+    private var entries: [UInt64: Tracked] = [:]
+    private var nextID: UInt64 = 1
+    private let journal: RecoveryJournal
+    private var pendingRecovery: [ParkedFrame]
+
+    init(journal: RecoveryJournal) {
+        self.journal = journal
+        self.pendingRecovery = journal.read()
+    }
+
+    private func recover(_ app: ApplicationInfo, _ window: AXUIElement, _ snapshot: WindowSnapshot)
+        -> WindowSnapshot
+    {
+        guard let i = pendingRecovery.firstIndex(where: { $0.matches(app, snapshot) }) else { return snapshot }
+        let marker = pendingRecovery[i]
+        if marker.minimized && !window.setFlag(kAXMinimizedAttribute, false) { return snapshot }
+        if window.place(marker.original, from: snapshot.rect) {
+            pendingRecovery.remove(at: i)
+            return window.snapshot() ?? snapshot
+        }
+        return snapshot
+    }
+
+    private func persist() throws {
+        let frames =
+            pendingRecovery
+            + entries.values.compactMap(\.parked).sorted { a, b in
+                if a.pid == b.pid { return a.original.minX < b.original.minX }
+                return a.pid < b.pid
+            }
+        try journal.save(frames)
+    }
+
+    private func append(
+        _ entry: Tracked, sleeping: Bool, rule: AppRule?, inventory: inout Inventory
+    ) {
+        let owner = entry.owner
+        // Never feed a parked corner back as a floating window's home.
+        let rect = entry.parked == nil ? entry.last.rect : entry.original
+        inventory.seen.append(
+            ObservedWindow(
+                id: entry.id, frame: Frame(rect), route: UInt64(clamping: rule?.workspace ?? 0),
+                floating: rule?.behavior == .float, sleeping: sleeping))
+        inventory.labels[entry.id] = WindowLabel(
+            id: entry.id, name: owner.name, bundleID: owner.bundleID, pid: owner.pid)
+    }
+
+    func scan(apps: [ApplicationInfo], frontmost: pid_t?, rules: [AppRule]) -> Inventory {
+        var inventory = Inventory()
+        var retained: [UInt64: Tracked] = [:]
+        let recovering = !pendingRecovery.isEmpty
+        pendingRecovery.removeAll { marker in
+            !apps.contains { $0.pid == marker.pid && $0.launched == marker.launched }
+        }
+        for app in apps {
+            let rule = rules.first { $0.bundleID == app.bundleID }
+            let old = entries.values.filter { $0.owner.pid == app.pid && $0.owner.launched == app.launched }
+            if rule?.behavior == .ignore {
+                for entry in old { _ = entry.restore() }
+                continue
+            }
+            let application = AXUIElement.application(app.pid)
+            // A transient timeout is not evidence that all windows closed.
+            guard !app.hidden, let windows = application.windows else {
+                for entry in old {
+                    retained[entry.id] = entry
+                    append(entry, sleeping: true, rule: rule, inventory: &inventory)
+                }
+                continue
+            }
+            let focused = frontmost == app.pid ? application.focusedWindow : nil
+            for window in windows {
+                AXUIElementSetMessagingTimeout(window, 0.12)
+                let previous = old.first { CFEqual($0.element, window) }
+                guard var state = window.snapshot() else {
+                    if let entry = previous {
+                        retained[entry.id] = entry
+                        append(entry, sleeping: true, rule: rule, inventory: &inventory)
+                    }
+                    continue
+                }
+                if !pendingRecovery.isEmpty { state = recover(app, window, state) }
+                let entry: Tracked
+                if let previous {
+                    entry = previous
+                    entry.last = state
+                } else {
+                    guard !state.minimized, !state.fullscreen, state.rect.width >= 120, state.rect.height >= 70,
+                        window.movableWindow
+                    else { continue }
+                    entry = Tracked(id: nextID, app: app, element: window, snapshot: state)
+                    nextID += 1
+                }
+                let dormant = state.fullscreen || (state.minimized && entry.parked?.minimized != true)
+                retained[entry.id] = entry
+                append(entry, sleeping: dormant, rule: rule, inventory: &inventory)
+                if !dormant, let focused, CFEqual(focused, window) { inventory.active = entry.id }
+            }
+        }
+        let lostParked = entries.values.contains { $0.parked != nil && retained[$0.id] == nil }
+        entries = retained
+        if recovering || lostParked { try? persist() }
+        return inventory
+    }
+
+    private func hide(_ entry: Tracked, corner: CGPoint, displays: [Display]) -> Bool {
+        let element = entry.element
+        if let marker = entry.parked {
+            if marker.minimized && entry.last.minimized { return true }
+            if !marker.minimized && entry.last.rect.approximatelyEquals(marker.parked)
+                && abs(marker.parked.minX - corner.x) < 8
+            {
+                return true
+            }
+        }
+        entry.requested = nil
+        entry.adjusted = nil
+        var marker = entry.record(at: corner)
+        let moved = element.position(corner)
+        let snapshot = element.snapshot() ?? entry.last
+        entry.last = snapshot
+        marker.parked = snapshot.rect
+        // Some apps or screen configurations clamp off-screen positions.
+        // Minimize only that window, and remember that we own the change.
+        let exposed = displays.contains {
+            let part = $0.bounds.intersection(snapshot.rect)
+            return !part.isNull && part.width > 8 && part.height > 8
+        }
+        if !moved || exposed {
+            marker.minimized = element.setFlag(kAXMinimizedAttribute, true)
+            if !marker.minimized {
+                entry.parked = marker
+                return false
+            }
+        }
+        entry.parked = marker
+        return true
+    }
+
+    private func show(_ entry: Tracked, at frame: CGRect) -> Bool {
+        let element = entry.element
+        if entry.parked?.minimized == true && element.flag(kAXMinimizedAttribute) {
+            guard element.setFlag(kAXMinimizedAttribute, false) else { return false }
+        }
+        let current = entry.last.rect
+        if entry.parked == nil, entry.requested == frame, let adjusted = entry.adjusted,
+            adjusted.approximatelyEquals(current)
+        {
+            return true
+        }
+        guard element.place(frame, from: current) else { return false }
+        entry.parked = nil
+        if !current.approximatelyEquals(frame) {
+            let result = element.snapshot() ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)
+            entry.last = result
+            entry.requested = frame
+            entry.adjusted = result.rect
+        }
+        return true
+    }
+
+    struct Report: Sendable {
+        var refused: Set<String> = []
+        var recoveryError = false
+        var focusPID: pid_t?
+    }
+
+    func apply(_ model: Engine, displays: [Display], focus: Bool) -> Report {
+        var report = Report()
+        guard let edge = displays.max(by: { $0.bounds.maxX < $1.bounds.maxX }) else { return report }
+        let corner = CGPoint(x: edge.bounds.maxX - 1, y: edge.bounds.maxY - 1)
+        let visible = model.visiblePages
+        let active = model.tiles.filter { !$0.sleeping }
+        let hidden = active.filter { !visible.contains($0.page) }
+        let parkedBefore = entries.values.compactMap(\.parked)
+        let newMarkers = hidden.compactMap { tile -> ParkedFrame? in
+            guard let entry = entries[tile.id], entry.parked == nil else { return nil }
+            return entry.record(at: corner)
+        }
+        if !newMarkers.isEmpty {
+            // Preflight durable recovery before making any window inaccessible.
+            do { try journal.save(pendingRecovery + parkedBefore + newMarkers) } catch {
+                report.recoveryError = true
+                return report
+            }
+        }
+        for tile in hidden {
+            guard let entry = entries[tile.id] else { continue }
+            if !hide(entry, corner: corner, displays: displays) { report.refused.insert(entry.owner.name) }
+        }
+        for tile in active where visible.contains(tile.page) {
+            guard let entry = entries[tile.id] else { continue }
+            if !show(entry, at: tile.frame.rect) { report.refused.insert(entry.owner.name) }
+        }
+        if !newMarkers.isEmpty || parkedBefore != entries.values.compactMap(\.parked) {
+            do { try persist() } catch { report.recoveryError = true }
+        }
+        if focus, let entry = entries[model.selected], entry.parked == nil {
+            report.focusPID = entry.owner.pid
+            if !entry.element.raise() { report.refused.insert(entry.owner.name) }
+        }
+        return report
+    }
+
+    @discardableResult func restore() -> Set<String> {
+        var refused: Set<String> = []
+        for entry in entries.values {
+            if !entry.restore() { refused.insert(entry.owner.name) }
+        }
+        try? persist()
+        entries.removeAll()
+        pendingRecovery = journal.read()
+        return refused
+    }
+}

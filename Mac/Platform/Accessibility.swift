@@ -1,0 +1,121 @@
+import AppKit
+@preconcurrency import ApplicationServices
+
+enum Accessibility {
+    static var trusted: Bool { AXIsProcessTrusted() }
+
+    @MainActor static func request() {
+        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        let _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+    }
+
+    @MainActor static func openSettings() {
+        if let url = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        {
+            NSWorkspace.shared.open(url)
+        }
+    }
+}
+
+extension AXUIElement {
+    static func application(_ pid: pid_t) -> AXUIElement {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.12)
+        return app
+    }
+
+    func attribute(_ key: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(self, key as CFString, &value) == .success else { return nil }
+        return value
+    }
+
+    func settable(_ key: String) -> Bool {
+        var result = DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(self, key as CFString, &result) == .success && result.boolValue
+    }
+
+    func flag(_ key: String) -> Bool {
+        attribute(key) as? Bool ?? false
+    }
+
+    func setFlag(_ key: String, _ value: Bool) -> Bool {
+        AXUIElementSetAttributeValue(self, key as CFString, value ? kCFBooleanTrue : kCFBooleanFalse)
+            == .success
+    }
+
+    var windows: [AXUIElement]? { attribute(kAXWindowsAttribute) as? [AXUIElement] }
+
+    var focusedWindow: AXUIElement? {
+        guard let value = attribute(kAXFocusedWindowAttribute), CFGetTypeID(value) == AXUIElementGetTypeID()
+        else {
+            return nil
+        }
+        return (value as! AXUIElement)
+    }
+
+    var movableWindow: Bool {
+        let role = attribute(kAXRoleAttribute) as? String
+        let subrole = attribute(kAXSubroleAttribute) as? String
+        return role == kAXWindowRole && (subrole == kAXStandardWindowSubrole || subrole == nil)
+            && !flag(kAXModalAttribute) && settable(kAXPositionAttribute) && settable(kAXSizeAttribute)
+    }
+
+    /// Get bounds and state in one IPC round trip. AX can return per-field
+    /// error objects, so check value types before unpacking either pointer.
+    func snapshot() -> WindowSnapshot? {
+        let keys = [kAXPositionAttribute, kAXSizeAttribute, kAXMinimizedAttribute, "AXFullScreen"]
+        var values: CFArray?
+        guard AXUIElementCopyMultipleAttributeValues(self, keys as CFArray, [], &values) == .success,
+            let values = values as? [AnyObject], values.count == keys.count,
+            CFGetTypeID(values[0]) == AXValueGetTypeID(), CFGetTypeID(values[1]) == AXValueGetTypeID()
+        else { return nil }
+        var point = CGPoint.zero
+        var size = CGSize.zero
+        guard AXValueGetValue(values[0] as! AXValue, .cgPoint, &point),
+            AXValueGetValue(values[1] as! AXValue, .cgSize, &size),
+            point.x.isFinite, point.y.isFinite, abs(point.x) < 1_000_000, abs(point.y) < 1_000_000,
+            (1...1_000_000).contains(size.width), (1...1_000_000).contains(size.height)
+        else { return nil }
+        return WindowSnapshot(
+            rect: CGRect(origin: point, size: size),
+            minimized: values[2] as? Bool ?? false, fullscreen: values[3] as? Bool ?? false)
+    }
+
+    @discardableResult func position(_ point: CGPoint) -> Bool {
+        var value = point
+        guard let p = AXValueCreate(.cgPoint, &value) else { return false }
+        return AXUIElementSetAttributeValue(self, kAXPositionAttribute as CFString, p) == .success
+    }
+
+    @discardableResult private func resize(_ size: CGSize) -> Bool {
+        var value = size
+        guard let s = AXValueCreate(.cgSize, &value) else { return false }
+        return AXUIElementSetAttributeValue(self, kAXSizeAttribute as CFString, s) == .success
+    }
+
+    /// Shrink before moving across a screen edge, then request the final
+    /// size on the destination screen. Some apps clamp to their own minimum.
+    @discardableResult func place(_ target: CGRect, from actual: CGRect) -> Bool {
+        if target.approximatelyEquals(actual) { return true }
+        let changingSize = abs(actual.width - target.width) > 1 || abs(actual.height - target.height) > 1
+        if changingSize && (actual.width > target.width || actual.height > target.height) {
+            resize(CGSize(width: min(actual.width, target.width), height: min(actual.height, target.height)))
+        }
+        let moved = position(target.origin)
+        let sized = !changingSize || resize(target.size)
+        return moved && sized
+    }
+
+    func raise() -> Bool {
+        _ = setFlag(kAXMainAttribute, true)
+        return AXUIElementPerformAction(self, kAXRaiseAction as CFString) == .success
+    }
+}
+
+struct WindowSnapshot: Sendable {
+    let rect: CGRect
+    let minimized: Bool
+    let fullscreen: Bool
+}

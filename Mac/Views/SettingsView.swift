@@ -1,0 +1,216 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SettingsView: View {
+    @Bindable var controller: Controller
+    @State private var filter = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            HStack {
+                Text("Settings").font(.system(size: 23, weight: .semibold))
+                Spacer()
+                Button("Done") { controller.section = .workspace }
+                    .buttonStyle(PrimaryButton()).keyboardShortcut(.cancelAction)
+            }.frame(height: 34)
+            HStack(spacing: 5) {
+                tab("Shortcuts", .shortcuts)
+                tab("App rules", .rules)
+                tab("General", .general)
+                Spacer()
+                if controller.settingsTab == .shortcuts {
+                    HStack(spacing: 7) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(Ink.muted)
+                        TextField("Search shortcuts", text: $filter).textFieldStyle(.plain)
+                        if !filter.isEmpty {
+                            SymbolButton(symbol: "xmark.circle.fill", title: "Clear search", size: 20) {
+                                filter = ""
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 10).frame(width: 210, height: 30)
+                    .background(Ink.input, in: RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            Group {
+                switch controller.settingsTab {
+                case .shortcuts: ShortcutList(controller: controller, search: filter)
+                case .rules: Rules(controller: controller)
+                case .general: General(controller: controller)
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .onDisappear { if controller.recording != nil { controller.record(nil) } }
+    }
+
+    private func tab(_ title: String, _ tab: Controller.SettingsTab) -> some View {
+        let selected = controller.settingsTab == tab
+        return Button {
+            controller.record(nil)
+            controller.settingsTab = tab
+        } label: {
+            Text(title).font(.system(size: 13, weight: .medium))
+                .foregroundStyle(selected ? Ink.text : Ink.muted)
+                .padding(.horizontal, 12).frame(height: 30)
+        }
+        .buttonStyle(QuietButton(selected: selected))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct General: View {
+    let controller: Controller
+    @AppStorage("autoResume") private var autoResume = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Startup").sectionTitle()
+            option(
+                "Open Raktile at login",
+                Binding(
+                    get: { controller.startsAtLogin }, set: { controller.setLogin($0) }))
+            option("Start tiling automatically on launch", $autoResume)
+            Hairline()
+            Text("Windows").sectionTitle()
+            option(
+                "Remove margins around a single tile",
+                Binding(
+                    get: { controller.config.smart }, set: { controller.perform($0 ? "smart on" : "smart off") }
+                ))
+            HStack {
+                Label("Accessibility", systemImage: "accessibility")
+                Spacer()
+                Text(controller.permissionGranted ? "Allowed" : "Required for tiling").foregroundStyle(
+                    Ink.muted)
+                Button("Open Settings") { Accessibility.openSettings() }
+            }
+            Hairline()
+            HStack {
+                Text("Configuration").sectionTitle()
+                Spacer()
+                Button("Show in Finder") { controller.revealConfig() }
+                Button("Reload") {
+                    if controller.perform("reload") { controller.notify("Settings reloaded.") }
+                }
+            }
+            Text("~/.config/raktile/config.json").textSelection(.enabled).foregroundStyle(Ink.muted)
+        }
+        .disabled(controller.lockedPreview)
+        .toggleStyle(.switch).controlSize(.small)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func option(_ title: String, _ enabled: Binding<Bool>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Toggle(title, isOn: enabled).labelsHidden()
+        }
+    }
+}
+
+private struct Rules: View {
+    let controller: Controller
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Choose how new windows open.").foregroundStyle(Ink.muted)
+                Spacer()
+                Button {
+                    add()
+                } label: {
+                    Label("Add app", systemImage: "plus")
+                }
+            }
+            Hairline()
+            if controller.config.rules.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "macwindow.on.rectangle").font(.system(size: 30)).foregroundStyle(
+                        Ink.muted)
+                    Text("All apps follow the current layout").sectionTitle()
+                    Button("Choose an app") { add() }.buttonStyle(PrimaryButton())
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(controller.config.rules) { rule in
+                            RuleRow(controller: controller, rule: rule)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func add() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Add app"
+        guard panel.runModal() == .OK, let url = panel.url, let bundle = Bundle(url: url)?.bundleIdentifier
+        else { return }
+        do {
+            try controller.editSettings { $0.rules.append(.init(bundleID: bundle, behavior: .tile)) }
+        } catch { controller.notify(error.localizedDescription) }
+    }
+}
+
+private struct RuleRow: View {
+    let controller: Controller
+    let rule: AppRule
+
+    private var name: String {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: rule.bundleID)?.deletingPathExtension()
+            .lastPathComponent ?? rule.bundleID
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ApplicationIcon(label: WindowLabel(id: 0, name: name, bundleID: rule.bundleID, pid: 0), size: 30)
+            Text(name).lineLimit(1).help(rule.bundleID)
+            Spacer()
+            Picker(
+                "Behavior",
+                selection: Binding(
+                    get: { rule.behavior },
+                    set: { behavior in
+                        update { item in
+                            item.behavior = behavior
+                            if behavior == .ignore { item.workspace = nil }
+                        }
+                    })
+            ) {
+                ForEach(AppRule.Behavior.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+            }.labelsHidden().frame(width: 105)
+            Picker(
+                "Workspace",
+                selection: Binding(
+                    get: { rule.workspace ?? 0 },
+                    set: { number in
+                        update { $0.workspace = number == 0 ? nil : number }
+                    })
+            ) {
+                Text("Current workspace").tag(0)
+                ForEach(1...9, id: \.self) { Text(controller.config.name(for: UInt64($0))).tag($0) }
+            }.labelsHidden().frame(width: 178).disabled(rule.behavior == .ignore)
+            SymbolButton(symbol: "trash", title: "Remove rule") {
+                do { try controller.editSettings { $0.rules.removeAll { $0.id == rule.id } } } catch {
+                    controller.notify(error.localizedDescription)
+                }
+            }
+        }.frame(height: 42)
+    }
+
+    private func update(_ edit: (inout AppRule) -> Void) {
+        do {
+            try controller.editSettings { config in
+                if let index = config.rules.firstIndex(where: { $0.id == rule.id }) {
+                    edit(&config.rules[index])
+                }
+            }
+        } catch { controller.notify(error.localizedDescription) }
+    }
+}

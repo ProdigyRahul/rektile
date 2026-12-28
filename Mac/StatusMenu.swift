@@ -1,0 +1,112 @@
+import AppKit
+
+@MainActor
+final class StatusMenu: NSObject, NSMenuDelegate {
+    private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let manager: Controller
+    private let menu = NSMenu()
+
+    init(manager: Controller) {
+        self.manager = manager
+        super.init()
+        let mark = NSImage(size: NSSize(width: 17, height: 16), flipped: false) { _ in
+            NSColor.black.setFill()
+            for rect in [
+                NSRect(x: 0, y: 1, width: 8, height: 14),
+                NSRect(x: 10, y: 1, width: 7, height: 6),
+                NSRect(x: 10, y: 9, width: 7, height: 6),
+            ] { NSBezierPath(roundedRect: rect, xRadius: 1.5, yRadius: 1.5).fill() }
+            return true
+        }
+        mark.isTemplate = true
+        status.button?.image = mark
+        status.button?.imagePosition = .imageLeading
+        menu.delegate = self
+        status.menu = menu
+        refresh()
+    }
+
+    func refresh() {
+        status.button?.title = manager.isLive ? " \(manager.engine.page)" : ""
+        status.button?.toolTip = manager.isLive ? "Raktile • \(manager.windowName)" : "Raktile"
+        status.button?.setAccessibilityLabel("Raktile")
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        item("Show Raktile", "show", symbol: "macwindow", in: menu)
+        if manager.isLive {
+            item("Pause and restore windows", "pause", symbol: "pause", in: menu)
+        } else if manager.persistent {
+            item(manager.mode == .paused ? "Resume tiling" : "Start tiling", "start", symbol: "play", in: menu)
+        }
+        menu.addItem(.separator())
+        let desks = NSMenu()
+        for page: UInt64 in 1...9 {
+            item(
+                manager.config.name(for: page), "workspace \(page)", checked: page == manager.engine.page,
+                in: desks)
+        }
+        submenu(manager.windowName, symbol: "rectangle.3.group", items: desks, in: menu)
+        let layouts = NSMenu()
+        for layout in Arrangement.allCases {
+            item(
+                layout.title, "layout \(layout.name)", checked: manager.engine.arrangement == layout,
+                in: layouts)
+        }
+        submenu("Layout", symbol: "rectangle.split.2x1", items: layouts, in: menu)
+        if manager.engine.selected != 0 {
+            item(
+                manager.engine.selectedTile?.floating == true ? "Tile window" : "Float window",
+                "float", symbol: "square.on.square", in: menu)
+            item(
+                manager.engine.workspace.zoomed == 0 ? "Zoom window" : "Restore size",
+                "zoom", symbol: "arrow.up.left.and.arrow.down.right", in: menu)
+        }
+        if manager.history.canUndo { item("Undo", "undo", symbol: "arrow.uturn.backward", in: menu) }
+        menu.addItem(.separator())
+        item("Shortcuts…", "shortcuts", symbol: "keyboard", in: menu)
+        item("Settings…", "settings", symbol: "gearshape", in: menu)
+        menu.addItem(.separator())
+        menu.addItem(
+            withTitle: "Quit Raktile", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    }
+
+    private func submenu(_ title: String, symbol: String, items: NSMenu, in menu: NSMenu) {
+        let entry = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+        entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        entry.submenu = items
+    }
+
+    private func item(
+        _ title: String, _ command: String, symbol: String? = nil, checked: Bool = false, in menu: NSMenu
+    ) {
+        let entry = menu.addItem(withTitle: title, action: #selector(choose(_:)), keyEquivalent: "")
+        entry.target = self
+        entry.representedObject = command
+        if let symbol { entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
+        entry.state = checked ? .on : .off
+    }
+
+    @objc private func choose(_ sender: NSMenuItem) {
+        guard let action = sender.representedObject as? String else { return }
+        switch action {
+        case "settings", "shortcuts":
+            manager.openSettings(action == "settings" ? .general : .shortcuts)
+            manager.onShow?()
+        case "start":
+            if !manager.hasCompetitor && manager.permissionGranted {
+                manager.start()
+            } else {
+                manager.section = .workspace
+                manager.onShow?()
+                if !manager.hasCompetitor {
+                    manager.start()
+                } else {
+                    manager.notify("Pause the other tiling app before starting Raktile.")
+                }
+            }
+        default: manager.perform(action, activate: true)
+        }
+    }
+}

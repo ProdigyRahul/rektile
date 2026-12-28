@@ -1,0 +1,92 @@
+import AppKit
+import ApplicationServices
+
+@MainActor
+final class DesktopEvents: NSObject {
+    enum Reason { case focus, structure, frame, screens, periodic }
+
+    private var observers: [pid_t: AXObserver] = [:]
+    private var timer: Timer?
+    var change: ((Reason) -> Void)?
+
+    func start() {
+        stop()
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(
+            self, selector: #selector(activation), name: NSWorkspace.didActivateApplicationNotification,
+            object: nil)
+        for name in [
+            NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
+            NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification,
+            NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didWakeNotification,
+        ] {
+            workspace.addObserver(self, selector: #selector(structure), name: name, object: nil)
+        }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screens), name: NSApplication.didChangeScreenParametersNotification,
+            object: nil)
+        // Some apps don't publish all AX events. A low-frequency repair
+        // scan also detects revocation or a late permission grant.
+        let timer = Timer(
+            timeInterval: 4, target: self, selector: #selector(periodic), userInfo: nil, repeats: true)
+        timer.tolerance = 0.6
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func watch(_ apps: [ApplicationInfo]) {
+        let live = Set(apps.map(\.pid))
+        for (pid, observer) in observers where !live.contains(pid) {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+            observers[pid] = nil
+        }
+        for app in apps where observers[app.pid] == nil {
+            var observer: AXObserver?
+            let error = AXObserverCreate(
+                app.pid,
+                { _, _, name, context in
+                    guard let context else { return }
+                    let monitor = Unmanaged<DesktopEvents>.fromOpaque(context).takeUnretainedValue()
+                    let event = name as String
+                    MainActor.assumeIsolated {
+                        switch event {
+                        case kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification:
+                            monitor.change?(.focus)
+                        case kAXWindowMovedNotification, kAXWindowResizedNotification:
+                            monitor.change?(.frame)
+                        default:
+                            monitor.change?(.structure)
+                        }
+                    }
+                }, &observer)
+            guard error == .success, let observer else { continue }
+            let element = AXUIElement.application(app.pid)
+            let notifications = [
+                kAXWindowCreatedNotification, kAXUIElementDestroyedNotification,
+                kAXFocusedWindowChangedNotification, kAXMainWindowChangedNotification,
+                kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
+                kAXWindowMovedNotification, kAXWindowResizedNotification,
+            ]
+            for name in notifications {
+                let status = AXObserverAddNotification(
+                    observer, element, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+                if status == .cannotComplete || status == .apiDisabled { break }
+            }
+            CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+            observers[app.pid] = observer
+        }
+    }
+
+    func stop() {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        NotificationCenter.default.removeObserver(self)
+        timer?.invalidate()
+        timer = nil
+        watch([])
+    }
+
+    @objc private func activation() { change?(.focus) }
+    @objc private func structure() { change?(.structure) }
+    @objc private func screens() { change?(.screens) }
+    @objc private func periodic() { change?(.periodic) }
+}

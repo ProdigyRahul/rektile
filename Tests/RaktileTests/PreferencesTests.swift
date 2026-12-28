@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+
+@testable import Raktile
+
+@Test func validSettingsRoundTripThroughBlood() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = SettingsStore(directory: folder)
+    var settings = try store.load().config
+    #expect(settings.workspaces.count == 9)
+    settings.gap = 6
+    settings.modifier = "alt"
+    settings.workspaces[1].layout = "split"
+    settings.workspaces[1].name = "Research"
+    settings.rules = [.init(bundleID: "org.example.Fixture", behavior: .float, workspace: 4)]
+    settings.bindings = [.init(command: "zoom", keys: "cmd+ctrl+return")]
+    let resolved = try store.save(settings)
+    #expect(try store.load() == resolved)
+    #expect(resolved.config.makeEngine().desks[1].layout == Arrangement.split.id)
+    #expect(resolved.config.name(for: 2) == "Research")
+    #expect(resolved.shortcuts.first { $0.command == "zoom" }?.keys == "ctrl+cmd+return")
+
+    settings.gap = 200
+    #expect(throws: SettingsError.self) { try store.save(settings) }
+    #expect(try store.load() == resolved)
+}
+
+@Test func mapsEveryBloodShortcutToAPhysicalKey() throws {
+    let shortcuts = try ResolvedSettings.defaults().shortcuts
+    #expect(shortcuts.count == 44)
+    let chords = shortcuts.compactMap { Chord($0.keys) }
+    #expect(chords.count == shortcuts.count)
+    #expect(Set(chords).count == shortcuts.count)
+    #expect(Chord(keyCode: 4, flags: [.control, .option])?.name == "ctrl+alt+h")
+    #expect(Chord("alt+shift+1")?.display == "⌥⇧1")
+    #expect(Chord(keyCode: 4, flags: [.shift]) == nil)
+    #expect(Chord("off") == nil)
+}
+
+@Test func settingsRejectUnknownOrConflictingBindings() throws {
+    for source in [
+        #"{"garbage":1}"#, #"{"rules":[{"bundleID":"test","workspace":0}]}"#,
+        #"{"bindings":[{"command":"zoom","keys":"ctrl+alt+h"}]}"#, #"{"workspaces":[{"layout":"unknown"}]}"#,
+    ] {
+        #expect(throws: SettingsError.self) { try ResolvedSettings.parse(Data(source.utf8)) }
+    }
+}
+
+@Test func recoveryRequiresMatchingProcessAndWindow() {
+    let app = ApplicationInfo(pid: 7, name: "Sample", bundleID: "app", launched: 70, hidden: false)
+    let orphan = CGRect(x: 1700, y: 800, width: 200, height: 100)
+    let marker = ParkedFrame(
+        pid: 7, launched: 70, bundleID: "app", original: .zero, parked: orphan, minimized: false)
+    let snapshot = WindowSnapshot(rect: orphan, minimized: false, fullscreen: false)
+    #expect(marker.matches(app, snapshot))
+    let restarted = ApplicationInfo(pid: 7, name: "Sample", bundleID: "app", launched: 100, hidden: false)
+    #expect(!marker.matches(restarted, snapshot))
+    #expect(!marker.matches(app, .init(rect: .zero, minimized: false, fullscreen: false)))
+}

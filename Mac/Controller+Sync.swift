@@ -1,0 +1,213 @@
+import AppKit
+
+extension Controller {
+    func scheduleScan(_ reason: DesktopEvents.Reason, immediately: Bool = false) {
+        guard isLive else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if reason == .focus && now >= suppressFocusUntil { wantsFocus = true }
+        if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 { isDragging = true }
+        if immediately { wantsFocus = true }
+        let delay = immediately ? 0 : (reason == .screens ? 240 : reason == .focus ? 30 : 85)
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+            while !Task.isCancelled && NSEvent.pressedMouseButtons & 1 != 0 {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard !Task.isCancelled else { return }
+            await self?.scan()
+        }
+    }
+
+    private func scan() async {
+        guard isLive else { return }
+        guard permissionGranted else {
+            pause()
+            notify("Accessibility access was removed. Re-enable it to manage windows.")
+            return
+        }
+        let screens = Display.connected()
+        guard !screens.isEmpty else { return }
+        let apps = ApplicationInfo.running()
+        let frontmost = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let currentRevision = revision
+        events.watch(
+            apps.filter { app in
+                !config.rules.contains { $0.bundleID == app.bundleID && $0.behavior == .ignore }
+            })
+        let result = await server.scan(apps: apps, frontmost: frontmost, rules: config.rules)
+        guard isLive, !Task.isCancelled else { return }
+        guard currentRevision == revision else {
+            scheduleScan(.structure)
+            return
+        }
+        do {
+            let prior = engine
+            let activeID = wantsFocus ? result.active : 0
+            wantsFocus = false
+            try engine.observe(result.seen, areas: screens.map(\.workArea), active: activeID)
+            labels = result.labels
+            displays = screens
+            history.invalidateIfNeeded(prior, engine)
+            if isDragging {
+                isDragging = false
+                try handleDrop(result: result)
+            }
+            let refocus =
+                engine.page != prior.page
+                || (engine.arrangement == .accordion && prior.selected != engine.selected)
+            apply(focus: refocus)
+            onChange?()
+        } catch { notify(error.localizedDescription) }
+    }
+
+    /// Treat a title-bar drag across another tile as a swap. Native drag
+    /// tracking comes from window events and the current button state.
+    private func handleDrop(result: Inventory) throws {
+        guard let tile = engine.selectedTile, !tile.floating,
+            let moved = result.seen.first(where: { $0.id == tile.id }),
+            abs(moved.frame.rect.width - tile.frame.rect.width) < 4,
+            abs(moved.frame.rect.height - tile.frame.rect.height) < 4,
+            !moved.frame.rect.approximatelyEquals(tile.frame.rect, tolerance: 20),
+            let top = NSScreen.screens.first?.frame.maxY
+        else { return }
+        let mouse = NSEvent.mouseLocation
+        let point = CGPoint(x: mouse.x, y: top - mouse.y)
+        let old = engine
+        if let screen = engine.screens.first(where: { $0.area.rect.contains(point) && $0.page != engine.page })
+        {
+            try engine.execute("follow \(screen.page)")
+        } else if let target = engine.visibleTiles.first(where: {
+            !$0.floating && $0.id != tile.id && $0.frame.rect.contains(point)
+        }) {
+            try engine.execute("swap \(tile.id) \(target.id)")
+        } else {
+            return
+        }
+        history.record(old)
+    }
+
+    func apply(focus: Bool) {
+        guard isLive else { return }
+        if focus { suppressFocusUntil = ProcessInfo.processInfo.systemUptime + 0.3 }
+        writeTask?.cancel()
+        let model = engine
+        let screens = displays
+        writeTask = Task { [weak self] in
+            guard let self, self.isLive, !Task.isCancelled else { return }
+            let report = await self.server.apply(model, displays: screens, focus: focus)
+            guard self.isLive, !Task.isCancelled else { return }
+            if report.recoveryError {
+                self.pause()
+                self.notify("Tiling paused. Raktile couldn’t save window recovery data.")
+                return
+            }
+            if !report.refused.isEmpty {
+                self.notify("Couldn’t arrange \(report.refused.sorted().joined(separator: ", ")).")
+            }
+            if let pid = report.focusPID {
+                NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+            }
+        }
+    }
+
+    func captureSettings() {
+        var draft = config
+        draft.capture(engine)
+        guard draft != config else { return }
+        settings = ResolvedSettings(config: draft, shortcuts: settings.shortcuts)
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(280))
+            if !Task.isCancelled { self?.flush() }
+        }
+    }
+
+    func flush() {
+        guard persistent && !unreadableSettings && config != savedConfig else { return }
+        do {
+            try store.save(config)
+            savedConfig = config
+        } catch { notify(error.localizedDescription) }
+    }
+
+    func editSettings(_ change: (inout Preferences) -> Void) throws {
+        guard !unreadableSettings else {
+            throw SettingsError("Fix the settings file and reload before saving changes.")
+        }
+        var draft = config
+        change(&draft)
+        let next = try persistent ? store.save(draft) : ResolvedSettings.parse(draft.encoded())
+        let rebind = next.shortcuts != settings.shortcuts
+        let rescan = next.config.rules != config.rules
+        settings = next
+        savedConfig = config
+        if rebind { registerShortcuts() }
+        if rescan { scheduleScan(.structure) }
+        onChange?()
+    }
+
+    func reload() throws {
+        let next: ResolvedSettings
+        do { next = try store.load() } catch {
+            unreadableSettings = true
+            throw error
+        }
+        saveTask?.cancel()
+        unreadableSettings = false
+        settings = next
+        savedConfig = config
+        history = History()
+        for (i, desk) in config.workspaces.enumerated() {
+            engine.desks[i].layout = desk.arrangement.id
+            engine.desks[i].ratio = desk.ratio
+        }
+        engine.session.margin = config.margin
+        engine.session.smart = config.smart
+        if !engine.screens.isEmpty { try engine.execute("gap \(config.gap)") }
+        revision &+= 1
+        registerShortcuts()
+        if isLive {
+            apply(focus: false)
+            scheduleScan(.structure)
+        }
+        onChange?()
+    }
+
+    func revealConfig() {
+        do {
+            if !FileManager.default.fileExists(atPath: configURL.path) { try store.save(config) }
+            NSWorkspace.shared.activateFileViewerSelecting([configURL])
+        } catch { notify(error.localizedDescription) }
+    }
+
+    func reply(to command: String) -> String {
+        var data: [String: Any] = ["ok": true]
+        do {
+            if command == "windows" {
+                data["windows"] = engine.tiles.map { tile -> [String: Any] in
+                    [
+                        "id": tile.id, "app": labels[tile.id]?.name ?? "Window",
+                        "workspace": tile.page, "floating": tile.floating, "sleeping": tile.sleeping,
+                        "frame": [tile.frame.x, tile.frame.y, tile.frame.w, tile.frame.h],
+                    ]
+                }
+            } else if command != "status" {
+                try dispatch(command, activate: true)
+            }
+            data["mode"] = mode.rawValue
+            data["workspace"] = engine.page
+            data["layout"] = engine.arrangement.name
+            data["focused"] = engine.selected
+            data["displays"] = engine.screens.map { ["id": $0.id, "workspace": $0.page] }
+            data["gap"] = config.gap
+            data["margin"] = config.margin
+        } catch {
+            data = ["ok": false, "error": error.localizedDescription]
+        }
+        guard let json = try? JSONSerialization.data(withJSONObject: data, options: [.sortedKeys]) else {
+            return #"{"ok":false,"error":"Cannot encode reply."}"#
+        }
+        return String(decoding: json, as: UTF8.self)
+    }
+}

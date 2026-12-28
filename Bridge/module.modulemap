@@ -1,0 +1,5 @@
+module RaktileBlood [system] {
+    header "../.build/native/Raktile.h"
+    link "RaktileBlood"
+    export *
+}

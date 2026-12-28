@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "gap": 10,
+  "margin": 12,
+  "smart": true,
+  "modifier": "ctrl+alt",
+  "workspaces": [
+    { "name": "Code", "layout": "tall", "ratio": 58 },
+    { "name": "Research", "layout": "columns" },
+    { "name": "Inbox", "layout": "grid" }
+  ],
+  "rules": [
+    { "bundleID": "com.apple.mail", "behavior": "tile", "workspace": 3 },
+    { "bundleID": "com.apple.calculator", "behavior": "ignore" },
+    { "bundleID": "com.apple.Preview", "behavior": "float" }
+  ],
+  "bindings": [
+    { "command": "zoom", "keys": "ctrl+alt+equal" },
+    { "command": "grow", "keys": "ctrl+alt+rightbracket" },
+    { "command": "shrink", "keys": "ctrl+alt+leftbracket" }
+  ]
+}
