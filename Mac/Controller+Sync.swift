@@ -71,6 +71,14 @@ extension Controller {
         let full = refreshInventory || displays.isEmpty
         let screens = full ? desktop.displays() : displays
         guard !screens.isEmpty else { return }
+        // macOS moves the windows of a lost display right away, and AppKit
+        // drops the display a moment later. Do not take that for a choice.
+        if screens.count > 1, lostDisplayScans < 10, !screens.allSatisfy(desktop.isConnected) {
+            lostDisplayScans += 1
+            scheduleScan(.screens)
+            return
+        }
+        lostDisplayScans = 0
         let frontmost = desktop.frontmost()
         // An accessory app such as a launcher is never listed. Look it up
         // once per activation, not again for each event while it is in front.
@@ -115,6 +123,10 @@ extension Controller {
             apps: apps.map { blocked.contains($0.pid) ? $0.leftAlone : $0 }, frontmost: frontmost,
             rules: config.rules.filter { ($0.workspace ?? 0) <= engine.names.count }, displays: screens)
         guard isLive, !Task.isCancelled else { return }
+        returnedHomes.merge(result.returned) { $1 }
+        if isDragging, draggedFrom == nil, let before = result.activeBefore {
+            draggedFrom = (result.active, before)
+        }
         guard currentRevision == revision else {
             scheduleScan(.structure)
             return
@@ -141,6 +153,12 @@ extension Controller {
             {
                 activeID = result.parkedFocus
             }
+            // An app that macOS opens again after a login must not switch
+            // the workspace when its window goes back to a hidden one.
+            let returnedHidden =
+                activeID != 0 && !needsStartup && returnedHomes[activeID] != nil
+                && prior.tiles.contains { $0.id == activeID && !prior.visiblePages.contains($0.page) }
+            if returnedHidden { activeID = 0 }
             // The keyboard must not stay in a window on a hidden workspace.
             // Ask once, since an app may refuse to give up its focus, and
             // not while the notice about a newly chosen app is on its way.
@@ -164,7 +182,9 @@ extension Controller {
                 if drop != nil { observed[index].frame = original.frame }
             }
             edges.stop()
-            for (id, home) in result.returned { engine.setHome(home, of: id) }
+            for (id, home) in returnedHomes { engine.setHome(home, of: id) }
+            returnedHomes = [:]
+            observed = prior.keepingHiddenFloats(observed)
             let areas = ordered.map(\.workArea)
             try routeNewWindows(&observed, labels: result.labels, areas: areas, screens: screens)
             try engine.observe(observed, areas: areas, active: activeID)
@@ -188,7 +208,7 @@ extension Controller {
             history.invalidateIfNeeded(prior, engine)
             if isDragging {
                 isDragging = false
-                defer { dragPath = nil }
+                defer { (dragPath, draggedFrom) = (nil, nil) }
                 if let drop {
                     engine = try drop.plan(engine, for: activeID, catalog: snapLayer.items)
                     history.record(prior)
@@ -206,10 +226,10 @@ extension Controller {
             }
             if !prior.screens.isEmpty { followMonitor(from: prior.currentScreen?.id) }
             let refocus =
-                strayFocus || engine.page != prior.page
+                strayFocus || returnedHidden || engine.page != prior.page
                 || (engine.effective == .accordion && prior.selected != engine.selected)
             apply(focus: refocus, repair: true)
-            rememberSoon()
+            if !engine.arranges(like: prior) { rememberSoon() }
             onChange?()
         } catch { notify(error.localizedDescription) }
     }
@@ -238,7 +258,8 @@ extension Controller {
 
     /// Move the divider under a dragged border to where the border was let go.
     private func handleResize(result: Inventory) throws -> Bool {
-        guard let path = dragPath, let before = result.activeBefore, let tile = engine.selectedTile,
+        guard let path = dragPath, let before = draggedFrom?.frame, draggedFrom?.window == result.active,
+            let tile = engine.selectedTile,
             tile.id == result.active, !tile.floating,
             let now = result.seen.first(where: { $0.id == tile.id })?.frame.rect,
             let borders = Self.draggedBorders(from: before, to: now, along: path)
@@ -490,6 +511,7 @@ extension Controller {
                     ]
                 }
             } else if command != "status" {
+                logoutUntil = nil
                 try dispatch(command, activate: true)
             }
             data["version"] = BuildInfo.version

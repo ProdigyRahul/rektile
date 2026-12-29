@@ -69,6 +69,15 @@ extension Array where Element: BitwiseCopyable {
         }
         if same { self = other }
     }
+
+    fileprivate func matches(_ other: Self) -> Bool {
+        count == other.count
+            && withUnsafeBytes { left in
+                other.withUnsafeBytes {
+                    left.isEmpty || memcmp(left.baseAddress!, $0.baseAddress!, left.count) == 0
+                }
+            }
+    }
 }
 
 enum EngineError: LocalizedError, Equatable {
@@ -283,7 +292,39 @@ struct Engine {
     mutating func reserve(_ windows: [Tile], branches: [rektile_Branch], serial: UInt64) {
         tiles = windows
         groups = branches
+        session.branches = UInt32(branches.count)
         session.serial = max(session.serial, serial)
+    }
+
+    /// Returns the page of a workspace, and adds one that a command created
+    /// in the earlier session.
+    mutating func page(named name: String, adding: Bool) -> UInt64? {
+        if let index = names.firstIndex(of: name) { return UInt64(index + 1) }
+        guard adding, names.count < 128, (1...96).contains(name.utf8.count) else { return nil }
+        names.append(name)
+        desks.append(Self.emptyDesk(layout: 2, automatic: true))
+        return UInt64(names.count)
+    }
+
+    /// Whether every window kept its place, for work that only follows a change.
+    func arranges(like other: Engine) -> Bool {
+        session.current == other.session.current && tiles.matches(other.tiles) && groups.matches(other.groups)
+            && desks.matches(other.desks) && screens.matches(other.screens)
+    }
+
+    /// macOS moves the windows of a display that was unplugged. A floating
+    /// window that was hidden returns to its own place, not to that one.
+    func keepingHiddenFloats(_ seen: [ObservedWindow]) -> [ObservedWindow] {
+        let visible = visiblePages
+        let homes = Dictionary(
+            tiles.filter { $0.floating && !visible.contains($0.page) }.map { ($0.id, $0.home) },
+            uniquingKeysWith: { $1 })
+        guard !homes.isEmpty else { return seen }
+        return seen.map { window in
+            var window = window
+            if let home = homes[window.id] { window.frame = home }
+            return window
+        }
     }
 
     mutating func remember(_ page: UInt64?, on display: UInt64) { lastPages[display] = page }

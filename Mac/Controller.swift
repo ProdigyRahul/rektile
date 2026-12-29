@@ -81,6 +81,11 @@ final class Controller {
     /// While macOS quits every app, the layout empties step by step.
     @ObservationIgnored var logoutUntil: ContinuousClock.Instant?
     @ObservationIgnored var expected: [ExpectedWindow] = []
+    /// Results of scans that a newer command overtook. Each scan reports
+    /// them only once, so keep them for the next one.
+    @ObservationIgnored var returnedHomes: [UInt64: CGRect] = [:]
+    @ObservationIgnored var draggedFrom: (window: UInt64, frame: CGRect)?
+    @ObservationIgnored var lostDisplayScans = 0
     @ObservationIgnored var messageTask: Task<Void, Never>?
     @ObservationIgnored var inCallback = false
     @ObservationIgnored var needsStartup = false
@@ -240,7 +245,9 @@ final class Controller {
     func endChange() { changingValue = false }
 
     @discardableResult
-    func perform(_ action: String, activate: Bool = false) -> Bool {
+    func perform(_ action: String, activate: Bool = false, automatic: Bool = false) -> Bool {
+        // The user is still working, so a logout must have been cancelled.
+        if !automatic { logoutUntil = nil }
         do {
             try dispatch(action, activate: activate)
             return true
@@ -251,7 +258,6 @@ final class Controller {
     }
 
     func dispatch(_ action: String, activate: Bool) throws {
-        logoutUntil = nil
         if try dispatchHostCommand(action, activate: activate) { return }
         if action.split(separator: " ").contains("--fail-if-macos-native-fullscreen"), nativeFocus != 0 {
             throw EngineError.unavailable
@@ -366,9 +372,10 @@ final class Controller {
         guard persistent, !isPreview, !needsStartup, loggingOut || logoutUntil.map({ $0 < .now }) != false
         else { return }
         let (engine, labels, launches, keymap) = (engine, labels, launches, input.keymap)
-        guard let originals = await server.originals() else { return }
+        let origins = await server.origins()
         let memory = SessionMemory(
-            engine: engine, keymap: keymap, labels: labels, originals: originals, launches: launches)
+            engine: engine, keymap: keymap, labels: labels, originals: origins.frames, launches: launches,
+            waiting: origins.waiting)
         guard memory != savedMemory else { return }
         savedMemory = memory
         let url = memoryURL

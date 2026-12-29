@@ -68,12 +68,20 @@ extension Array where Element == Display {
     }
 }
 
+/// macOS reuses process identifiers, so one alone names nothing for long.
+struct ProcessIdentity: Hashable, Sendable {
+    let pid: pid_t
+    let launched: TimeInterval
+}
+
 struct ApplicationInfo: Sendable, Equatable {
     let pid: pid_t
     let name: String
     let bundleID: String
     let launched: TimeInterval
     let hidden: Bool
+
+    var process: ProcessIdentity { ProcessIdentity(pid: pid, launched: launched) }
 
     @MainActor static func running() -> [ApplicationInfo] {
         NSWorkspace.shared.runningApplications.compactMap { app in
@@ -166,6 +174,12 @@ struct DesktopSource {
     }
     var activate: (pid_t) -> Void = { pid in
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+    }
+    /// Whether a display is still plugged in. macOS moves the windows of a
+    /// lost display before AppKit reports the change.
+    var isConnected: (Display) -> Bool = {
+        guard let id = CGDirectDisplayID(exactly: $0.id) else { return true }
+        return CGDisplayIsOnline(id) != 0
     }
     /// The windows on screen at a point, front to back.
     var windows: (CGPoint) -> [OnScreenWindow] = { OnScreenWindow.stack(at: $0) }

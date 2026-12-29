@@ -55,7 +55,7 @@ extension Controller {
                     continue
                 }
                 if rest.settles(at: point, focus: self.focusRevision), let id = self.windowToFocus(at: point) {
-                    self.perform("raise \(id)", activate: true)
+                    self.perform("raise \(id)", activate: true, automatic: true)
                 }
             }
         }

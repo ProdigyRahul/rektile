@@ -222,3 +222,19 @@ test "a floating window belongs to the display it was dragged to" {
         for id in 2..5u64 { assert m.clients[m.index(id) ?? 9].page == 1 }
     }
 }
+
+test "a summoned scratchpad window can be dragged to another display" {
+    let m = Model.new(Rect { x: 0, y: 0, w: 1600, h: 1000 })
+    m.screens.push(Screen { id: 2, page: 2, area: Rect { x: 1600, y: 0, w: 1600, h: 1000 } })
+    m.policy.aero = true
+    let box = Rect { x: 100, y: 100, w: 600, h: 400 }
+    m.observe([Observation { id: 1, frame: box }, Observation { id: 2, frame: box }], 2)
+    assert m.command("scratchpad move") && m.command("scratchpad toggle")
+    let page = m.clients[m.index(2) ?? 9].page
+    let seen = [Observation { id: c.id, frame: if c.id == 2 { Rect { x: 1900, y: 100, w: 600, h: 400 } } else { c.frame } } for c in m.clients]
+    m.observe(seen, 2)
+    let window = m.clients[m.index(2) ?? 9]
+    assert window.state.layer == OVERLAY && window.floating && window.page != page
+    assert window.frame.x == 1900 && m.focused() == 2
+    assert valid_state(m)
+}

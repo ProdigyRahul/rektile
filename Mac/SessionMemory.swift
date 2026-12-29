@@ -13,6 +13,8 @@ struct SessionMemory: Codable, Equatable, Sendable {
         /// The frame that quitting gives back to the window.
         var original: CGRect
         var home: CGRect
+        /// Where the window was on screen. Still true after a crash.
+        var frame: CGRect
         var page: UInt64
         var parent: UInt64
         var size: Int64
@@ -57,8 +59,9 @@ struct SessionMemory: Codable, Equatable, Sendable {
 
     init(
         engine: Engine, keymap: Keymap, labels: [UInt64: WindowLabel], originals: [UInt64: CGRect],
-        launches: [pid_t: TimeInterval]
+        launches: [pid_t: TimeInterval], waiting: [UInt64: Window] = [:]
     ) {
+        let visible = engine.visiblePages
         self.keymap = keymap.rawValue
         current = engine.page
         serial = engine.session.serial
@@ -72,12 +75,24 @@ struct SessionMemory: Codable, Equatable, Sendable {
             Branch(id: $0.id, page: $0.page, parent: $0.parent, style: $0.style, size: $0.size)
         }
         windows = engine.tiles.compactMap { tile in
+            if var window = waiting[tile.id] {
+                window.page = tile.page
+                window.parent = tile.parent
+                window.size = tile.size
+                window.weight = tile.weight
+                window.cut = [
+                    Int64(clamping: tile.cut.order), Int64(clamping: tile.cut.axis), tile.cut.ratio,
+                ]
+                return window
+            }
             guard let label = labels[tile.id], let launched = launches[label.pid],
                 let original = originals[tile.id]
             else { return nil }
             return Window(
                 bundleID: label.bundleID, pid: label.pid, launched: launched, original: original,
-                home: tile.home.rect, page: tile.page, parent: tile.parent, size: tile.size,
+                home: tile.home.rect,
+                frame: visible.contains(tile.page) ? tile.frame.rect : tile.home.rect, page: tile.page,
+                parent: tile.parent, size: tile.size,
                 weight: tile.weight,
                 cut: [Int64(clamping: tile.cut.order), Int64(clamping: tile.cut.axis), tile.cut.ratio],
                 floating: tile.floating, layer: tile.state.layer, pseudo: tile.state.pseudo)
@@ -87,9 +102,21 @@ struct SessionMemory: Codable, Equatable, Sendable {
     static func read(from url: URL) -> SessionMemory? {
         guard let data = try? Data(contentsOf: url), data.count <= 1_048_576,
             let memory = try? JSONDecoder().decode(SessionMemory.self, from: data), memory.version == 1,
-            memory.windows.count <= 1024
+            memory.isPlausible
         else { return nil }
         return memory
+    }
+
+    /// The engine checks what the numbers mean. This only makes sure that
+    /// they can be converted and leave room for new windows.
+    private var isPlausible: Bool {
+        func fits(_ rect: CGRect) -> Bool {
+            [rect.origin.x, rect.origin.y].allSatisfy { abs($0) <= 1_000_000 }
+                && [rect.size.width, rect.size.height].allSatisfy { (1...1_000_000).contains($0) }
+        }
+        return windows.count <= 1024 && branches.count <= 1024 && desks.count <= 128 && screens.count <= 128
+            && serial <= 1 << 53 && branches.allSatisfy { $0.id <= serial }
+            && windows.allSatisfy { fits($0.original) && fits($0.home) && fits($0.frame) }
     }
 
     func write(to url: URL) throws {
@@ -104,21 +131,26 @@ struct SessionMemory: Codable, Equatable, Sendable {
 /// A window from the previous session that has not been seen again yet.
 /// Its tile stays reserved while the app may still open it.
 struct ExpectedWindow: Sendable {
+    /// The largest offset that still counts as the same frame.
+    static let exact: CGFloat = 4
+
     let id: UInt64
     let window: SessionMemory.Window
 
+    var process: ProcessIdentity { ProcessIdentity(pid: window.pid, launched: window.launched) }
+
     /// Only windows of the same process can be told apart by their frames.
     /// After a restart of the app the nearest one is the best guess.
-    func distance(to app: ApplicationInfo, _ rect: CGRect, running: Set<pid_t>) -> CGFloat? {
-        if window.pid == app.pid && window.launched == app.launched { return offset(rect) }
-        guard window.bundleID == app.bundleID, !app.bundleID.isEmpty, !running.contains(window.pid) else {
+    func distance(to app: ApplicationInfo, _ rect: CGRect, running: Set<ProcessIdentity>) -> CGFloat? {
+        if process == app.process { return offset(rect) }
+        guard window.bundleID == app.bundleID, !app.bundleID.isEmpty, !running.contains(process) else {
             return nil
         }
         return 1_000_000 + offset(rect)
     }
 
-    private func offset(_ rect: CGRect) -> CGFloat {
-        [window.original, window.home].map {
+    func offset(_ rect: CGRect) -> CGFloat {
+        [window.original, window.home, window.frame].map {
             abs($0.minX - rect.minX) + abs($0.minY - rect.minY) + abs($0.width - rect.width)
                 + abs($0.height - rect.height)
         }.min() ?? 0
@@ -127,8 +159,33 @@ struct ExpectedWindow: Sendable {
     /// A floating window returns to its place, unless it was moved while
     /// Rektile was not running.
     func home(for app: ApplicationInfo, at rect: CGRect) -> CGRect {
-        window.pid == app.pid && window.launched == app.launched
-            && window.original.approximatelyEquals(rect, tolerance: 2) ? window.home : rect
+        process == app.process && offset(rect) <= Self.exact ? window.home : rect
+    }
+}
+
+extension Array where Element == ExpectedWindow {
+    /// The saved place of a new window. `others` are the frames of all windows
+    /// that the app lists now, and `known` says that it listed some before.
+    func match(
+        _ app: ApplicationInfo, _ rect: CGRect, floats: Bool, others: [CGRect], running: Set<ProcessIdentity>,
+        known: Bool
+    ) -> Int? {
+        var best: (index: Int, distance: CGFloat)?
+        for (index, item) in enumerated() {
+            // A splash screen opens before the window that it announces.
+            guard !floats || item.window.floating,
+                let distance = item.distance(to: app, rect, running: running),
+                best.map({ distance < $0.distance }) != false
+            else { continue }
+            if item.offset(rect) > ExpectedWindow.exact {
+                // Later windows of a process that kept running are new, unless
+                // they come back exactly where they were.
+                if known && item.process == app.process { continue }
+                if others.contains(where: { item.offset($0) <= ExpectedWindow.exact }) { continue }
+            }
+            best = (index, distance)
+        }
+        return best?.index
     }
 }
 
@@ -136,11 +193,11 @@ extension Engine {
     /// Reserve the tiles of an earlier session as sleeping windows. They
     /// wake up in place when their windows are found.
     mutating func resume(_ memory: SessionMemory, trees: Bool) -> [ExpectedWindow] {
-        let pages = memory.desks.map { desk in names.firstIndex(of: desk.name).map { UInt64($0 + 1) } }
+        var next = self
+        let pages = memory.desks.map { next.page(named: $0.name, adding: trees) }
         func page(_ old: UInt64) -> UInt64? {
             old > 0 && old <= UInt64(pages.count) ? pages[Int(old) - 1] : nil
         }
-        var next = self
         if trees {
             for (saved, page) in zip(memory.desks, pages) {
                 guard let page else { continue }

@@ -16,6 +16,10 @@ extension AccessibilityTests {
         let bounds: CGRect
 
         let originals: [CGRect]
+        let visibility = Visibility()
+
+        /// What macOS would say about the fixture after Command-H.
+        final class Visibility { var hidden = false }
 
         init(dockAtRight: Bool = false, departed: @escaping (pid_t) -> Bool = { _ in false }) async throws {
             try #require(Accessibility.trusted)
@@ -33,27 +37,31 @@ extension AccessibilityTests {
             windows = try #require(ax.windows).filter(\.movableWindow)
             try #require(windows.count == 3)
             originals = windows.compactMap { $0.snapshot()?.rect }
-            let info = ApplicationInfo(
-                pid: pid, name: "Fixture", bundleID: "fixture", launched: 1, hidden: false)
+            let info = { [visibility] in
+                ApplicationInfo(
+                    pid: pid, name: "Fixture", bundleID: "fixture", launched: 1, hidden: visibility.hidden)
+            }
             let real = try #require(Display.connected().first)
             bounds = real.bounds
             let desk = Display(
                 id: real.id, name: "Test", bounds: real.bounds, usable: real.usable.insetBy(dx: 20, dy: 30),
                 dockAtRight: dockAtRight)
             desktop = DesktopSource(
-                displays: { [desk] }, applications: { [info] }, frontmost: { pid }, departed: departed,
+                displays: { [desk] }, applications: { [info()] }, frontmost: { pid }, departed: departed,
                 activate: { _ in })
-            app = try await Self.launch(desktop, folder)
+            app = try await Self.launch(desktop, folder, expecting: 3)
         }
 
-        private static func launch(_ desktop: DesktopSource, _ folder: URL) async throws -> Controller {
+        private static func launch(_ desktop: DesktopSource, _ folder: URL, expecting count: Int) async throws
+            -> Controller
+        {
             let app = try Controller(store: SettingsStore(directory: folder), support: folder, desktop: desktop)
             let profile = "persistent-workspaces = ['1', '2']\n[mode.main.binding]\nalt-1 = 'workspace 1'\n"
             try app.useProfile(
                 InputProfile(keymap: .personal), imported: AeroProfile.parse(Data(profile.utf8)), save: false)
             app.start()
             for _ in 0..<120 {
-                if app.isLive && app.engine.tiles.filter({ !$0.sleeping }).count == 3 { break }
+                if app.isLive && app.engine.tiles.filter({ !$0.sleeping }).count == count { break }
                 try await Task.sleep(for: .milliseconds(20))
             }
             try await Task.sleep(for: .milliseconds(400))
@@ -64,7 +72,11 @@ extension AccessibilityTests {
         /// Quit and open Rektile again. The windows stay open.
         func relaunch() async throws -> Controller {
             await app.shutDown()
-            return try await Self.launch(desktop, folder)
+            return try await launch(expecting: 3)
+        }
+
+        func launch(expecting count: Int) async throws -> Controller {
+            try await Self.launch(desktop, folder, expecting: count)
         }
 
         func hang(_ tenths: Int) async throws {

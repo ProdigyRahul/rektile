@@ -19,6 +19,104 @@ import Testing
     #expect(moved(tile, .init(x: 100, y: 50), .init(x: 100, y: 50)) == nil)
 }
 
+@Test func nestedLayoutsAndNewWorkspacesComeBack() throws {
+    let text = "persistent-workspaces = ['1', '2']\n[mode.main.binding]\nalt-1 = 'workspace 1'\n"
+    let profile = try AeroProfile.parse(Data(text.utf8))
+    var engine = Engine()
+    engine.configure(profile)
+    let area = WorkArea(id: 1, area: Frame(CGRect(x: 0, y: 0, width: 1600, height: 1000)), page: 0)
+    let frame = CGRect(x: 100, y: 100, width: 500, height: 400)
+    let seen = (1...4).map {
+        ObservedWindow(
+            id: $0, frame: Frame(frame), route: 0, app: 9, floating: false, sleeping: false, min_width: 0,
+            min_height: 0)
+    }
+    for count in 1...4 { try engine.observe(Array(seen.prefix(count)), areas: [area], active: UInt64(count)) }
+    try engine.execute("join-with left")
+    try engine.execute("move-node-to-workspace --window-id 1 web")
+    let memory = SessionMemory(
+        engine: engine, keymap: .aerospace,
+        labels: Dictionary(
+            uniqueKeysWithValues: (1...4).map {
+                ($0, WindowLabel(id: $0, name: "App", bundleID: "app", pid: 9))
+            }),
+        originals: Dictionary(uniqueKeysWithValues: (1...4).map { ($0, frame) }), launches: [9: 5])
+    #expect(!memory.branches.isEmpty)
+    var fresh = Engine()
+    fresh.configure(profile)
+    let expected = fresh.resume(memory, trees: true)
+    #expect(expected.count == 4)
+    let woken = fresh.tiles.map {
+        ObservedWindow(
+            id: $0.id, frame: Frame(frame), route: 0, app: 9, floating: false, sleeping: false, min_width: 0,
+            min_height: 0)
+    }
+    try fresh.observe(woken, areas: [area])
+    func shape(_ engine: Engine) -> [String] {
+        engine.tiles.map {
+            "\(engine.key($0.page)) \(engine.visiblePages.contains($0.page) ? $0.frame.rect : .zero)"
+        }
+    }
+    #expect(shape(fresh) == shape(engine) && shape(fresh).contains { $0.hasPrefix("web") })
+}
+
+@Test func windowsFindTheirOwnPlaces() throws {
+    func window(_ original: CGRect, frame: CGRect, floating: Bool = false) -> SessionMemory.Window {
+        SessionMemory.Window(
+            bundleID: "app", pid: 612, launched: 5, original: original, home: original, frame: frame, page: 1,
+            parent: 0, size: 0, weight: 100, cut: [0, 0, 50], floating: floating, layer: 0, pseudo: false)
+    }
+    let left = CGRect(x: 100, y: 100, width: 700, height: 600)
+    let right = CGRect(x: 850, y: 100, width: 700, height: 600)
+    let same = ApplicationInfo(pid: 612, name: "App", bundleID: "app", launched: 5, hidden: false)
+    let reopened = ApplicationInfo(pid: 700, name: "App", bundleID: "app", launched: 900, hidden: false)
+    let stranger = ApplicationInfo(pid: 612, name: "Other", bundleID: "other", launched: 900, hidden: false)
+    // Rektile crashed, so both windows are still where it had put them.
+    let swapped = [
+        ExpectedWindow(id: 1, window: window(left, frame: right)),
+        ExpectedWindow(id: 2, window: window(right.offsetBy(dx: 0, dy: 90), frame: left)),
+    ]
+    let frames = [left.offsetBy(dx: 40, dy: 0), right]
+    #expect(
+        swapped.match(same, right, floats: false, others: frames, running: [same.process], known: false) == 0)
+    // The other window has a better claim to the first place.
+    #expect(
+        swapped.match(same, frames[0], floats: false, others: frames, running: [same.process], known: false)
+            == 1)
+    // A window that opens later is new.
+    #expect(
+        swapped.match(same, frames[0], floats: false, others: frames, running: [same.process], known: true)
+            == nil)
+    // Another app got the old process identifier after a restart.
+    let running: Set = [stranger.process, reopened.process]
+    #expect(swapped.match(reopened, right, floats: false, others: [], running: running, known: false) == 0)
+    #expect(swapped.match(stranger, right, floats: false, others: [], running: running, known: false) == nil)
+    // A splash screen does not take the place of the main window.
+    #expect(swapped.match(reopened, right, floats: true, others: [], running: running, known: false) == nil)
+}
+
+@Test func aHiddenFloatingWindowReturnsToItsDisplay() throws {
+    let one = WorkArea(id: 1, area: Frame(CGRect(x: 0, y: 0, width: 1600, height: 1000)), page: 0)
+    let two = WorkArea(id: 2, area: Frame(CGRect(x: 1600, y: 0, width: 1600, height: 1000)), page: 0)
+    let home = CGRect(x: 2000, y: 200, width: 500, height: 400)
+    func seen(_ frame: CGRect) -> [ObservedWindow] {
+        [
+            ObservedWindow(
+                id: 3, frame: Frame(frame), route: 0, app: 9, floating: true, sleeping: false, min_width: 0,
+                min_height: 0)
+        ]
+    }
+    var engine = Engine()
+    try engine.observe([], areas: [one, two])
+    try engine.observe(engine.keepingHiddenFloats(seen(home)), areas: [one, two])
+    let page = engine.tiles[0].page
+    // macOS moves the window to the display that is left, and back again.
+    let moved = home.offsetBy(dx: -1200, dy: 0)
+    try engine.observe(engine.keepingHiddenFloats(seen(moved)), areas: [one])
+    try engine.observe(engine.keepingHiddenFloats(seen(moved)), areas: [one, two])
+    #expect(engine.tiles[0].page == page && engine.tiles[0].frame.rect == home)
+}
+
 @Test func aDamagedSessionIsIgnored() throws {
     var engine = Engine()
     let area = WorkArea(id: 1, area: Frame(CGRect(x: 0, y: 0, width: 1200, height: 800)), page: 0)
@@ -46,13 +144,27 @@ import Testing
     let same = ApplicationInfo(pid: 9, name: "App", bundleID: "app", launched: 5, hidden: false)
     let newer = ApplicationInfo(pid: 12, name: "App", bundleID: "app", launched: 80, hidden: false)
     let rect = CGRect(x: 40, y: 40, width: 500, height: 400)
-    #expect(expected[0].distance(to: same, rect, running: [9]) == 0)
-    #expect(expected[0].distance(to: newer, rect, running: [9, 12]) == nil)
-    #expect(expected[0].distance(to: newer, rect, running: [12]) != nil)
+    #expect(expected[0].distance(to: same, rect, running: [same.process]) == 0)
+    #expect(expected[0].distance(to: newer, rect, running: [same.process, newer.process]) == nil)
+    #expect(expected[0].distance(to: newer, rect, running: [newer.process]) != nil)
     var damaged = memory
     damaged.windows[0].weight = -4
     var untouched = Engine()
     #expect(untouched.resume(damaged, trees: false).isEmpty && untouched.tiles.isEmpty)
+    func rejects(_ change: (inout SessionMemory) -> Void) throws -> Bool {
+        var broken = memory
+        change(&broken)
+        try broken.write(to: url)
+        return SessionMemory.read(from: url) == nil
+    }
+    #expect(try rejects { $0.windows[0].home.origin.x = 1e300 })
+    #expect(try rejects { $0.windows[0].frame.size.width = -5 })
+    #expect(try rejects { $0.serial = UInt64.max - 4100 })
+    #expect(
+        try rejects {
+            $0.serial = 5000
+            $0.branches = (1...1100).map { .init(id: $0, page: 1, parent: 0, style: 2, size: 0) }
+        })
     try Data("{\"version\":1".utf8).write(to: url)
     #expect(SessionMemory.read(from: url) == nil)
 }
@@ -209,11 +321,35 @@ extension AccessibilityTests {
         let app = session.app
         app.prepareForLogout()
         #expect(try await session.eventually { SessionMemory.read(from: app.memoryURL)?.windows.count == 3 })
+        // A callback is not a sign that the user is still there.
+        app.callback(["layout columns"])
+        #expect(app.logoutUntil != nil)
         // macOS now quits the apps one after another, and Rektile last.
         try session.send("c")
         #expect(try await session.eventually { app.engine.tiles.count == 2 })
         await app.shutDown()
         #expect(SessionMemory.read(from: app.memoryURL)?.windows.count == 3)
+        await session.end()
+    }
+
+    @Test @MainActor func aRestartWaitsForHiddenWindows() async throws {
+        let session = try await Session()
+        let app = session.app
+        try app.dispatch("move-node-to-workspace 2", activate: false)
+        await app.writeTask?.value
+        let pages = app.engine.tiles.map(\.page)
+        await app.shutDown()
+        session.visibility.hidden = true
+        let again = try await session.launch(expecting: 0)
+        #expect(again.engine.tiles.map(\.page) == pages && again.engine.tiles.allSatisfy(\.sleeping))
+        // Saving meanwhile must not forget them.
+        await again.remember()
+        #expect(SessionMemory.read(from: again.memoryURL)?.windows.count == 3)
+        session.visibility.hidden = false
+        again.scheduleScan(.applications)
+        #expect(try await session.eventually { again.engine.tiles.allSatisfy { !$0.sleeping } })
+        #expect(again.engine.tiles.map(\.page) == pages)
+        await again.shutDown()
         await session.end()
     }
 

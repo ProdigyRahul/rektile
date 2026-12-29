@@ -74,6 +74,20 @@ enum Accessibility {
     }
 }
 
+extension Accessibility {
+    /// The frames of a process's windows on every macOS Space, hidden ones
+    /// included. This asks the window server and not the app.
+    static func frames(of pid: pid_t) -> [CGRect] {
+        let list = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap { window in
+            guard (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
+                let bounds = window[kCGWindowBounds as String] as? NSDictionary
+            else { return nil }
+            return CGRect(dictionaryRepresentation: bounds)
+        }
+    }
+}
+
 extension AXUIElement {
     static func application(_ pid: pid_t) -> AXUIElement {
         let app = AXUIElementCreateApplication(pid)
@@ -94,9 +108,11 @@ extension AXUIElement {
         return AXUIElementCopyAttributeValue(self, kAXRoleAttribute as CFString, &value)
     }
 
-    func settable(_ key: String) -> Bool {
+    /// Nil if the app did not answer in time.
+    func settable(_ key: String) -> Bool? {
         var result = DarwinBoolean(false)
-        return AXUIElementIsAttributeSettable(self, key as CFString, &result) == .success && result.boolValue
+        let status = AXUIElementIsAttributeSettable(self, key as CFString, &result)
+        return status == .cannotComplete ? nil : status == .success && result.boolValue
     }
 
     func flag(_ key: String) -> Bool {
@@ -126,14 +142,18 @@ extension AXUIElement {
     enum Kind { case tile, dialog }
 
     /// Dialogs and windows of a fixed size float on their workspace. Panels
-    /// and popups without any controls of their own are left alone.
+    /// and popups without any controls of their own are left alone. Nil also
+    /// means that a busy app gave no full answer. The next scan asks again.
     var kind: Kind? {
-        guard attribute(kAXRoleAttribute) as? String == kAXWindowRole, settable(kAXPositionAttribute) else {
-            return nil
-        }
-        switch attribute(kAXSubroleAttribute) as? String {
+        guard attribute(kAXRoleAttribute) as? String == kAXWindowRole, settable(kAXPositionAttribute) == true
+        else { return nil }
+        var subrole: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(self, kAXSubroleAttribute as CFString, &subrole) != .cannotComplete
+        else { return nil }
+        switch subrole as? String {
         case nil, kAXStandardWindowSubrole:
-            return !flag(kAXModalAttribute) && settable(kAXSizeAttribute) ? .tile : .dialog
+            guard let resizable = settable(kAXSizeAttribute) else { return nil }
+            return !flag(kAXModalAttribute) && resizable ? .tile : .dialog
         case kAXDialogSubrole:
             let controls = [kAXCloseButtonAttribute, kAXDefaultButtonAttribute, kAXCancelButtonAttribute]
             return flag(kAXModalAttribute) || controls.contains { attribute($0) != nil } ? .dialog : nil

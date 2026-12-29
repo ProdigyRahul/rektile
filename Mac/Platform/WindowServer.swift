@@ -130,13 +130,20 @@ actor WindowServer {
     private var pendingRecovery: [ParkedFrame]
     private var expected: [ExpectedWindow] = []
     private var expectedUntil = ContinuousClock.now
+    /// Processes that listed their windows since the last start.
+    private var listedOnce: Set<ProcessIdentity> = []
+    private var nextExpectedCheck = ContinuousClock.now
+    private var missing: Set<UInt64> = []
+    private let framesOfProcess: @Sendable (pid_t) -> [CGRect]
 
     init(
         journal: RecoveryJournal,
-        sessionIsVisible: @escaping @Sendable () -> Bool = { Accessibility.sessionIsVisible }
+        sessionIsVisible: @escaping @Sendable () -> Bool = { Accessibility.sessionIsVisible },
+        framesOfProcess: @escaping @Sendable (pid_t) -> [CGRect] = { Accessibility.frames(of: $0) }
     ) {
         self.journal = journal
         self.sessionIsVisible = sessionIsVisible
+        self.framesOfProcess = framesOfProcess
         self.pendingRecovery = journal.read()
     }
 
@@ -161,17 +168,40 @@ actor WindowServer {
         nextID = max(nextID, (windows.map(\.id).max() ?? 0) + 1)
     }
 
-    /// What quitting would restore. Unknown while windows are still missing.
-    func originals() -> [UInt64: CGRect]? {
-        expected.isEmpty ? entries.mapValues(\.original) : nil
+    /// What quitting would restore, and the windows that are still missing.
+    func origins() -> (frames: [UInt64: CGRect], waiting: [UInt64: SessionMemory.Window]) {
+        (
+            entries.mapValues(\.original),
+            Dictionary(expected.map { ($0.id, $0.window) }, uniquingKeysWith: { $1 })
+        )
     }
 
-    private func claim(_ app: ApplicationInfo, _ rect: CGRect, running: Set<pid_t>) -> ExpectedWindow? {
-        let choices = expected.indices.compactMap { i in
-            expected[i].distance(to: app, rect, running: running).map { (i, $0) }
-        }
-        guard let best = choices.min(by: { $0.1 < $1.1 }) else { return nil }
-        return expected.remove(at: best.0)
+    private func claim(
+        _ app: ApplicationInfo, _ rect: CGRect, floats: Bool, others: [CGRect], running: Set<ProcessIdentity>
+    ) -> ExpectedWindow? {
+        expected.match(
+            app, rect, floats: floats, others: others, running: running, known: listedOnce.contains(app.process)
+        ).map { expected.remove(at: $0) }
+    }
+
+    /// A window can be hidden, minimized, in fullscreen or on another macOS
+    /// Space for hours. Keep its place for as long as macOS has the window.
+    /// An app that is not running gets a limited time to open again.
+    private func dropLostWindows(running: Set<ProcessIdentity>) {
+        let late = .now > expectedUntil
+        expected.removeAll { late && !running.contains($0.process) }
+        guard !expected.isEmpty, .now >= nextExpectedCheck else { return }
+        nextExpectedCheck = .now + .seconds(30)
+        let present = Dictionary(grouping: expected.filter { running.contains($0.process) }, by: \.window.pid)
+            .mapValues { framesOfProcess($0[0].window.pid) }
+        // The window server can report a frame late, so one miss is no proof.
+        let absent = expected.filter { item in
+            running.contains(item.process)
+                && present[item.window.pid]?.contains { item.offset($0) <= ExpectedWindow.exact } != true
+        }.map(\.id)
+        let gone = missing.intersection(absent)
+        missing = Set(absent)
+        expected.removeAll { gone.contains($0.id) }
     }
 
     private func persist() throws {
@@ -212,7 +242,7 @@ actor WindowServer {
         let byPID = Dictionary(grouping: entries.values, by: \.owner.pid)
         let recovering = !pendingRecovery.isEmpty
         var checkedSession = false
-        let running = Set(apps.map(\.pid))
+        let running = expected.isEmpty ? [] : Set(apps.map(\.process))
         pendingRecovery.removeAll { marker in
             !apps.contains { $0.pid == marker.pid && $0.launched == marker.launched }
         }
@@ -261,6 +291,11 @@ actor WindowServer {
             var focused = frontmost == app.pid ? application.focusedWindow : nil
             if let sheet = focused, !windows.contains(where: { CFEqual($0, sheet) }) {
                 focused = sheet.parentWindow
+            }
+            var others: [CGRect] = []
+            if expected.contains(where: { $0.window.bundleID == app.bundleID }) {
+                for window in windows { AXUIElementSetMessagingTimeout(window, 0.12) }
+                others = windows.compactMap { $0.snapshot()?.rect }
             }
             for window in windows {
                 AXUIElementSetMessagingTimeout(window, 0.12)
@@ -312,7 +347,7 @@ actor WindowServer {
                         let kind = window.kind
                     else { continue }
                     let floats = kind == .dialog
-                    if let known = claim(app, state.rect, running: running) {
+                    if let known = claim(app, state.rect, floats: floats, others: others, running: running) {
                         entry = Tracked(
                             id: known.id, app: app, element: window, snapshot: state, floats: floats)
                         inventory.returned[known.id] = known.home(for: app, at: state.rect)
@@ -346,6 +381,7 @@ actor WindowServer {
                     if state.fullscreen { inventory.nativeFocus = entry.id }
                 }
             }
+            if !expected.isEmpty && !silent { listedOnce.insert(app.process) }
             for entry in hidden where retained[entry.id] == nil {
                 if entry.absentSince == nil { entry.absentSince = .now }
                 retained[entry.id] = entry
@@ -353,9 +389,7 @@ actor WindowServer {
             }
         }
         if !expected.isEmpty {
-            // An app that is still running has shown all of its windows.
-            let late = .now > expectedUntil
-            expected.removeAll { late || running.contains($0.window.pid) }
+            dropLostWindows(running: running)
             for item in expected {
                 inventory.seen.append(
                     ObservedWindow(
@@ -439,6 +473,15 @@ actor WindowServer {
             {
                 measured = element.reshapeTile(frame, from: current, in: visible)
                 placed = measured != nil
+            } else if entry.floats {
+                // A dialog of a fixed size keeps it, even if it is too large.
+                if element.settable(kAXSizeAttribute) == true {
+                    placed = element.place(frame, from: current, visible: visible)
+                } else {
+                    placed = element.position(frame.origin)
+                }
+                measured = element.snapshot()
+                if let measured, !measured.minimized, !measured.fullscreen { placed = true }
             } else {
                 placed = element.place(frame, from: current, visible: visible)
             }

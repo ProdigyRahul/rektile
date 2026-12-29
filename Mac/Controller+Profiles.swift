@@ -135,6 +135,7 @@ extension Controller {
     }
 
     func trigger(_ shortcut: Shortcut, activate: Bool) {
+        logoutUntil = nil
         do { try invoke(shortcut, activate: activate) } catch {
             if (error as? EngineError) != .unavailable { notify(error.localizedDescription) }
         }
