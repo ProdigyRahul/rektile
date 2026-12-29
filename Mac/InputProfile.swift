@@ -27,6 +27,8 @@ struct InputProfile: Codable, Equatable {
     /// Shortcuts with ⌥ use the left key only.
     var rightOptionTypes: Bool?
     var hidesTabs: Bool?
+    /// Raise floating windows again after a tile beside the focused one covered them.
+    var liftsFloats: Bool?
     /// Offer the other windows for the space beside a snapped one.
     var suggestsWindows: Bool?
     var plans: [WindowPlan]?

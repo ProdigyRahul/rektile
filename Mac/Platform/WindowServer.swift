@@ -874,6 +874,18 @@ extension WindowServer {
         return visible(focused) ?? focused.parentWindow.flatMap(visible)
     }
 
+    /// Raises windows of apps in the background, in this order. macOS keeps
+    /// them below the focused window and does not activate their apps.
+    func lift(_ ids: [UInt64], below focused: UInt64) {
+        guard let front = entries[focused]?.owner.pid else { return }
+        for id in ids {
+            guard !Task.isCancelled, let entry = entries[id], entry.owner.pid != front, entry.parked == nil,
+                !entry.suspended, !entry.stalled
+            else { continue }
+            AXUIElementPerformAction(entry.element, kAXRaiseAction as CFString)
+        }
+    }
+
     func isFocused(_ id: UInt64) -> Bool {
         guard let entry = entries[id], entry.parked == nil, !entry.suspended,
             let focused = AXUIElement.application(entry.owner.pid).focusedWindow

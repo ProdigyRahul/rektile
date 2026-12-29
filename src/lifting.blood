@@ -1,0 +1,42 @@
+namespace rektile
+
+/// Floating windows that a tile beside the focused window covers, or would
+/// cover next. macOS puts a raised window right below the focused one, so in
+/// this order, from the least to the most recent, they keep their own order.
+/// Raising a window of the focused app would take the keyboard, so skip those.
+priv fn lift_order(screens: [Screen], clients: [Client], focused: u64) -> Vec<u64> {
+    let app = 0u32
+    for item in clients { if item.id == focused { app = item.app } }
+    let found: Vec<u64> = []
+    let ages: Vec<u64> = []
+    for item in clients {
+        if !lifts(screens, clients, item, focused, app) { continue }
+        let at = found.len()
+        while at > 0 && ages[at - 1] > item.recency { at -= 1 }
+        let _ = found.insert(at, item.id) ?? ()
+        let _ = ages.insert(at, item.recency) ?? ()
+    }
+    found
+}
+
+@export("rt_lifted_windows")
+pub fn lifted_windows(screens: [Screen], clients: [Client], focused: u64, mut output: [u64]) -> u64 {
+    if clients.len() > MAX_WINDOWS || screens.len() > MAX_DESKS { return 0 }
+    let ids = lift_order(screens, clients, focused)
+    if ids.len() > output.len() { return 0 }
+    for i in 0..ids.len() { output[i] = ids[i] }
+    ids.len()
+}
+
+priv fn lifts(screens: [Screen], clients: [Client], item: Client, focused: u64, app: u32) -> bool {
+    if item.id == focused || item.app == app || !(item.floating || item.state.layer != 0) { return false }
+    if item.sleeping || item.state.concealed { return false }
+    let shown = false
+    for screen in screens { if screen.page == item.page { shown = true } }
+    if !shown { return false }
+    for tile in clients {
+        if tile.id == focused || tile.page != item.page || tile.floating || tile.state.layer != 0 { continue }
+        if !tile.sleeping && !tile.state.concealed && tile.frame.intersection(item.frame) > 0 { return true }
+    }
+    false
+}

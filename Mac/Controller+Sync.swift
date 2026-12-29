@@ -53,6 +53,7 @@ extension Controller {
             if repairTicks == 1 || repairTicks.isMultiple(of: 8) { request.applications = true }
         }
         if case .activation(let pid) = reason {
+            if returnsFocus(from: pid) { return }
             request.activated = pid
             if frontPID != pid {
                 (previousPID, frontPID) = (frontPID, pid)

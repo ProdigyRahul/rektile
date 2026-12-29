@@ -26,6 +26,7 @@ Compared on 29 December 2026: Rektile 0.6.0, [Spaceman 0.3.11](https://github.co
 | Layout kept after a restart | Yes | Yes | Yes | Not applicable |
 | Native tabs share one tile | Yes | Yes | Experimental | Not applicable |
 | Pinned windows and scratchpad | Yes | Yes, scratchpad is experimental | No | No |
+| Floating windows return above the tiles you leave | Yes, off by default | No | No | Not applicable |
 | Borrow a window from another workspace and return it to its place | Yes | No | No | No |
 | Tab groups with visible tabs | Yes | No | No | No |
 | **Placement** | | | | |

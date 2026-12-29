@@ -116,6 +116,20 @@ private struct General: View {
                         .disabled(manual)
                         .help(only(manual, "Click a tab to bring its window to the front"))
                     }
+                    Divided {
+                        option(
+                            "Keep floating windows above other tiles",
+                            Binding(
+                                get: { controller.input.liftsFloats == true },
+                                set: { value in
+                                    do { try controller.setLiftsFloats(value) } catch {
+                                        controller.notify(error.localizedDescription)
+                                    }
+                                })
+                        )
+                        .disabled(manual)
+                        .help(only(manual, "The window you are using can still cover them"))
+                    }
                 }
                 SettingsGroup(title: "Workspaces") { WorkspaceOptions(controller: controller) }
             }

@@ -125,7 +125,10 @@ final class Controller {
     @ObservationIgnored var previousPID: pid_t?
     @ObservationIgnored var returnedFocus: UInt64 = 0
     /// The selected window, once macOS has reported it as focused.
-    @ObservationIgnored var confirmedFocus: UInt64 = 0
+    @ObservationIgnored var confirmedFocus: UInt64 = 0 {
+        didSet { if confirmedFocus != oldValue { liftFloats() } }
+    }
+    @ObservationIgnored var lifting = FloatLifting()
     @ObservationIgnored var checkedRefusal = false
     @ObservationIgnored var repairTicks = 0
     /// Repairs since the last event or the last one that found any news.
