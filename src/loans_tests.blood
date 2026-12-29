@@ -1,0 +1,60 @@
+namespace rektile
+
+priv fn loan_slots(clients: [Client]) -> Vec<Vec<i64>> {
+    [[c.id.to_i64(), c.weight, c.cut.axis.to_i64(), c.cut.ratio, c.parent.to_i64()] for c in clients]
+}
+
+test "a borrowed window goes back to its exact place" {
+    for layout in ["tall", "center", "columns", "grid", "split"] {
+        for id in 1u64..=4 {
+            let m = fixture(4)
+            assert m.command("layout $layout") && m.command("raise 2") && m.command("grow") && m.command("raise 3")
+            let before = m.clients.clone()
+            assert m.command("workspace 2") && !m.command("borrow")
+            assert m.command("borrow $id") && m.focused() == id && m.session.current == 2
+            assert visible_ids(m) == [id] && m.clients[m.index(id) ?? 9].loan.page == 1
+            assert m.slots(1).len() == 3 && valid_state(m)
+            assert !m.command("borrow $id")
+            assert m.command("borrow") && visible_ids(m).is_empty() && !m.command("borrow")
+            assert m.command("workspace 1") && valid_state(m)
+            assert loan_slots(m.clients) == loan_slots(before)
+            assert [c.frame for c in m.clients] == [c.frame for c in before]
+        }
+    }
+}
+
+test "borrowing keeps up with changes on both workspaces" {
+    let m = fixture(4)
+    assert m.command("workspace 2") && m.command("borrow 2")
+    // Its old neighbor is gone, so it goes to the end.
+    let left = [Observation { id: c.id, frame: c.frame } for c in m.clients if c.id != 3]
+    m.observe(left, 2)
+    assert m.command("borrow") && m.command("workspace 1") && visible_ids(m).len() == 3 && valid_state(m)
+    // Moving it for good ends the loan.
+    assert m.command("workspace 2") && m.command("borrow 4") && m.command("send 3")
+    assert m.clients[m.index(4) ?? 9].loan.page == 0 && !m.command("borrow --window-id 4")
+    // Borrowed again from a third place, it still belongs to the first.
+    assert m.command("borrow 1") && m.command("workspace 5") && m.command("borrow 1")
+    assert m.clients[m.index(1) ?? 9].loan.page == 1 && m.command("borrow")
+    assert m.clients[m.index(1) ?? 9].page == 1
+    // Trading places leaves the loan with the window.
+    assert m.command("workspace 1") && m.command("borrow 4") && m.command("swap 4 1")
+    assert m.clients[m.index(4) ?? 9].loan.page == 3 && m.clients[m.index(1) ?? 9].loan.page == 0
+}
+
+test "a borrowed window returns to its container and a floating one to its spot" {
+    let m = aero_fixture(4)
+    assert m.command("focus --window-id 3") && m.command("join-with left")
+    let frames = [c.frame for c in m.clients]
+    let order = [c.id for c in m.clients]
+    assert m.command("workspace 2") && m.command("borrow 3") && m.command("borrow")
+    assert m.command("workspace 1") && [c.id for c in m.clients] == order && valid_state(m)
+    assert m.command("workspace 2") && m.command("borrow 1") && m.command("borrow") && m.command("workspace 1")
+    assert [c.frame for c in m.clients] == frames
+    let n = fixture(3)
+    assert n.command("raise 2") && n.command("float")
+    let home = n.clients[n.index(2) ?? 9].frame
+    assert n.command("workspace 2") && n.command("borrow 2") && n.command("float") && n.command("borrow")
+    assert n.command("workspace 1") && n.clients[n.index(2) ?? 9].floating
+    assert n.clients[n.index(2) ?? 9].frame == home
+}

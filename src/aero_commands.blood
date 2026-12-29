@@ -298,6 +298,7 @@ priv fn aero_run(mut m: Model, req: Request) -> bool {
         "pin" | "pseudo" | "scratchpad" => overlay_run(mut m, req, id)
         "grab" => pointer_drag(mut m, req, id)
         "group" => group_run(mut m, req, id)
+        "borrow" => loan_run(mut m, req, id)
         "scrolling" => strip_action(mut m, page, req.args)
         "snap" | "place-frame" => snap_run(mut m, req, id)
         "workspace" | "send" | "follow" | "move-node-to-workspace" | "move-app-to-workspace" | "summon-workspace" =>
@@ -429,7 +430,7 @@ pub fn Model.command(mut m: Model, text: str) -> bool {
 priv fn aero_verb(text: str) -> bool {
     let .Some(r) = request_of(text) else { return false }
     match r.verb {
-        "pin" | "pseudo" | "scratchpad" | "group" | "scrolling" | "snap" | "place-frame" => true
+        "pin" | "pseudo" | "scratchpad" | "group" | "borrow" | "scrolling" | "snap" | "place-frame" => true
         "workspace" | "move-node-to-workspace" | "move-app-to-workspace" | "summon-workspace" |
         "step-workspace" | "workspace-back-and-forth" | "focus-back-and-forth" | "focus-monitor" | "move-node-to-monitor" |
         "move-workspace-to-monitor" | "fullscreen" | "focus" | "move" | "swap" | "join-with" |

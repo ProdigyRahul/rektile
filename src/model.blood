@@ -99,6 +99,7 @@ pub struct Client {
     pub cut: Cut = Cut {}
     pub snap: SnapState = SnapState {}
     pub state: WindowState = WindowState {}
+    pub loan: Loan = Loan {}
 }
 
 /// The host reports a stable identity and current physical rectangle.

@@ -8,6 +8,13 @@ pub const INVALID_COMMAND: i64 = -2
 pub const UNAVAILABLE: i64 = -3
 pub const CAPACITY: i64 = -4
 
+priv fn valid_loan(m: Model, loan: Loan) -> bool {
+    m.has_page(loan.page) && loan.home.valid() && loan.weight >= 20 && loan.weight <= 500 &&
+        loan.size >= 0 && loan.size <= 2000000 && loan.cut.ratio >= 15 && loan.cut.ratio <= 85 &&
+        loan.cut.axis <= 2 && loan.mate_size >= 0 && loan.mate_size <= 2000000 &&
+        (loan.mate == 0 || tree_style(loan.style) || loan.style == TABS) && loan.next_cut.ratio >= 15 && loan.next_cut.ratio <= 85 && loan.next_cut.axis <= 2
+}
+
 priv fn valid_state(m: Model) -> bool {
     if m.screens.is_empty() || m.screens.len() > m.desks.len() || m.desks.len() > MAX_DESKS { return false }
     let s = m.session
@@ -48,6 +55,7 @@ priv fn valid_state(m: Model) -> bool {
         if client.state.layer > OVERLAY || (client.state.layer > 0 && (!client.floating || client.parent != 0)) { return false }
         if client.snap.page != 0 && (!m.has_page(client.snap.page) || !client.snap.saved.valid() || !client.floating) { return false }
         if client.size < 0 || client.size > 2000000 { return false }
+        if client.loan.page != 0 && !valid_loan(m, client.loan) { return false }
         if !m.has_page(client.page) || client.id == 0 || !windows.insert(client.id) ||
             !client.frame.valid() || !client.home.valid() || client.weight < 20 || client.weight > 500 ||
             !valid_minimum(client.min_width, client.min_height) || client.cut.ratio < 15 || client.cut.ratio > 85 || client.cut.axis > 2 { return false }

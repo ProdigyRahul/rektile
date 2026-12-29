@@ -5,7 +5,7 @@ test "valid preferences expand all presets into distinct, executable commands" {
         let source = std.json.encode(Config { modifier: modifier.clone() })
         let settings = preferences(source)?
         assert settings.config.workspaces.len() == WORKSPACES
-        assert settings.shortcuts.len() == 71
+        assert settings.shortcuts.len() == 72
         for shortcut in settings.shortcuts {
             assert is_remote(shortcut.command)
             if shortcut.keys == "off" { continue }

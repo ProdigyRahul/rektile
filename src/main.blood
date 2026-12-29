@@ -12,6 +12,7 @@ Usage
   rektile enable on [--wait] | enable off | enable toggle
   rektile profile rektile|aerospace|personal|omarchy|rectangle|spectacle
   rektile group toggle|leave|join DIRECTION|focus next|prev|NUMBER
+  rektile borrow [ID]
   rektile scratchpad move|toggle|restore | pin | pseudo | scrolling toggle|on|off|wider|narrower
   rektile save-layout NAME | window-plan NAME | list-plans
   rektile grid-overlay | focus app-next|app-prev | minimize-display

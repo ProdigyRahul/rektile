@@ -28,11 +28,15 @@ final class RecentWindowsModel {
         columns = min(max(items.count, 1), fitting, 7)
     }
 
-    init(_ controller: Controller) {
+    /// The windows of other workspaces only, if one of them is to come here.
+    init(_ controller: Controller, elsewhere: Bool = false) {
         let engine = controller.engine
         let desks = Dictionary(
             OverviewModel(controller).desks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let recent = engine.tiles.enumerated().filter { !$0.element.sleeping }.sorted { a, b in
+        let shown = engine.tiles.enumerated().filter { _, tile in
+            !tile.sleeping && (!elsewhere || (tile.page != engine.page && tile.state.layer == 0))
+        }
+        let recent = shown.sorted { a, b in
             if a.element.id == engine.selected || b.element.id == engine.selected {
                 return a.element.id == engine.selected && b.element.id != engine.selected
             }
@@ -156,21 +160,24 @@ struct PlaceGlyph: View {
 final class RecentWindowsPanel: TransientPanel {
     let model: RecentWindowsModel
     private weak var controller: Controller?
+    /// Brings the chosen window here instead of going to it.
+    let borrows: Bool
     private let modifiers: NSEvent.ModifierFlags
     private let pressed: () -> NSEvent.ModifierFlags
     private var watching: Task<Void, Never>?
 
     init(
-        controller: Controller, modifiers: NSEvent.ModifierFlags,
+        controller: Controller, modifiers: NSEvent.ModifierFlags, borrows: Bool = false,
         pressed: @escaping () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
     ) {
-        model = RecentWindowsModel(controller)
+        model = RecentWindowsModel(controller, elsewhere: borrows)
+        self.borrows = borrows
         self.controller = controller
         // Shift goes backwards, so letting go of it chooses nothing.
         let held = modifiers.subtracting(.shift)
         self.modifiers = held.isEmpty ? modifiers : held
         self.pressed = pressed
-        super.init(title: "Recent windows", size: CGSize(width: 600, height: 150))
+        super.init(title: borrows ? "Borrow a window" : "Recent windows", size: CGSize(width: 600, height: 150))
         hasShadow = true
         let view = NSHostingView(rootView: RecentWindows(model: model) { [weak self] in self?.choose($0) })
         contentView = view
@@ -227,6 +234,6 @@ final class RecentWindowsPanel: TransientPanel {
     private func choose(_ index: Int) {
         let item = model.items.indices.contains(index) ? model.items[index] : nil
         orderOut(nil)
-        if let item { controller?.perform("raise \(item.id)", activate: true) }
+        if let item { controller?.perform("\(borrows ? "borrow" : "raise") \(item.id)", activate: true) }
     }
 }

@@ -28,6 +28,7 @@ pub fn defaults(modifier: str) -> Vec<Shortcut> {
     result.push(Shortcut { group: "Focus", title: "Next window", command: "focus next", keys: "$modifier+tab" })
     result.push(Shortcut { group: "Focus", title: "Previous window", command: "focus prev", keys: "$modifier+shift+tab" })
     result.push(Shortcut { group: "Focus", title: "Recent windows", command: "recent-windows", keys: "off" })
+    result.push(Shortcut { group: "Workspaces", title: "Borrow or return a window", command: "borrow", keys: "off" })
     for i in 0..4 {
         let dir = directions[i]
         result.push(Shortcut { group: "Move", title: "Move $dir", command: "move $dir", keys: "$modifier+shift+${keys[i]}" })

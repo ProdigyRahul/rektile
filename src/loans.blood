@@ -1,0 +1,104 @@
+namespace rektile
+
+/// Where a borrowed window came from, so that it can go back to the same
+/// place, with the same size and dividers.
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct Loan {
+    pub page: u64 = 0
+    /// The tile that came after it there. Zero stands for the last place.
+    pub next: u64 = 0
+    pub parent: u64 = 0
+    pub weight: i64 = 100
+    pub size: i64 = 0
+    pub cut: Cut = Cut {}
+    pub next_cut: Cut = Cut {}
+    pub home: Rect = Rect {}
+    /// The only other window in its container, which is gone without it.
+    pub mate: u64 = 0
+    pub mate_size: i64 = 0
+    pub style: u64 = 0
+    pub mate_first: bool = false
+    pub floating: bool = false
+}
+
+priv fn next_tile(m: Model, i: u64) -> Option<u64> {
+    for j in i + 1..m.clients.len() {
+        if m.clients[j].page == m.clients[i].page && !m.clients[j].floating { return .Some(j) }
+    }
+    .None
+}
+
+/// Bring a window of another workspace to the current one.
+priv fn borrow_window(mut m: Model, id: u64) -> bool {
+    let .Some(i) = m.index(id) else { return false }
+    let item = m.clients[i].clone()
+    let page = m.session.current
+    if item.page == page || item.sleeping || item.state.layer != 0 { return false }
+    let after = next_tile(m, i)
+    let loan = if item.loan.page != 0 { item.loan } else {
+        Loan {
+            page: item.page, parent: item.parent, weight: item.weight, size: item.size, cut: item.cut
+            home: item.home, floating: item.floating
+            next: if after is .Some(j) { m.clients[j].id } else { 0u64 }
+            next_cut: if after is .Some(j) { m.clients[j].cut } else { Cut {} }
+        }
+    }
+    let nested = [g.id for g in m.groups if g.parent == item.parent]
+    if item.loan.page == 0 && item.parent != 0 && nested.is_empty() {
+        let mates = [j for j in 0..m.clients.len() if j != i && m.clients[j].parent == item.parent]
+        if mates.len() == 1 {
+            let other = m.clients[mates[0]].clone()
+            loan = Loan { mate: other.id, mate_size: other.size, mate_first: mates[0] < i,
+                style: style_of(m, item.page, item.parent), ..loan }
+        }
+    }
+    if !m.transfer(id, page, true) { return false }
+    let .Some(now) = m.index(id) else { return false }
+    // Going back to where it came from on its own ends the loan.
+    m.clients[now].loan = if loan.page == page { Loan {} } else { loan }
+    true
+}
+
+/// Send it back. The other workspace may have changed in the meantime, so
+/// only what still fits is restored.
+priv fn return_window(mut m: Model, id: u64) -> bool {
+    let .Some(i) = m.index(id) else { return false }
+    let loan = m.clients[i].loan
+    if loan.page == 0 || !m.has_page(loan.page) || m.clients[i].sleeping || m.clients[i].page == loan.page { return false }
+    if m.clients[i].state.layer != 0 { clear_layer(mut m.clients[i]) }
+    let leaf = detach(mut m, i)
+    let at = m.clients.len()
+    let cut = loan.cut
+    let parent = 0u64
+    if loan.next != 0 && m.index(loan.next) is .Some(j) && m.clients[j].page == loan.page && !m.clients[j].floating {
+        at = j
+        parent = m.clients[j].parent
+        // It took over the divider of the window that left.
+        if m.clients[j].cut.order == loan.cut.order { m.clients[j].cut = loan.next_cut }
+        else if m.clients[j].cut != loan.next_cut { cut = next_cut(mut m, 0) }
+    }
+    if loan.parent == 0 { parent = 0 }
+    else if branch_index(m, loan.parent) is .Some(group) && m.groups[group].page == loan.page { parent = loan.parent }
+    else if m.index(loan.mate) is .Some(k) && m.clients[k].page == loan.page && !m.clients[k].floating &&
+        m.groups.len() < MAX_WINDOWS {
+        parent = branch(mut m, loan.page, m.clients[k].parent, loan.style)
+        m.groups[m.groups.len() - 1].size = m.clients[k].size
+        m.clients[k].parent = parent
+        m.clients[k].size = loan.mate_size
+        at = if loan.mate_first { k + 1 } else { k }
+    }
+    let home = if loan.floating { loan.home } else { leaf.home }
+    m.clients.insert(at, Client {
+        page: loan.page, parent, weight: loan.weight, size: loan.size, cut, floating: loan.floating, home
+        snap: SnapState {}, loan: Loan {}, ..leaf
+    }) ?? ()
+    m.repair()
+    true
+}
+
+priv fn loan_run(mut m: Model, req: Request, id: u64) -> bool {
+    if req.args.is_empty() { return return_window(mut m, id) }
+    if req.args.len() != 1 { return false }
+    borrow_window(mut m, std.num.parse_u64(req.args[0]) ?? 0)
+}

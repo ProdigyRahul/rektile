@@ -111,11 +111,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             manager.onRecentWindows = { [weak self, weak manager] modifiers in
                 guard let self, let manager else { return }
                 // The same key again goes on to the next window.
-                if let open = self.panel as? RecentWindowsPanel { return open.advance() }
+                if let open = self.panel as? RecentWindowsPanel, !open.borrows { return open.advance() }
                 let next = self.toggle(RecentWindowsPanel.self) {
                     RecentWindowsPanel(controller: manager, modifiers: modifiers)
                 }
                 next?.present()
+            }
+            manager.onBorrow = { [weak self, weak manager] modifiers in
+                guard let self, let manager else { return }
+                if let open = self.panel as? RecentWindowsPanel, open.borrows { return open.advance() }
+                self.panel?.orderOut(nil)
+                self.toggle(RecentWindowsPanel.self) {
+                    RecentWindowsPanel(controller: manager, modifiers: modifiers, borrows: true)
+                }?.present()
             }
             manager.onOpenSpace = { [weak self, weak manager] in
                 guard let self, let manager else { return }

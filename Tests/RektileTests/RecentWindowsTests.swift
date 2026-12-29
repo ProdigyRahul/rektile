@@ -137,6 +137,29 @@ extension QuickPanelTests {
         #expect(app.openSpace == nil)
     }
 
+    @Test func aQuickPressBorrowsTheLastWindowAndReturnsIt() throws {
+        let app = try Controller(persistent: false)
+        try app.selectProfile(.rektile)
+        let own = Set(app.engine.visibleTiles.map(\.id))
+        let frames = app.engine.visibleTiles.map(\.frame.rect)
+        let last = app.engine.selected
+        app.onBorrow = { modifiers in
+            RecentWindowsPanel(controller: app, modifiers: modifiers, borrows: true) { [] }.present()
+        }
+        try app.dispatch("workspace 5", activate: false)
+        let model = RecentWindowsModel(app, elsewhere: true)
+        #expect(model.items.first?.id == last && own.isSubset(of: model.items.map(\.id)))
+        app.pressedShortcut = Shortcut(command: "borrow", title: "", group: "", keys: "ctrl+alt+i")
+        try app.dispatch("borrow", activate: false)
+        #expect(app.engine.page == 5 && app.engine.visibleTiles.map(\.id) == [last])
+        #expect(app.engine.selectedTile?.loan.page == 1)
+        #expect(!RecentWindowsModel(app, elsewhere: true).items.contains { $0.id == last })
+        try app.dispatch("borrow", activate: false)
+        #expect(app.engine.visibleTiles.isEmpty)
+        try app.dispatch("workspace 1", activate: false)
+        #expect(app.engine.visibleTiles.map(\.frame.rect) == frames)
+    }
+
     private func key(_ code: UInt16) throws -> NSEvent {
         try #require(
             NSEvent.keyEvent(

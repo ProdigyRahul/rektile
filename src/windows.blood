@@ -194,7 +194,7 @@ priv fn stage_transfer(mut m: Model, id: u64, page: u64, follow: bool) -> bool {
     if m.clients[i].page == page { return true }
     if m.clients[i].state.layer >= STASHED { clear_layer(mut m.clients[i]) }
     let client = detach(mut m, i)
-    admit(mut m, Client { page, ..client }, true)
+    admit(mut m, Client { page, loan: Loan {}, ..client }, true)
     if follow || !m.policy.aero || page != m.session.current || m.focused() == 0 {
         m.desks[page - 1].focused = id
         m.desks[page - 1].zoomed = 0
@@ -240,6 +240,7 @@ priv fn swap_occupants(mut m: Model, source: u64, target: u64, focused: u64) -> 
     m.clients[i].app = b.app
     m.clients[i].recency = b.recency
     m.clients[i].home = b.home
+    m.clients[i].loan = b.loan
     m.clients[i].min_width = b.min_width
     m.clients[i].min_height = b.min_height
     m.clients[j].state = a.state
@@ -247,6 +248,7 @@ priv fn swap_occupants(mut m: Model, source: u64, target: u64, focused: u64) -> 
     m.clients[j].app = a.app
     m.clients[j].recency = a.recency
     m.clients[j].home = a.home
+    m.clients[j].loan = a.loan
     m.clients[j].min_width = a.min_width
     m.clients[j].min_height = a.min_height
     m.desks[a.page - 1].zoomed = 0

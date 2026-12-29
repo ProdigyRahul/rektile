@@ -555,4 +555,31 @@ extension AccessibilityTests {
         #expect(try await session.eventually { session.shown().count == 3 && session.arranged() })
         await session.end()
     }
+
+    @Test @MainActor func aBorrowedWindowComesAndGoes() async throws {
+        let session = try await Session()
+        let app = session.app
+        let ids = app.engine.visibleTiles.map(\.id)
+        let frames = app.engine.visibleTiles.map(\.frame.rect)
+        try app.dispatch("workspace 5", activate: true)
+        await app.writeTask?.value
+        let here = app.engine.page
+        try app.dispatch("borrow \(ids[1])", activate: true)
+        await app.writeTask?.value
+        #expect(try await session.eventually { session.shown().count == 1 && session.arranged() })
+        #expect(try await session.eventually { app.confirmedFocus == ids[1] })
+        // A scan must not move it anywhere else.
+        app.scheduleScan(.frame, immediately: true)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(app.engine.page == here && app.engine.selectedTile?.loan.page == 1)
+        try app.dispatch("borrow", activate: true)
+        await app.writeTask?.value
+        #expect(try await session.eventually { session.shown().isEmpty })
+        #expect(app.engine.page == here)
+        try app.dispatch("workspace 1", activate: true)
+        await app.writeTask?.value
+        #expect(try await session.eventually { session.shown().count == 3 && session.arranged() })
+        #expect(app.engine.visibleTiles.map(\.id) == ids && app.engine.visibleTiles.map(\.frame.rect) == frames)
+        await session.end()
+    }
 }

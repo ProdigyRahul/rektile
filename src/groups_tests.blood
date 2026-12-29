@@ -100,7 +100,8 @@ test "random commands never lose a grouped window or show two tabs at once" (see
     let commands = ["group join left", "group join right", "group join up", "group join down", "group leave",
         "group toggle", "group focus next", "group focus prev", "zoom", "float", "cycle", "focus prev", "grow",
         "send next", "workspace next", "workspace prev", "follow 1", "rotate", "split right", "move left", "move up",
-        "focus right", "place 2 1", "raise 3", "raise 5", "layout grid", "layout tall", "join left", "promote", "swap 1 4"]
+        "focus right", "place 2 1", "raise 3", "raise 5", "layout grid", "layout tall", "join left", "promote", "swap 1 4",
+        "borrow 2", "borrow 5", "borrow"]
     let state = seed % 2147483646 + 1
     for _ in 0..120 {
         state = state * 48271 % 2147483647

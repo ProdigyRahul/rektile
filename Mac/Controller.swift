@@ -43,6 +43,7 @@ final class Controller {
     /// Receives the modifiers of the shortcut that asked, if it was one.
     var onRecentWindows: ((NSEvent.ModifierFlags) -> Void)?
     var onOpenSpace: (() -> Void)?
+    var onBorrow: ((NSEvent.ModifierFlags) -> Void)?
     @ObservationIgnored var suggesting: Task<Void, Never>?
     @ObservationIgnored var pressedShortcut: Shortcut?
     var onGrid: (() -> Void)?
@@ -334,6 +335,10 @@ final class Controller {
             return
         case "recent-windows":
             onRecentWindows?(pressedShortcut.map { Chord.modifiers(of: $0.keys) } ?? [])
+            return
+        // Without a borrowed window to send back, ask for one to bring here.
+        case "borrow" where engine.selectedTile?.loan.page ?? 0 == 0:
+            onBorrow?(pressedShortcut.map { Chord.modifiers(of: $0.keys) } ?? [])
             return
         case "show":
             onShow?()

@@ -102,6 +102,11 @@ struct Inspector: View {
                     }
                     .popUp().frame(maxWidth: 126)
                 }
+                if tile.loan.page != 0 {
+                    row("From " + controller.workspaceTitle(tile.loan.page)) {
+                        Button("Return") { controller.perform("borrow") }
+                    }
+                }
                 row("Size") {
                     Text(verbatim: "\(tile.frame.w) × \(tile.frame.h)").monospacedDigit().foregroundStyle(
                         Ink.muted)

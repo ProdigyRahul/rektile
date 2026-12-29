@@ -161,7 +161,7 @@ private struct DisplayMap: View {
         return MapTile(
             label: controller.labels[tile.id], frame: frame, canvas: size, selected: selected,
             floating: tile.floating, isTarget: target == tile.id, zoomed: desk.zoomed == tile.id,
-            tabbed: bar != nil
+            tabbed: bar != nil, origin: tile.loan.page == 0 ? nil : model.key(tile.loan.page)
         )
         .frame(width: frame.width, height: frame.height)
         .contentShape(Rectangle())
@@ -183,6 +183,11 @@ private struct DisplayMap: View {
             Button(desk.zoomed == tile.id ? "Restore size" : "Zoom window") {
                 controller.perform("raise \(tile.id)")
                 controller.perform("zoom")
+            }
+            if tile.loan.page != 0 {
+                Button("Return to \(controller.workspaceTitle(tile.loan.page))") {
+                    controller.perform("borrow --window-id \(tile.id)")
+                }
             }
             WindowDestinations(controller: controller, id: tile.id)
         }
@@ -216,6 +221,8 @@ struct MapTile: View {
     var tabbed = false
     /// Leaves out the app, for a tile that shows its tabs instead.
     var bare = false
+    /// The workspace that a borrowed window belongs to.
+    var origin: String?
     @State private var hovered = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -249,6 +256,9 @@ struct MapTile: View {
                         Circle().fill(Ink.text.opacity(0.2)).frame(width: 5, height: 5)
                     }
                     Spacer()
+                    if let origin {
+                        Text("from \(origin)").font(.system(size: 11)).foregroundStyle(Ink.muted).lineLimit(1)
+                    }
                     if floating || zoomed {
                         Image(systemName: floating ? "square.on.square" : "arrow.up.left.and.arrow.down.right")
                             .font(.system(size: 10, weight: .medium)).foregroundStyle(Ink.muted)
