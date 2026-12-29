@@ -34,6 +34,18 @@ extension WorkArea {
     }
 }
 
+extension ObservedWindow {
+    /// A window that was already open and that no rule is about.
+    init(
+        id: UInt64, frame: Frame, route: UInt64, app: UInt32, floating: Bool, sleeping: Bool, min_width: Int32,
+        min_height: Int32
+    ) {
+        self.init(
+            id: id, frame: frame, route: route, app: app, floating: floating, sleeping: sleeping, opened: false,
+            ruled: false, min_width: min_width, min_height: min_height)
+    }
+}
+
 extension rektile_MonitorGaps {
     static var inherited: Self {
         .init(horizontal: -1, vertical: -1, left: -1, top: -1, right: -1, bottom: -1)
@@ -102,7 +114,8 @@ struct Engine {
         current: 1, previous: 1, gap: 10, margin: 12, smart: false, pending: 0, solo: 0, branches: 0,
         serial: 0, last_window: 0, last_page: 0)
     var policy = rektile_Policy(
-        aero: false, manual: false, dwindle: false, snap: .init(), normalize: true, opposite: true, padding: 30,
+        aero: false, manual: false, dwindle: false, float_new: false, snap: .init(), normalize: true,
+        opposite: true, padding: 30,
         vertical: -1,
         top: -1, right: -1, bottom: -1, primary: 0, builtin: 0)
     private(set) var names = (1...9).map(String.init) {
@@ -134,7 +147,8 @@ struct Engine {
         session.margin = profile.left
         session.smart = false
         policy = rektile_Policy(
-            aero: true, manual: false, dwindle: false, snap: .init(), normalize: profile.flatten,
+            aero: true, manual: false, dwindle: false, float_new: false, snap: .init(),
+            normalize: profile.flatten,
             opposite: profile.opposite,
             padding: profile.padding,
             vertical: Int64(profile.vertical) == profile.inner ? -1 : profile.vertical,

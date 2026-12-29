@@ -90,6 +90,7 @@ final class Controller {
     @ObservationIgnored var returnedHomes: [UInt64: CGRect] = [:]
     @ObservationIgnored var draggedFrom: (window: UInt64, frame: CGRect)?
     @ObservationIgnored var lostDisplayScans = 0
+    @ObservationIgnored var changedSpace = false
     @ObservationIgnored var messageTask: Task<Void, Never>?
     @ObservationIgnored var inCallback = false
     @ObservationIgnored var needsStartup = false
@@ -166,6 +167,7 @@ final class Controller {
         hotkeys.onBinding = { [weak self] shortcut in self?.receiveShortcut(shortcut) }
         events.writes = server.writes
         events.hide = { [weak self] app in self?.handleHide(app) }
+        events.space = { [weak self] in self?.changedSpace = true }
         events.logout = { [weak self] in self?.prepareForLogout() }
         events.change = { [weak self] reason in
             if reason == .periodic { self?.checkSecureInput() }
@@ -203,6 +205,7 @@ final class Controller {
         try routeNewWindows(
             &observations, labels: preview.windows.labels, areas: [PreviewDesktop.display.workArea],
             screens: [PreviewDesktop.display])
+        engine.policy.float_new = config.floatNewWindows
         try engine.observe(
             observations, areas: [PreviewDesktop.display.workArea], active: preview.windows.active)
         labels = preview.windows.labels

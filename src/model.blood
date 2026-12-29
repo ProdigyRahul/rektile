@@ -101,6 +101,8 @@ pub struct Client {
 
 /// The host reports a stable identity and current physical rectangle.
 /// An explicit route or floating rule only affects newly admitted windows.
+/// A window is `opened` if it was not there before tiling began, and `ruled`
+/// if a rule for its app says whether it floats.
 @derive(Copy, Eq, Show)
 @repr(C)
 pub struct Observation {
@@ -110,6 +112,8 @@ pub struct Observation {
     pub app: u32 = 0
     pub floating: bool = false
     pub sleeping: bool = false
+    pub opened: bool = false
+    pub ruled: bool = false
     pub min_width: i32 = 0
     pub min_height: i32 = 0
 }
@@ -120,6 +124,8 @@ pub struct Policy {
     pub aero: bool = false
     pub manual: bool = false
     pub dwindle: bool = false
+    /// Windows float when they are opened, unless a rule says otherwise.
+    pub float_new: bool = false
     pub snap: SnapOptions = SnapOptions {}
     pub normalize: bool = true
     pub opposite: bool = true

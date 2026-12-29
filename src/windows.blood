@@ -117,6 +117,12 @@ priv fn update_seen(mut m: Model, pos: u64, obs: Observation) -> bool {
     refit
 }
 
+/// Dialogs and rules come first. The setting for new windows leaves alone
+/// what was already open when tiling began.
+priv fn starts_floating(m: Model, obs: Observation) -> bool {
+    obs.floating || m.policy.manual || (m.policy.float_new && obs.opened && !obs.ruled)
+}
+
 /// Reconcile a complete snapshot. Repeated observations do not change
 /// tile order. A temporarily minimized or hidden client keeps its slot.
 pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
@@ -156,7 +162,7 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
         if !known.contains(obs.id) || (obs.sleeping && !m.has_page(obs.route)) { continue }
         let natural = m.screens[m.closest(obs.frame)].page
         let page = if m.has_page(obs.route) { obs.route } else { natural }
-        let floating = if m.session.pending == 0 { obs.floating || m.policy.manual } else { m.session.pending == 2 }
+        let floating = if m.session.pending == 0 { starts_floating(m, obs) } else { m.session.pending == 2 }
         m.session.pending = 0
         admit(mut m, Client {
             id: obs.id, app: obs.app, page, frame: obs.frame, home: obs.frame, floating, sleeping: obs.sleeping,

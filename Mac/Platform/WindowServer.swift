@@ -37,6 +37,8 @@ actor WindowServer {
         let id: UInt64
         let owner: ApplicationInfo
         let floats: Bool
+        /// Opened while tiling ran. Kept, as a scan can be discarded.
+        var opened: Bool
         /// Changes when another native tab of the same window is selected.
         var element: AXUIElement
         var original: CGRect
@@ -88,10 +90,14 @@ actor WindowServer {
             last.rect.approximatelyEquals(frame) && (absentSince.map { .now - $0 < .seconds(1) } ?? true)
         }
 
-        init(id: UInt64, app: ApplicationInfo, element: AXUIElement, snapshot: WindowSnapshot, floats: Bool) {
+        init(
+            id: UInt64, app: ApplicationInfo, element: AXUIElement, snapshot: WindowSnapshot, floats: Bool,
+            opened: Bool
+        ) {
             self.id = id
             self.owner = app
             self.floats = floats
+            self.opened = opened
             self.element = element
             self.original = snapshot.rect
             self.last = snapshot
@@ -135,6 +141,7 @@ actor WindowServer {
     private var nextExpectedCheck = ContinuousClock.now
     private var missing: Set<UInt64> = []
     private let framesOfProcess: @Sendable (pid_t) -> [CGRect]
+    private var opened = OpenedWindows()
 
     init(
         journal: RecoveryJournal,
@@ -167,6 +174,9 @@ actor WindowServer {
         expectedUntil = .now + time
         nextID = max(nextID, (windows.map(\.id).max() ?? 0) + 1)
     }
+
+    /// Another macOS Space can show windows that were open all the time.
+    func arriveOnSpace() { opened.startOver() }
 
     /// What quitting would restore, and the windows that are still missing.
     func origins() -> (frames: [UInt64: CGRect], waiting: [UInt64: SessionMemory.Window]) {
@@ -226,6 +236,7 @@ actor WindowServer {
                 id: entry.id, frame: Frame(rect), route: UInt64(clamping: rule?.workspace ?? 0),
                 app: UInt32(clamping: owner.pid),
                 floating: entry.floats || rule?.behavior == .float, sleeping: sleeping,
+                opened: entry.opened, ruled: rule != nil,
                 min_width: entry.lowerWidth, min_height: entry.lowerHeight))
         inventory.labels[entry.id] = WindowLabel(
             id: entry.id, name: owner.name, bundleID: owner.bundleID, pid: owner.pid)
@@ -246,12 +257,14 @@ actor WindowServer {
         pendingRecovery.removeAll { marker in
             !apps.contains { $0.pid == marker.pid && $0.launched == marker.launched }
         }
+        opened.follow(apps)
         for app in apps {
             let rule = rules.first { $0.bundleID == app.bundleID }
             let previousForPID = byPID[app.pid] ?? []
             let old = previousForPID.first?.owner.launched == app.launched ? previousForPID : []
             if rule?.behavior == .ignore {
                 for entry in old { _ = entry.restore(on: displays) }
+                opened.ignore(app.pid)
                 continue
             }
             let application = AXUIElement.application(app.pid)
@@ -282,6 +295,7 @@ actor WindowServer {
                 }
                 continue
             }
+            opened.read(windows, of: app.pid)
             var silent = false
             // CF equality identifies a window across scans. Keep the
             // cheaper linear path for applications with just a few windows.
@@ -349,10 +363,13 @@ actor WindowServer {
                     let floats = kind == .dialog
                     if let known = claim(app, state.rect, floats: floats, others: others, running: running) {
                         entry = Tracked(
-                            id: known.id, app: app, element: window, snapshot: state, floats: floats)
+                            id: known.id, app: app, element: window, snapshot: state, floats: floats,
+                            opened: false)
                         inventory.returned[known.id] = known.home(for: app, at: state.rect)
                     } else {
-                        entry = Tracked(id: nextID, app: app, element: window, snapshot: state, floats: floats)
+                        entry = Tracked(
+                            id: nextID, app: app, element: window, snapshot: state, floats: floats,
+                            opened: opened.contains(window, of: app.pid))
                         nextID += 1
                         // A dialog opens over its parent, which may be hidden
                         // at the edge of the screen. Bring it into view.
@@ -618,8 +635,10 @@ actor WindowServer {
 
     @discardableResult func restore(keepIdentities: Bool = false, displays: [Display] = []) -> Set<String> {
         var refused: Set<String> = []
+        opened.startOver()
         for entry in entries.values {
             let frame = entry.managedFrame
+            entry.opened = false
             if entry.restore(on: displays) {
                 entry.suspended = keepIdentities
                 entry.resumeFrame = keepIdentities ? frame : nil

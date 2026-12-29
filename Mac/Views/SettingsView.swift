@@ -98,6 +98,15 @@ private struct General: View {
             .help(
                 controller.input.keymap.manual
                     ? "Used by keymaps that tile windows" : "Centers the window when the display is wider")
+            option(
+                "Open new windows floating",
+                Binding(
+                    get: { controller.config.floatNewWindows }, set: { controller.setFloatNewWindows($0) })
+            )
+            .disabled(controller.input.keymap.manual)
+            .help(
+                controller.input.keymap.manual
+                    ? "Used by keymaps that tile windows" : "New windows keep their size. App rules come first")
             let imported = controller.aero?.focusMouse == true
             option(
                 "Focus the window under the pointer",

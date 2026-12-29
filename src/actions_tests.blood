@@ -311,3 +311,57 @@ test "pin and scratchpad work in every native layout" {
         assert valid_state(m)
     }
 }
+
+test "new windows float at their own size when asked, unless they were open or have a rule" {
+    let own = Rect { x: 300, y: 200, w: 640, h: 420 }
+    let modes = [
+        Policy { float_new: true }
+        Policy { float_new: true, aero: true }
+        Policy { float_new: true, dwindle: true, aero: true }
+    ]
+    for policy in modes {
+        let m = fixture(2)
+        m.policy = policy
+        let one = Observation { id: 1, frame: m.clients[0].frame }
+        let two = Observation { id: 2, frame: m.clients[1].frame }
+        m.observe([one, two], 1)
+        let before = [c.frame for c in m.clients]
+        let new = Observation { id: 3, frame: own, opened: true }
+        m.observe([one, two, new], 3)
+        assert m.clients[2].floating && m.clients[2].frame == own
+        assert [m.clients[0].frame, m.clients[1].frame] == before
+        assert !m.clients[0].floating && !m.clients[1].floating
+        // Open before tiling began, or a rule that asks for a tile.
+        let old = Observation { id: 4, frame: own }
+        let ruled = Observation { id: 5, frame: own, opened: true, ruled: true }
+        m.observe([one, two, new, old, ruled], 3)
+        assert !m.clients[3].floating && !m.clients[4].floating
+        // It is asked once. Later scans leave the choice alone.
+        m.policy.float_new = false
+        m.observe([one, two, new], 3)
+        assert m.clients[2].floating
+    }
+    let off = fixture(1)
+    off.observe([Observation { id: 1, frame: own }, Observation { id: 2, frame: own, opened: true }], 2)
+    assert !off.clients[1].floating
+}
+
+test "float tiles a window that opened floating and an explicit choice for the next window wins" {
+    let m = fixture(1)
+    m.policy.float_new = true
+    let own = Rect { x: 300, y: 200, w: 640, h: 420 }
+    let one = Observation { id: 1, frame: m.clients[0].frame }
+    let two = Observation { id: 2, frame: own, opened: true }
+    m.observe([one, two], 2)
+    assert m.clients[1].floating
+    assert run_cmd(mut m, "float")
+    assert !m.clients[1].floating && m.clients[1].frame != own
+    m.observe([one, two], 2)
+    assert !m.clients[1].floating
+    m.session.pending = 1
+    let three = Observation { id: 3, frame: own, opened: true }
+    m.observe([one, two, three], 3)
+    assert !m.clients[2].floating
+    m.observe([one, two, three, Observation { id: 4, frame: own, opened: true }], 4)
+    assert m.clients[3].floating
+}

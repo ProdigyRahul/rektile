@@ -23,6 +23,7 @@ final class DesktopEvents: NSObject {
     var change: ((Reason) -> Void)?
     var hide: ((NSRunningApplication) -> Void)?
     var logout: (() -> Void)?
+    var space: (() -> Void)?
 
     func start() {
         stop()
@@ -38,10 +39,12 @@ final class DesktopEvents: NSObject {
         for name in [
             NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
             NSWorkspace.didUnhideApplicationNotification,
-            NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didWakeNotification,
+            NSWorkspace.didWakeNotification,
         ] {
             workspace.addObserver(self, selector: #selector(applications), name: name, object: nil)
         }
+        workspace.addObserver(
+            self, selector: #selector(spaces), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         NotificationCenter.default.addObserver(
             self, selector: #selector(screens), name: NSApplication.didChangeScreenParametersNotification,
             object: nil)
@@ -138,6 +141,10 @@ final class DesktopEvents: NSObject {
         change?(.activation(app.processIdentifier))
     }
     @objc private func applications() { change?(.applications) }
+    @objc private func spaces() {
+        space?()
+        change?(.applications)
+    }
     @objc private func loggingOut() { logout?() }
     @objc private func screens() { change?(.screens) }
     @objc private func periodic() { change?(.periodic) }

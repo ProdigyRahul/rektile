@@ -119,6 +119,10 @@ extension Controller {
             await server.expect(expected)
             expected = []
         }
+        if changedSpace {
+            changedSpace = false
+            await server.arriveOnSpace()
+        }
         let result = await server.scan(
             apps: apps.map { blocked.contains($0.pid) ? $0.leftAlone : $0 }, frontmost: frontmost,
             rules: config.rules.filter { ($0.workspace ?? 0) <= engine.names.count }, displays: screens)
@@ -187,6 +191,7 @@ extension Controller {
             observed = prior.keepingHiddenFloats(observed)
             let areas = ordered.map(\.workArea)
             try routeNewWindows(&observed, labels: result.labels, areas: areas, screens: screens)
+            engine.policy.float_new = config.floatNewWindows
             try engine.observe(observed, areas: areas, active: activeID)
             confirmedFocus = result.active == engine.selected ? result.active : 0
             if labels != result.labels { labels = result.labels }

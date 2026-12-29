@@ -69,6 +69,10 @@ extension AeroProfile {
 }
 
 extension Controller {
+    func setFloatNewWindows(_ enabled: Bool) {
+        do { try editSettings { $0.floatNewWindows = enabled } } catch { notify(error.localizedDescription) }
+    }
+
     /// Determine each new window's natural monitor and workspace using a
     /// staged engine. Only the final decision reaches the live model. Local
     /// user rules take precedence over imported callbacks for the same app.
@@ -94,7 +98,10 @@ extension Controller {
                     startup: needsStartup)
             else { continue }
             if let page = target.page { observed[i].route = page }
-            if let floating = target.floating { observed[i].floating = floating }
+            if let floating = target.floating {
+                observed[i].floating = floating
+                observed[i].ruled = true
+            }
         }
     }
 

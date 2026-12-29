@@ -34,6 +34,8 @@ pub struct Config {
     pub swipe_fingers: i64 = 0
     @std.Json(rename: "workspaceIndicator")
     pub indicator: bool = false
+    @std.Json(rename: "floatNewWindows")
+    pub float_new: bool = false
     pub modifier: str = "ctrl+alt"
     pub workspaces: Vec<WorkspaceConfig> = []
     pub rules: Vec<Rule> = []
