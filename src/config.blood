@@ -19,6 +19,14 @@ pub struct Rule {
     pub workspace: Option<u64> = .None
 }
 
+/// Matches every display with this name.
+@derive(std.Json, Eq, Show)
+@std.Json(deny_unknown_fields)
+pub struct DisplayConfig {
+    pub name: str
+    pub split: Vec<i64>
+}
+
 @derive(std.Json, Eq, Show)
 @std.Json(deny_unknown_fields)
 pub struct Config {
@@ -40,6 +48,7 @@ pub struct Config {
     pub peek: bool = false
     @std.Json(rename: "restoreDisplays")
     pub restore_displays: bool = false
+    pub displays: Vec<DisplayConfig> = []
     pub modifier: str = "ctrl+alt"
     pub workspaces: Vec<WorkspaceConfig> = []
     pub rules: Vec<Rule> = []
@@ -66,6 +75,19 @@ priv fn validate_rules(rules: [Rule]) fails { ConfigError } {
         }
         if rule.workspace is .Some(n) && (n == 0 || n > MAX_DESKS || rule.behavior == "ignore") {
             fail .Invalid("Invalid workspace rule for $bundle.")
+        }
+    }
+}
+
+priv fn validate_displays(displays: [DisplayConfig]) fails { ConfigError } {
+    if displays.len() > 32 { fail .Invalid("Use at most 32 display settings.") }
+    let names: Set<str> = Set.new()
+    for display in displays {
+        let name = display.name
+        if name.is_empty() || name.len() > 255 || name.contains("\n") { fail .Invalid("Each display setting needs a name.") }
+        if !names.insert(name.clone()) { fail .Invalid("More than one setting for the display $name.") }
+        if !valid_split(display.split) {
+            fail .Invalid("Split $name into two to four parts of at least 10 percent that add up to 100.")
         }
     }
 }
@@ -106,6 +128,7 @@ pub fn preferences(text: str) -> Preferences fails { ConfigError } {
         if desk.ratio < 20 || desk.ratio > 80 { fail .Invalid("Main pane width must be between 20 and 80 percent.") }
     }
     validate_rules(config.rules)?
+    validate_displays(config.displays)?
     let shortcuts = resolve_shortcuts(config.modifier, config.bindings)?
     Preferences { config: move config, shortcuts: move shortcuts }
 }

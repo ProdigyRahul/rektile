@@ -131,3 +131,35 @@ test "fractional captures precisely round-trip frames on arbitrary display sizes
     assert measure(fraction_text(value, width), width, 0, false) == .Some(value)
     assert measure(fraction_text(width - value, width), width, 0, false) == .Some(width - value)
 }
+
+/// Shares of a display, from left to right, that each act as a display.
+pub fn valid_split(parts: [i64]) -> bool {
+    if parts.len() < 2 || parts.len() > 4 { return false }
+    let total = 0i64
+    for part in parts {
+        if part < 10 || part > 90 { return false }
+        total += part
+    }
+    total == 100
+}
+
+/// Write the bounds and the usable part of every area in turn. The usable
+/// space is what gets divided, so a Dock at one side narrows all of them.
+@export("rt_split_display")
+pub fn split_display(bounds: Rect, usable: Rect, parts: [i64], mut areas: [Rect]) -> u64 {
+    if !bounds.valid() || !usable.valid() || !valid_split(parts) || areas.len() < parts.len() * 2 { return 0 }
+    let share = 0i64
+    let left = bounds.x
+    let from = usable.x
+    for i in 0..parts.len() {
+        share += parts[i]
+        let last = i + 1 == parts.len()
+        let to = usable.x + (usable.w * share + 50) / 100
+        let right = if last { bounds.x + bounds.w } else { to }
+        areas[i * 2] = Rect { x: left, y: bounds.y, w: right - left, h: bounds.h }
+        areas[i * 2 + 1] = Rect { x: from, y: usable.y, w: to - from, h: usable.h }
+        left = right
+        from = to
+    }
+    parts.len()
+}

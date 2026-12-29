@@ -175,10 +175,6 @@ extension Controller {
         do { try editSettings { $0.workspaceIndicator = enabled } } catch { notify(error.localizedDescription) }
     }
 
-    func setRestoreDisplays(_ enabled: Bool) {
-        do { try editSettings { $0.restoreDisplays = enabled } } catch { notify(error.localizedDescription) }
-    }
-
     func setPeek(_ enabled: Bool) {
         do { try editSettings { $0.peekWorkspaces = enabled } } catch { notify(error.localizedDescription) }
     }

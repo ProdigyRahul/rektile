@@ -49,6 +49,10 @@ test "configuration fails closed on typos, duplicate rules and shortcut collisio
         r#"{"soloWidth":479}"#, r#"{"soloWidth":7681}"#, r#"{"solo_width":900}"#, r#"{"focusFollowsMouse":1}"#,
         r#"{"swipeFingers":2}"#, r#"{"swipeFingers":5}"#, r#"{"swipeFingers":true}"#, r#"{"swipeFingers":-3}"#,
         r#"{"workspaceIndicator":"yes"}"#, r#"{"floatNewWindows":0}"#, r#"{"peekWorkspaces":350}"#, r#"{"restoreDisplays":"all"}"#,
+        r#"{"displays":[{"name":"Wide"}]}"#, r#"{"displays":[{"name":"Wide","split":[100]}]}"#,
+        r#"{"displays":[{"name":"Wide","split":[50,49]}]}"#, r#"{"displays":[{"name":"Wide","split":[95,5]}]}"#,
+        r#"{"displays":[{"name":"","split":[50,50]}]}"#, r#"{"displays":[{"name":"Wide","split":[20,20,20,20,20]}]}"#,
+        r#"{"displays":[{"name":"A","split":[50,50]},{"name":"A","split":[50,50]}]}"#,
         r#"{"workspaces":[{"ratio":90}]}"#, r#"{"workspaces":[{"layout":"banana"}]}"#
     ] {
         assert (try preferences(input)).is_err()
@@ -86,4 +90,31 @@ test "Secure Input only pauses character keys without Control or Command" {
         assert !defaults(modifier).any { item => pauses_in_secure_input(item.keys) }
     }
     assert defaults("alt").any { item => pauses_in_secure_input(item.keys) }
+}
+
+test "a display is split into areas without gaps or overlap" (seed: u64) {
+    let settings = preferences(r#"{"displays":[{"name":"Wide","split":[25,50,25]}]}"#)?
+    assert settings.config.displays[0].split == [25, 50, 25]
+    let width = 1000 + (seed % 5000).to_i64()
+    let bounds = Rect { x: (seed % 700).to_i64() - 350, y: -40, w: width, h: 1440 }
+    let usable = Rect { x: bounds.x + (seed % 90).to_i64(), y: 0, w: width - 90, h: 1400 }
+    let areas = [Rect {}; 8]
+    let splits: Vec<Vec<i64>> = [[50, 50], [25, 50, 25], [33, 34, 33], [10, 20, 30, 40]]
+    for parts in splits {
+        let n = split_display(bounds, usable, parts, mut areas)
+        assert n == parts.len()
+        assert areas[0].x == bounds.x && areas[1].x == usable.x
+        for i in 0..n {
+            let (outer, inner) = (areas[i * 2], areas[i * 2 + 1])
+            assert outer.intersection(inner) == inner.w * inner.h
+            if i > 0 {
+                assert outer.x == areas[i * 2 - 2].x + areas[i * 2 - 2].w
+                assert inner.x == areas[i * 2 - 1].x + areas[i * 2 - 1].w
+            }
+        }
+        let (outer, inner) = (areas[n * 2 - 2], areas[n * 2 - 1])
+        assert outer.x + outer.w == bounds.x + bounds.w && inner.x + inner.w == usable.x + usable.w
+    }
+    assert split_display(bounds, usable, [60i64, 30], mut areas) == 0
+    assert split_display(bounds, usable, [50i64, 50], mut areas[0..3]) == 0
 }

@@ -26,7 +26,7 @@ struct WindowSettingsTests {
         #expect(config.soloWidth == 0 && !config.focusFollowsMouse && config.swipeFingers == 0)
         #expect(
             !config.workspaceIndicator && !config.floatNewWindows && !config.peekWorkspaces
-                && !config.restoreDisplays)
+                && !config.restoreDisplays && config.displays.isEmpty)
         #expect(config == (try ResolvedSettings.parse(config.encoded()).config))
     }
 

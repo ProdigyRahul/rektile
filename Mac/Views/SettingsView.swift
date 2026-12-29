@@ -103,11 +103,12 @@ private struct General: View {
                         .help(only(manual, "Centers the window when the display is wider"))
                     }
                 }
-                system
+                SettingsGroup(title: "Workspaces") { WorkspaceOptions(controller: controller) }
             }
             VStack(spacing: 22) {
-                SettingsGroup(title: "Workspaces") { WorkspaceOptions(controller: controller) }
+                SettingsGroup(title: "Displays") { DisplayOptions(controller: controller) }
                 startup
+                system
             }
         }
         .onAppear {

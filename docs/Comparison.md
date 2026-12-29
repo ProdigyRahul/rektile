@@ -21,6 +21,7 @@ Compared on 29 December 2026: Rektile 0.5.0, [Spaceman 0.3.11](https://github.co
 | Nested splits | Yes | Yes | Yes | No |
 | Virtual workspaces | Yes, with any name | Yes, 1–10 and A–Z | Yes, with any name | No |
 | Multiple displays | Yes | Yes | Yes | Yes |
+| Split one display into areas with their own workspace | Yes | No | No | No |
 | Own arrangement for each set of displays | Yes | Partly | No | No |
 | Layout kept after a restart | Yes | Yes | Yes | Not applicable |
 | Native tabs share one tile | Yes | Yes | Experimental | Not applicable |

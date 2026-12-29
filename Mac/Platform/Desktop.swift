@@ -199,8 +199,7 @@ struct DesktopSource {
     /// Whether a display is still plugged in. macOS moves the windows of a
     /// lost display before AppKit reports the change.
     var isConnected: (Display) -> Bool = {
-        guard let id = CGDirectDisplayID(exactly: $0.id) else { return true }
-        return CGDisplayIsOnline(id) != 0
+        CGDisplayIsOnline($0.screenNumber) != 0
     }
     /// The windows on screen at a point, front to back.
     var windows: (CGPoint) -> [OnScreenWindow] = { OnScreenWindow.stack(at: $0) }

@@ -52,7 +52,7 @@ extension Controller {
     var currentScreen: NSScreen? {
         NSScreen.screens.first {
             let number = $0.deviceDescription[.init("NSScreenNumber")] as? NSNumber
-            return number?.uint64Value == currentDisplay?.id
+            return number?.uint32Value == currentDisplay?.screenNumber
         } ?? NSScreen.main
     }
 }

@@ -67,6 +67,7 @@ struct Preferences: Encodable, Equatable, Sendable {
     var peekWorkspaces: Bool
     /// Keep one arrangement for each set of connected displays.
     var restoreDisplays: Bool
+    var displays: [DisplaySplit]
     var modifier: String
     var workspaces: [DeskSettings]
     var rules: [AppRule]
@@ -169,11 +170,12 @@ extension Preferences {
         var floatNewWindows = false
         var peekWorkspaces = false
         var restoreDisplays = false
+        var displays: [DisplaySplit] = []
         var modifier = ""
         var workspaces: [DeskSettings] = []
         var rules: [AppRule] = []
         var bindings: [KeyOverride] = []
-        try input.object(15) { name, value in
+        try input.object(16) { name, value in
             switch name {
             case "version": version = try value.integer()
             case "gap": gap = try value.integer()
@@ -186,6 +188,7 @@ extension Preferences {
             case "floatNewWindows": floatNewWindows = try value.bool()
             case "peekWorkspaces": peekWorkspaces = try value.bool()
             case "restoreDisplays": restoreDisplays = try value.bool()
+            case "displays": displays = try value.array { try DisplaySplit(reading: &$0) }
             case "modifier": modifier = try value.string()
             case "workspaces": workspaces = try value.array { try DeskSettings(reading: &$0) }
             case "rules": rules = try value.array { try AppRule(reading: &$0) }
@@ -198,7 +201,8 @@ extension Preferences {
             version: version, gap: gap, margin: margin, smart: smart, soloWidth: soloWidth,
             focusFollowsMouse: focusFollowsMouse, swipeFingers: swipeFingers,
             workspaceIndicator: workspaceIndicator, floatNewWindows: floatNewWindows,
-            peekWorkspaces: peekWorkspaces, restoreDisplays: restoreDisplays, modifier: modifier,
+            peekWorkspaces: peekWorkspaces, restoreDisplays: restoreDisplays, displays: displays,
+            modifier: modifier,
             workspaces: workspaces, rules: rules,
             bindings: bindings)
     }

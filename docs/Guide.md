@@ -94,6 +94,14 @@ Rektile preserves a tile's slot while it floats. If an app enforces a minimum si
 
 **General → Show the workspace name when it changes** names the new workspace and shows the icons of its apps for about a second, low on the display that changed. It is off by default. It appears after the windows are in place, takes no clicks and never the keyboard. Nothing is shown if every display keeps its workspace, for example when you only move to another display. With **Reduce motion** in macOS it disappears without fading.
 
+**General → Displays** splits a wide display into areas that each work like a display, with their own workspace. Choose two halves, a wide center or three thirds. For other sizes, add the display to the settings file with two to four parts in percent, from left to right:
+
+```json
+"displays": [{ "name": "LG ULTRAWIDE", "split": [30, 70] }]
+```
+
+macOS still sees one display, so a window in native full screen covers all areas.
+
 **General → Remember each set of displays** keeps one arrangement for the laptop alone, one with the monitor at your desk, and so on. Connect or disconnect a display, and every window returns to the workspace, tile and size it had with that set. Windows you opened meanwhile stay on their workspace. Undo returns to the arrangement before the change. A state that lasts less than 15 seconds, for example while displays wake up one by one, is not remembered. Rektile keeps this until it quits.
 
 **General → Hold a workspace key to peek** lets you look at another workspace without staying there. Hold its key, and release it to return to the window you came from. A press shorter than about a third of a second switches as usual, with no added delay. You also stay if you click or use another shortcut while holding the key. It is off by default.

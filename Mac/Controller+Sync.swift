@@ -142,7 +142,7 @@ extension Controller {
         // Screen and application topology change on explicit notifications.
         // Coalescing a later frame event must not discard a pending refresh.
         let full = wanted.desktop || displays.isEmpty
-        let screens = full ? desktop.displays() : displays
+        let screens = full ? desktop.displays().split(by: config.displays) : displays
         guard !screens.isEmpty else { return .postponed }
         // macOS moves the windows of a lost display right away, and AppKit
         // drops the display a moment later. Do not take that for a choice.
@@ -521,6 +521,7 @@ extension Controller {
         let next = try save(draft)
         let rebind = next.shortcuts != settings.shortcuts
         let rescan = next.config.rules != config.rules
+        let resplit = next.config.displays != config.displays
         settings = next
         savedConfig = config
         if rebind {
@@ -528,6 +529,7 @@ extension Controller {
             registerShortcuts()
         }
         if rescan { scheduleScan(.applications) }
+        if resplit { scheduleScan(.screens, immediately: true) }
         onChange?()
     }
 
@@ -585,6 +587,7 @@ extension Controller {
             if !staged.screens.isEmpty { try staged.execute("refresh-layout") }
         }
         let previous = settings
+        let resplit = next.config.displays != config.displays
         settings = next
         if rebuild {
             do { try useProfile(chosen, imported: imported, save: false) } catch {
@@ -606,6 +609,7 @@ extension Controller {
                 scheduleScan(.applications)
             }
         }
+        if resplit { scheduleScan(.screens, immediately: true) }
         saveTask?.cancel()
         fileRevision = disk
         inputRevision = snapshot
