@@ -17,7 +17,7 @@ The [Blood package](../package.blood) owns geometry, layout selection, constrain
 | Desktop and recovery | `Mac/Platform/` |
 | Native app | `Mac/Main.swift`, `Mac/Controller*.swift`, `Mac/Views/` |
 
-Use `blood guide`, `blood guide std` and `blood guide ffi` for the support matrix and the compiler's actual signatures. Avoid unpinned compiler upgrades. Blood is pre-alpha.
+Use `blood guide`, `blood guide std` and `blood guide ffi` for the support matrix and the compiler's actual signatures. Blood is pre-alpha, and each release can raise the oldest project version it opens. Upgrade the pin in `package.blood` and `package.lock` together, then run `make verify` and compare `make bench`.
 
 ## State and geometry
 
