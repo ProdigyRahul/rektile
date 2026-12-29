@@ -197,7 +197,7 @@ private struct WorkspaceView: View {
                     .lineLimit(1).help("Your chosen layout returns as soon as the windows fit.")
             }
             Spacer()
-            if !model.groupMembers.isEmpty { GroupNavigator(controller: controller) }
+            if model.policy.tab_bar == 0, !model.groupMembers.isEmpty { GroupNavigator(controller: controller) }
             if model.workspace.scrolling {
                 SymbolButton(symbol: "chevron.left", title: "Previous column", size: 22) {
                     controller.perform("focus --wrap-around left", activate: true)

@@ -20,6 +20,8 @@ final class OverviewModel {
         let frame: CGRect
         let label: WindowLabel?
         let floating: Bool
+        /// The windows that share this tile, this one included.
+        var tabs: [TabStrip.Tab] = []
     }
 
     private(set) var desks: [Desk] = []
@@ -42,9 +44,13 @@ final class OverviewModel {
             var shown = engine
             if !engine.visiblePages.contains(page) { try? shown.execute("workspace -- " + engine.key(page)) }
             let screen = shown.screens.first { $0.page == page }
-            let windows = shown.visibleTiles(on: page).map {
-                Window(
-                    id: $0.id, frame: $0.frame.rect, label: controller.labels[$0.id], floating: $0.floating)
+            let groups = shown.tabGroups(on: page)
+            let windows = shown.visibleTiles(on: page).map { tile -> Window in
+                let group = groups.first { $0.front == tile.id }
+                return Window(
+                    id: tile.id, frame: group.map { tile.frame.rect.union($0.bar) } ?? tile.frame.rect,
+                    label: controller.labels[tile.id], floating: tile.floating,
+                    tabs: group.map { TabStrip.Tab.all(in: $0, labels: controller.labels) } ?? [])
             }
             return Desk(
                 id: page, key: engine.key(page), title: controller.workspaceTitle(page),
@@ -80,6 +86,11 @@ final class OverviewModel {
         guard let match = keys.first(where: { $0.0 == typed }) else { return nil }
         selection = match.1
         return keys.contains { $0.0 != typed && $0.0.hasPrefix(typed) } ? nil : match.1
+    }
+
+    func release(_ window: UInt64) {
+        controller?.perform("group leave --window-id \(window)")
+        refresh()
     }
 
     func place(_ dropped: [String], on desk: Desk) -> Bool {
@@ -143,7 +154,8 @@ private struct DeskCard: View {
                     let frame = map(window.frame, to: size)
                     MapTile(
                         label: window.label, frame: frame, canvas: size, selected: false,
-                        floating: window.floating, isTarget: false, zoomed: false
+                        floating: window.floating, isTarget: false, zoomed: false,
+                        tabbed: window.tabs.count > 1, bare: window.tabs.count > 1
                     )
                     .frame(width: frame.width, height: frame.height)
                     .contentShape(Rectangle())
@@ -154,6 +166,16 @@ private struct DeskCard: View {
                     .accessibilityAction { choose(desk, window.id) }
                     .offset(x: frame.minX, y: frame.minY)
                     .zIndex(window.id == desk.focused ? 2 : (window.floating ? 1 : 0))
+                    if window.tabs.count > 1 {
+                        TabStrip(tabs: window.tabs, inset: 0, named: false) {
+                            choose(desk, $0)
+                        } release: {
+                            model.release($0)
+                        }
+                        .frame(width: min(frame.width - 8, CGFloat(window.tabs.count) * 36), height: 30)
+                        .frame(width: frame.width, height: frame.height)
+                        .offset(x: frame.minX, y: frame.minY).zIndex(3)
+                    }
                 }
             }
             .frame(width: size.width, height: size.height)

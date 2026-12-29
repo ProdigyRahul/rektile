@@ -134,14 +134,15 @@ struct PlaceGlyph: View {
     var body: some View {
         Canvas { context, size in
             let (sx, sy) = (size.width / max(1, desk.area.width), size.height / max(1, desk.area.height))
-            for item in desk.windows.sorted(by: { a, _ in a.id != window }) {
+            let own = desk.windows.first { $0.id == window || $0.tabs.contains { $0.id == window } }?.id
+            for item in desk.windows.sorted(by: { a, _ in a.id != own }) {
                 let frame = CGRect(
                     x: (item.frame.minX - desk.area.minX) * sx, y: (item.frame.minY - desk.area.minY) * sy,
                     width: item.frame.width * sx, height: item.frame.height * sy
                 ).insetBy(dx: 0.5, dy: 0.5)
                 context.fill(
                     Path(roundedRect: frame, cornerRadius: 1.5),
-                    with: .color(item.id == window ? Ink.mark : Ink.muted.opacity(0.35)))
+                    with: .color(item.id == own ? Ink.mark : Ink.muted.opacity(0.35)))
             }
         }
         .frame(width: 24, height: 15).accessibilityHidden(true)

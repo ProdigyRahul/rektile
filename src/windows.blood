@@ -4,7 +4,14 @@ namespace rektile
 // to an ancestor. On removal keep the older of the two surrounding cuts.
 priv fn detach(mut m: Model, i: u64) -> Client {
     let client = m.clients[i].clone()
-    if !client.floating {
+    let members = tile_members(m, i)
+    if tab_group(m, i) != 0 && members.len() > 1 {
+        // The next tab takes over the tile. Others have no divider to pass on.
+        if members[0] == i {
+            m.clients[members[1]].cut = client.cut
+            m.clients[members[1]].weight = client.weight
+        }
+    } else if !client.floating {
         for j in i + 1..m.clients.len() {
             if m.clients[j].page == client.page && !m.clients[j].floating {
                 if m.clients[j].cut.order > client.cut.order { m.clients[j].cut = client.cut }
@@ -64,7 +71,9 @@ priv fn admit(mut m: Model, move client: Client, at_root: bool) {
     }
     if is_tree && !item.floating {
         if m.index(desk.focused) is .Some(i) && !m.clients[i].floating {
-            m.clients.insert(i + 1, move item) ?? ()
+            let members = tile_members(m, i)
+            let at = if members.is_empty() { i } else { members[members.len() - 1] }
+            m.clients.insert(at + 1, move item) ?? ()
             return
         }
     }
@@ -209,6 +218,14 @@ pub fn Model.toggle_float(mut m: Model, id: u64) -> bool {
 
 /// Swap occupants without swapping the geometry or divider of either slot.
 pub fn Model.exchange(mut m: Model, source: u64, target: u64) -> bool {
+    if m.index(source) is .Some(i) && m.index(target) is .Some(j) {
+        let (a, b) = (m.clients[i].clone(), m.clients[j].clone())
+        let tree = m.policy.aero && tree_style(m.desks[a.page - 1].layout)
+        if !tree && tab_group(m, i) != tab_group(m, j) {
+            if a.page != b.page || a.floating || b.floating || a.sleeping || b.sleeping { return false }
+            return exchange_tiles(mut m, i, j)
+        }
+    }
     swap_occupants(mut m, source, target, source)
 }
 

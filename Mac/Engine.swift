@@ -120,7 +120,7 @@ struct Engine {
         serial: 0, last_window: 0, last_page: 0)
     var policy = rektile_Policy(
         aero: false, manual: false, dwindle: false, float_new: false, snap: .init(), normalize: true,
-        opposite: true, padding: 30,
+        opposite: true, tab_bar: 0, padding: 30,
         vertical: -1,
         top: -1, right: -1, bottom: -1, primary: 0, builtin: 0)
     private(set) var names = (1...9).map(String.init) {
@@ -155,6 +155,7 @@ struct Engine {
             aero: true, manual: false, dwindle: false, float_new: false, snap: .init(),
             normalize: profile.flatten,
             opposite: profile.opposite,
+            tab_bar: policy.tab_bar,
             padding: profile.padding,
             vertical: Int64(profile.vertical) == profile.inner ? -1 : profile.vertical,
             top: Int64(profile.top) == profile.left ? -1 : profile.top,

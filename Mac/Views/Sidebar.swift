@@ -135,8 +135,11 @@ private struct DeskRow: View {
                         Image(systemName: "macwindow.on.rectangle").font(.system(size: 13))
                             .foregroundStyle(selected ? Ink.mark : Ink.muted)
                     } else {
-                        LayoutGlyph(layout: controller.engine.arrangement(for: page), count: windows.count)
-                            .foregroundStyle(selected ? Ink.mark : Ink.muted)
+                        LayoutGlyph(
+                            layout: controller.engine.arrangement(for: page),
+                            count: controller.engine.tileCount(windows)
+                        )
+                        .foregroundStyle(selected ? Ink.mark : Ink.muted)
                     }
                 }
                 .frame(width: 19, height: 13).frame(width: 20)

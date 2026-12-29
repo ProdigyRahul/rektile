@@ -78,7 +78,7 @@ struct QuickPanelTests {
             let own = (view as? NSPopUpButton).map { [$0.effectiveAppearance.name] } ?? []
             return own + view.subviews.flatMap(names)
         }
-        for page in [Controller.SettingsTab?.none, .shortcuts, .general] {
+        for page in [Controller.SettingsTab?.none, .shortcuts, .snapping, .general] {
             if let page { manager.openSettings(page) }
             for name in [NSAppearance.Name.darkAqua, .aqua] {
                 app.appearance = NSAppearance(named: name)

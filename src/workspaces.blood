@@ -145,7 +145,7 @@ pub fn Model.arrange(mut m: Model) {
         let screen = m.screens[si]
         if !m.has_page(screen.page) { continue }
         let desk = m.desks[screen.page - 1]
-        let ids = m.indices(screen.page, false)
+        let ids = m.slots(screen.page)
         let box = reserved(m, screen.page, canvas(m, screen, ids.len() <= 1), 0).area
         let tree = m.policy.aero && tree_style(desk.layout)
         if desk.scrolling {
@@ -154,11 +154,13 @@ pub fn Model.arrange(mut m: Model) {
         } else if tree && plan_group(mut m, screen.page, 0, box, 0) {
             m.desks[screen.page - 1].effective = desk.layout
         } else {
-            let tiles = [m.clients[i].clone() for i in ids]
+            let tiles = [tile_client(m, i) for i in ids]
             let fallback = if tree { Desk { layout: 4, ..desk } } else { desk }
             let (plan, effective) = fit(box, fallback, tiles, m.session.gap)
             m.desks[screen.page - 1].effective = effective
             for i in 0..ids.len() {
+                let group = tab_group(m, ids[i])
+                if group != 0 { place_tabs(mut m, group, plan[i], true); continue }
                 m.clients[ids[i]].frame = plan[i]
                 m.clients[ids[i]].state.concealed = false
             }

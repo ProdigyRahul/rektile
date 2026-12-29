@@ -25,6 +25,127 @@ priv fn tab_front(m: Model, members: [u64]) -> u64 {
     best
 }
 
+/// The first window of every tile. The windows of a tab group share one.
+pub fn Model.slots(m: Model, page: u64) -> Vec<u64> {
+    let result: Vec<u64> = []
+    let seen: Vec<u64> = []
+    for i in m.indices(page, false) {
+        let group = tab_group(m, i)
+        if group != 0 {
+            if seen.contains(group) { continue }
+            seen.push(group)
+        }
+        result.push(i)
+    }
+    result
+}
+
+/// The position of a window's tile in the list from `slots`.
+priv fn slot_index(m: Model, slots: [u64], i: u64) -> Option<u64> {
+    let group = tab_group(m, i)
+    for at in 0..slots.len() {
+        if slots[at] == i || (group != 0 && tab_group(m, slots[at]) == group) { return .Some(at) }
+    }
+    .None
+}
+
+/// The windows that move together with this one.
+priv fn tile_members(m: Model, i: u64) -> Vec<u64> {
+    let group = tab_group(m, i)
+    if group == 0 { [i] } else { tab_members(m, group) }
+}
+
+/// What the layout needs to know about a tile. The weight and the divider of
+/// a group are those of its first window, whichever tab is in front.
+priv fn tile_client(m: Model, i: u64) -> Client {
+    let first = m.clients[i].clone()
+    if tab_group(m, i) == 0 { return first }
+    let members = tile_members(m, i)
+    let front = tab_front(m, members)
+    let width = 0i32
+    let height = 0i32
+    for j in members {
+        width = std.num.max(width, m.clients[j].min_width)
+        height = std.num.max(height, m.clients[j].min_height)
+    }
+    Client { id: m.clients[front].id, min_width: width, min_height: height + m.policy.tab_bar.to_i32(), ..first }
+}
+
+/// Exchange two tiles of which at least one is a group. As with two windows,
+/// the dividers and weights stay where they are.
+priv fn exchange_tiles(mut m: Model, i: u64, j: u64) -> bool {
+    let source = m.clients[i].id
+    let one = tile_members(m, i)
+    let two = tile_members(m, j)
+    let (a, b) = if one[0] < two[0] { (one, two) } else { (two, one) }
+    let (front, back) = (m.clients[a[0]].clone(), m.clients[b[0]].clone())
+    let list: Vec<Client> = Vec.with_capacity(m.clients.len())
+    for k in 0..m.clients.len() {
+        if k == a[0] { for x in b { list.push(m.clients[x].clone()) } }
+        else if k == b[0] { for x in a { list.push(m.clients[x].clone()) } }
+        else if !a.contains(k) && !b.contains(k) { list.push(m.clients[k].clone()) }
+    }
+    for item in mut list {
+        if item.id == back.id { item.cut = front.cut; item.weight = front.weight }
+        else if item.id == front.id { item.cut = back.cut; item.weight = back.weight }
+    }
+    m.clients = list
+    m.desks[front.page - 1].zoomed = 0
+    m.focus(source)
+}
+
+/// Take a window out of its tile and put it behind another one, either as a
+/// tab of its group or as a tile of its own.
+priv fn regroup(mut m: Model, id: u64, behind: u64, group: u64) -> bool {
+    let .Some(i) = m.index(id) else { return false }
+    let leaf = detach(mut m, i)
+    let .Some(j) = m.index(behind) else { return false }
+    let members = tile_members(m, j)
+    let cut = next_cut(mut m, 0)
+    m.clients.insert(members[members.len() - 1] + 1, Client { parent: group, size: 0, weight: 100, cut, ..leaf }) ?? ()
+    m.focus(id)
+}
+
+/// The same commands for layouts that have no tree of containers.
+priv fn group_tiles(mut m: Model, i: u64, args: [str]) -> bool {
+    let id = m.clients[i].id
+    let group = tab_group(m, i)
+    let members = tab_members(m, group)
+    if args[0] == "leave" && args.len() == 1 && group != 0 {
+        if members.len() <= 2 { dissolve(mut m, group); return true }
+        let last = members[members.len() - 1]
+        let behind = m.clients[if last == i { members[0] } else { last }].id
+        return regroup(mut m, id, behind, 0)
+    }
+    let .Some(j) = group_partner(m, i, args, false) else { return false }
+    let other = m.clients[j].id
+    let target = group_slot(mut m, j)
+    if target == group { return false }
+    if group != 0 && members.len() <= 2 { dissolve(mut m, group) }
+    regroup(mut m, id, other, target)
+}
+
+/// The window that `group join DIRECTION` or `group with ID` means.
+priv fn group_partner(m: Model, i: u64, args: [str], tree: bool) -> Option<u64> {
+    if args.len() != 2 || m.groups.len() >= MAX_WINDOWS { return .None }
+    let page = m.clients[i].page
+    if args[0] == "with" {
+        let .Some(j) = m.index(std.num.parse_u64(args[1]) ?? 0) else { return .None }
+        let other = m.clients[j]
+        if j == i || other.page != page || other.floating || other.sleeping { return .None }
+        return .Some(j)
+    }
+    if args[0] != "join" { return .None }
+    let .Some(dir) = direction(args[1]) else { return .None }
+    if !tree {
+        let .Some(id) = m.neighbor(dir, true) else { return .None }
+        return m.index(id)
+    }
+    if m.desks[page - 1].scrolling { return scroll_neighbor(m, page, i, dir, false) }
+    let .Some(other) = adjacent(m, i, dir, false) else { return .None }
+    if other.item.leader == i { .None } else { .Some(other.item.leader) }
+}
+
 priv fn group_slot(mut m: Model, index: u64) -> u64 {
     let previous = tab_group(m, index)
     if previous != 0 { return previous }
@@ -51,7 +172,7 @@ priv fn group_run(mut m: Model, req: Request, id: u64) -> bool {
     let .Some(i) = m.index(id) else { return false }
     let page = m.clients[i].page
     if m.clients[i].floating || m.clients[i].sleeping || req.args.is_empty() { return false }
-    if !m.policy.aero || !tree_style(m.desks[page - 1].layout) { return false }
+    let tree = m.policy.aero && tree_style(m.desks[page - 1].layout)
     let group = tab_group(m, i)
     let members = tab_members(m, group)
     let arg = req.args[0]
@@ -62,6 +183,7 @@ priv fn group_run(mut m: Model, req: Request, id: u64) -> bool {
         } else { dissolve(mut m, group) }
         return true
     }
+    if !tree && (arg == "leave" || arg == "join" || arg == "with") { return group_tiles(mut m, i, req.args) }
     if arg == "leave" && group != 0 && req.args.len() == 1 {
         if members.len() <= 2 { dissolve(mut m, group); return true }
         let parent = parent_of(m, group)
@@ -86,16 +208,8 @@ priv fn group_run(mut m: Model, req: Request, id: u64) -> bool {
         let target = m.clients[members[pos]].id
         return m.focus(target)
     }
-    if arg != "join" { return false }
-    let .Some(dir) = direction(value) else { return false }
-    let target = if m.desks[page - 1].scrolling {
-        let .Some(j) = scroll_neighbor(m, page, i, dir, false) else { return false }
-        j
-    } else {
-        let .Some(other) = adjacent(m, i, dir, false) else { return false }
-        other.item.leader
-    }
-    if m.groups.len() >= MAX_WINDOWS || i == target { return false }
+    let .Some(target) = group_partner(m, i, req.args, true) else { return false }
+    if i == target { return false }
     let destination = group_slot(mut m, target)
     if destination == group { return false }
     let end = tab_members(m, destination)
@@ -109,8 +223,10 @@ priv fn place_tabs(mut m: Model, group: u64, area: Rect, visible: bool) {
     let ids = tab_members(m, group)
     if ids.is_empty() { return }
     let active = tab_front(m, ids)
+    let bar = m.policy.tab_bar.to_i64()
+    let frame = if area.h > 4 * bar { Rect { y: area.y + bar, h: area.h - bar, ..area } } else { area }
     for i in ids {
-        m.clients[i].frame = area
+        m.clients[i].frame = frame
         m.clients[i].state.concealed = !visible || i != active
     }
 }

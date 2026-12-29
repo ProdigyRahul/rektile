@@ -93,9 +93,9 @@ struct ControllerTests {
         picker.query = "layout GRID"
         #expect(picker.selected?.command == "layout grid")
         picker.query = "Join"
-        #expect(picker.filtered.count == 4)
+        #expect(picker.filtered.count == 8)
         picker.advance(-1)
-        #expect(picker.selected?.command == "join right")
+        #expect(picker.selected?.command == "group join down")
         picker.advance(1)
         #expect(picker.selected?.command == "join left")
         picker.query = "No matches for me"

@@ -521,4 +521,38 @@ extension AccessibilityTests {
         #expect(app.engine.selectedTile?.frame.rect == half)
         await session.end()
     }
+
+    @Test @MainActor func tabsShowOneWindowOfAGroupAtATime() async throws {
+        let session = try await Session()
+        let app = session.app
+        let tabs = WindowTabs()
+        app.onChange = { tabs.update(app) }
+        let ids = app.engine.visibleTiles.map(\.id)
+        try #require(ids.count == 3)
+        try app.dispatch("group with \(ids[1]) --window-id \(ids[0])", activate: true)
+        await app.writeTask?.value
+        #expect(try await session.eventually { session.shown().count == 2 })
+        let group = try #require(app.engine.tabGroups(on: app.engine.page).first)
+        let panel = try #require(tabs.panels[group.id])
+        let top = try #require(NSScreen.screens.first).frame.maxY
+        #expect(panel.isVisible && panel.frame == Display.accessibilityRect(group.bar, primaryTop: top))
+        #expect(session.arranged())
+        for id in [ids[1], ids[0], ids[1]] {
+            #expect(app.perform("raise \(id)", activate: true))
+            await app.writeTask?.value
+            #expect(app.engine.selected == id && tabs.panels[group.id] === panel)
+            #expect(try await session.eventually { session.shown().count == 2 && session.arranged() })
+        }
+        try app.dispatch("workspace 5", activate: true)
+        await app.writeTask?.value
+        #expect(tabs.panels.isEmpty && !panel.isVisible)
+        try app.dispatch("workspace back", activate: true)
+        await app.writeTask?.value
+        #expect(tabs.panels.count == 1)
+        try app.dispatch("group leave", activate: true)
+        await app.writeTask?.value
+        #expect(tabs.panels.isEmpty)
+        #expect(try await session.eventually { session.shown().count == 3 && session.arranged() })
+        await session.end()
+    }
 }

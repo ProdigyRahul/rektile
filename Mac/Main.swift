@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: ControlWindow?
     private var menu: StatusMenu?
     private var panel: TransientPanel?
+    private let tabs = WindowTabs()
     private var terminating = false
     private var hasApplicationMenu = false
     #if REKTILE_BENCHMARK
@@ -131,8 +132,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             let subscriptions = control.subscriptions
             subscriptions.controller = manager
             manager.onBinding = { [weak subscriptions] shortcut in subscriptions?.triggered(shortcut) }
-            manager.onChange = { [weak menu, weak subscriptions] in
+            manager.onChange = { [weak self, weak manager, weak menu, weak subscriptions] in
                 menu?.refresh()
+                if let manager { self?.tabs.update(manager) }
                 subscriptions?.refresh()
                 #if REKTILE_BENCHMARK
                     scope.readyIfSelected()

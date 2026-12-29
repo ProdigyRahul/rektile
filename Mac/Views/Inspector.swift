@@ -115,22 +115,33 @@ struct Inspector: View {
                 } else {
                     option("Float", tile.floating, "float")
                     option("Zoom", model.workspace.zoomed != 0, "zoom")
+                    if !tile.floating { tabs(tile) }
                 }
-                if model.policy.dwindle { groupsAndScratchpad(tile) }
+                if model.policy.dwindle {
+                    Button(tile.state.layer == 3 ? "Leave scratchpad" : "To scratchpad") {
+                        controller.perform("scratchpad move", activate: true)
+                    }
+                }
             }
         } else {
             Text("No window selected").foregroundStyle(Ink.muted)
         }
     }
 
-    @ViewBuilder private func groupsAndScratchpad(_ tile: Tile) -> some View {
-        let hidden = tile.state.layer == 3
-        HStack {
-            Button(hidden ? "Leave scratchpad" : "To scratchpad") {
-                controller.perform("scratchpad move", activate: true)
-            }
-            if !model.groupMembers.isEmpty {
-                Button("Leave group") { controller.perform("group leave") }
+    @ViewBuilder private func tabs(_ tile: Tile) -> some View {
+        let others = model.visibleTiles.filter { $0.id != tile.id && !$0.floating }
+        if !model.groupMembers.isEmpty {
+            row("Tabs") { Button("Take out") { controller.perform("group leave") } }
+        } else if !others.isEmpty {
+            row("Tabs") {
+                Menu("Group with") {
+                    ForEach(others, id: \.id) { other in
+                        Button(controller.labels[other.id]?.name ?? "Window") {
+                            controller.perform("group with \(other.id)")
+                        }
+                    }
+                }
+                .popUp().fixedSize()
             }
         }
     }

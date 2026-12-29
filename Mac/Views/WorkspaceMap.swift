@@ -59,6 +59,7 @@ private struct DisplayMap: View {
 
     var body: some View {
         let tiles = model.visibleTiles(on: screen.page)
+        let groups = model.tabGroups(on: screen.page)
         let desk = model.desk(screen.page)
         let effective = Arrangement(rawValue: desk.effective) ?? .tall
         let overlap = effective == .accordion || desk.zoomed != 0 || tiles.contains { $0.floating }
@@ -68,10 +69,23 @@ private struct DisplayMap: View {
             Wallpaper()
             if tiles.isEmpty { empty }
             ForEach(Array(tiles.enumerated()), id: \.element.id) { index, tile in
-                tileView(tile, desk: desk, distance: abs(index - foreground))
+                let bar = groups.first { $0.front == tile.id && $0.bar.height > 0 }?.bar
+                tileView(tile, bar: bar, desk: desk, distance: abs(index - foreground))
             }
             if !overlap && tiles.count > 1 && [.tall, .wide, .center].contains(effective) {
                 divider(tiles[0].frame.rect, tiles[1].frame.rect, across: effective != .wide)
+            }
+            ForEach(groups) { group in
+                let bar = map(group.bar)
+                if group.bar.height > 0 && bar.width >= 60 {
+                    TabStrip(tabs: TabStrip.Tab.all(in: group, labels: controller.labels), inset: 0) {
+                        controller.perform("raise \($0)")
+                    } release: {
+                        controller.perform("group leave --window-id \($0)")
+                    }
+                    .frame(width: bar.width - 10, height: 24)
+                    .offset(x: bar.minX + 5, y: bar.minY + 5).zIndex(2050)
+                }
             }
             if named {
                 Text(controller.workspaceTitle(screen.page)).font(.system(size: 11, weight: .medium))
@@ -139,13 +153,15 @@ private struct DisplayMap: View {
         .zIndex(2100)
     }
 
-    private func tileView(_ tile: Tile, desk: Workspace, distance: Int) -> some View {
-        let frame = map(tile.frame.rect)
+    /// A group's tile includes the bar with its tabs.
+    private func tileView(_ tile: Tile, bar: CGRect?, desk: Workspace, distance: Int) -> some View {
+        let frame = map(bar.map(tile.frame.rect.union) ?? tile.frame.rect)
         let selected = tile.id == model.selected
         let depth: Double = tile.id == desk.focused ? 2000 : (tile.floating ? 1200 : 1050 - Double(distance))
         return MapTile(
             label: controller.labels[tile.id], frame: frame, canvas: size, selected: selected,
-            floating: tile.floating, isTarget: target == tile.id, zoomed: desk.zoomed == tile.id
+            floating: tile.floating, isTarget: target == tile.id, zoomed: desk.zoomed == tile.id,
+            tabbed: bar != nil
         )
         .frame(width: frame.width, height: frame.height)
         .contentShape(Rectangle())
@@ -197,6 +213,9 @@ struct MapTile: View {
     let floating: Bool
     let isTarget: Bool
     let zoomed: Bool
+    var tabbed = false
+    /// Leaves out the app, for a tile that shows its tabs instead.
+    var bare = false
     @State private var hovered = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -214,7 +233,7 @@ struct MapTile: View {
                 )
                 .frame(width: frame.width, height: frame.height)
             Rectangle().fill((light ? Color.white : Color(white: 0.07)).opacity(strength))
-            if small >= 24 {
+            if small >= 24 && !bare {
                 VStack(spacing: 7) {
                     ApplicationIcon(label: label, size: max(12, min(46, small * 0.34)))
                     if frame.height >= 88 && frame.width >= 76 {
@@ -224,7 +243,7 @@ struct MapTile: View {
                     }
                 }
             }
-            if frame.width >= 95 && frame.height >= 100 {
+            if frame.width >= 95 && frame.height >= 100 && !tabbed {
                 HStack(spacing: 4) {
                     ForEach(0..<3, id: \.self) { _ in
                         Circle().fill(Ink.text.opacity(0.2)).frame(width: 5, height: 5)

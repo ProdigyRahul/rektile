@@ -47,7 +47,7 @@ struct SnappingSettings: View {
                                 controller.notify(error.localizedDescription)
                             }
                         }
-                    }.fixedSize()
+                    }.popUp().fixedSize()
                     Button("Grid…") { controller.perform("grid-overlay") }
                         .disabled(controller.engine.selected == 0)
                     Button("Options…") { editing = true }

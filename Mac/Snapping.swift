@@ -51,6 +51,7 @@ extension InputProfile {
         value.policy.manual = keymap.manual
         value.policy.dwindle = keymap == .omarchy
         value.policy.snap = snapping.options
+        value.policy.tab_bar = hidesTabs == true ? 0 : 28
         if keymap.manual {
             value.session.gap = Int64(snapping.gap)
             value.session.margin = Int64(snapping.screenGap ?? snapping.gap)
@@ -138,6 +139,14 @@ extension Controller {
         snapLayer = layer
         choice.applyProfileOptions(to: &engine)
         registerShortcuts()
+        onChange?()
+    }
+
+    func setShowsTabs(_ shown: Bool) throws {
+        try changeSnapping { $0.hidesTabs = shown ? nil : true }
+        try engine.execute("refresh-layout")
+        revision &+= 1
+        if isLive { apply(focus: false) }
         onChange?()
     }
 

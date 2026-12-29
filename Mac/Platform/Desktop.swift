@@ -124,7 +124,7 @@ struct WindowLabel: Equatable, Sendable, Identifiable {
     /// them only as long as a window is there to use them.
     @MainActor static func releaseIcons() {
         let shown = NSApplication.shared.windows.contains {
-            $0.isVisible && ($0 is ControlWindow || $0 is TransientPanel)
+            $0.isVisible && ($0 is ControlWindow || $0 is TransientPanel || $0 is WindowTabs.Panel)
         }
         if !shown { clearIcons() }
     }

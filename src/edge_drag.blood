@@ -88,8 +88,8 @@ priv fn pull_edge(mut m: Model, index: u64, across: bool, forward: bool, delta: 
     let page = m.clients[index].page
     let desk = m.desks[page - 1]
     if m.policy.aero && tree_style(desk.layout) { return pull_branch(mut m, index, across, forward, delta) }
-    let ids = m.indices(page, false)
-    let slot = ids.index_of(index) ?? ids.len()
+    let ids = m.slots(page)
+    let slot = slot_index(m, ids, index) ?? ids.len()
     if slot == ids.len() { return false }
     let .Some(si) = m.screen(page) else { return false }
     let box = reserved(m, page, canvas(m, m.screens[si], ids.len() <= 1), 0).area

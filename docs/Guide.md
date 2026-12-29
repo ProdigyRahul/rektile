@@ -86,6 +86,8 @@ macOS Secure Input keeps typing private, for example in a password field. While 
 
 Drag a window's border to resize its tile, or its title bar onto another tile to swap them. Tall and Wide split off a primary pane. Center keeps it in the middle, with the other windows at both sides. Drag its divider in the map to resize or double-click for a 50–50 split. Columns and Rows support weighted sizes. Grid fills the final row and follows the long axis of the display. Split keeps a binary divider tree. Use **Join** in Quick Actions to group the selection with a neighbor, then rotate or resize the pair independently. Accordion stacks windows with exposed edges.
 
+Tabs put several windows into one tile. Choose **Tabs → Group with** beside the map, or record keys for **Group left**, **right**, **up** and **down** under **Shortcuts → Groups**. Click a tab to bring its window forward, or right-click it to take the window out. `rektile "group with ID"` does the same from the command line, and `group focus next`, `group focus 2`, `group leave` and `group toggle` work in every tiling keymap.
+
 Rektile preserves a tile's slot while it floats. If an app enforces a minimum size, Rektile redistributes space and can reduce gutters. When a layout cannot fit, the preview indicates a temporary Grid or Accordion fallback. The requested layout returns when it fits again. A window larger than the entire usable display can still exceed its bounds.
 
 **General → Largest width of a single window** centers a window that has a workspace to itself on a wide display. It is off by default and works with every tiling keymap. Floating windows do not count, zoom still fills the display and an app's own minimum width wins. A display narrower than the limit is not affected.

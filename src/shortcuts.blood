@@ -39,7 +39,8 @@ pub fn defaults(modifier: str) -> Vec<Shortcut> {
         result.push(Shortcut { group: "Move", title: "Join $dir", command: "join $dir", keys: "off" })
     }
     // Unassigned on purpose, so an update never takes a key from an app.
-    for command in ["pin", "scratchpad move", "scratchpad toggle"] {
+    for command in ["pin", "scratchpad move", "scratchpad toggle", "group join left", "group join right",
+        "group join up", "group join down", "group leave", "group toggle", "group focus next", "group focus prev"] {
         let (group, title) = describe_action(command)
         result.push(Shortcut { group: move group, title: move title, command: command.clone(), keys: "off" })
     }

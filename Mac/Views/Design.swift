@@ -261,6 +261,11 @@ extension Picker {
     func popUp() -> some View { labelsHidden().modifier(FollowsAppearance()) }
 }
 
+extension Menu {
+    /// A pop-up button with a title of its own.
+    func popUp() -> some View { modifier(FollowsAppearance()) }
+}
+
 /// SwiftUI pop-up buttons keep the appearance they were created with. When
 /// macOS turns from dark to light, their white text would stay on white.
 private struct FollowsAppearance: ViewModifier {

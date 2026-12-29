@@ -1,5 +1,11 @@
 # Changes
 
+## Unreleased
+
+**New**
+
+- Group windows into tabs, in every layout and tiling keymap. A group takes the place of one window, and a click on a tab brings its window to the front. Group windows from the inspector or with a shortcut. The tabs show app names, never window titles, and can be turned off in General.
+
 ## 0.6.0 · 29 December 2026
 
 **New**

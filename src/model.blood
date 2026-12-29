@@ -131,6 +131,8 @@ pub struct Policy {
     pub snap: SnapOptions = SnapOptions {}
     pub normalize: bool = true
     pub opposite: bool = true
+    /// Height of the tabs above a group of windows. Zero shows none.
+    pub tab_bar: u8 = 0
     pub padding: i32 = 30
     pub vertical: i32 = -1
     pub top: i32 = -1

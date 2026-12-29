@@ -157,6 +157,17 @@
             try render("center", width: 1000, height: 576)
             controller.perform("layout accordion")
             try render("accordion")
+            controller.perform("layout tall")
+            let tiles = controller.engine.visibleTiles.map(\.id)
+            controller.perform("group with \(tiles[2]) --window-id \(tiles[1])")
+            for dark in [false, true] { try render(dark ? "tabs-dark" : "tabs", dark: dark) }
+            let overview = OverviewPanel(controller: controller)
+            overview.alphaValue = 0
+            overview.orderFront(nil)
+            let size = overview.frame.size
+            try render("tabs-overview", width: Int(size.width), height: Int(size.height), panel: overview)
+            overview.close()
+            controller.perform("group leave")
             controller.resetPreview()
             try controller.selectProfile(.omarchy)
             try render("omarchy")

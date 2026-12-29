@@ -102,6 +102,20 @@ private struct General: View {
                         .disabled(manual)
                         .help(only(manual, "Centers the window when the display is wider"))
                     }
+                    Divided {
+                        option(
+                            "Show tabs above grouped windows",
+                            Binding(
+                                get: { controller.input.hidesTabs != true },
+                                set: { value in
+                                    do { try controller.setShowsTabs(value) } catch {
+                                        controller.notify(error.localizedDescription)
+                                    }
+                                })
+                        )
+                        .disabled(manual)
+                        .help(only(manual, "Click a tab to bring its window to the front"))
+                    }
                 }
                 SettingsGroup(title: "Workspaces") { WorkspaceOptions(controller: controller) }
             }
