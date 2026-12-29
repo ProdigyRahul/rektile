@@ -163,6 +163,9 @@
         }
 
         static func makeWindow(for controller: Controller) -> NSWindow {
+            // The pictures must not depend on the settings of this Mac.
+            UserDefaults.standard.setVolatileDomain(
+                ["AppleShowScrollBars": "WhenScrolling"], forName: UserDefaults.argumentDomain)
             let view = NSHostingView(rootView: RootView(controller: controller))
             view.sizingOptions = []
             let window = NSWindow(
