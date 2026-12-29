@@ -5,7 +5,7 @@ test "valid preferences expand all presets into distinct, executable commands" {
         let source = std.json.encode(Config { modifier: modifier.clone() })
         let settings = preferences(source)?
         assert settings.config.workspaces.len() == WORKSPACES
-        assert settings.shortcuts.len() == 57
+        assert settings.shortcuts.len() == 60
         for shortcut in settings.shortcuts {
             assert is_remote(shortcut.command)
             if shortcut.keys == "off" { continue }
@@ -23,6 +23,18 @@ test "preferences allow app routing, names and per-command overrides" {
     assert settings.config.rules[0].workspace == .Some(3)
     assert settings.shortcuts[0].keys == "ctrl+alt+left"
     assert settings.shortcuts[10].keys == "off"
+}
+
+priv fn keys_of(shortcuts: [Shortcut], command: str) -> Vec<str> {
+    [item.keys.clone() for item in shortcuts if item.command == command]
+}
+
+test "pin and scratchpad have no default keys and accept one" {
+    for (command, keys) in [("pin", "ctrl+alt+o"), ("scratchpad move", "ctrl+alt+shift+s"), ("scratchpad toggle", "ctrl+alt+s")] {
+        assert keys_of(defaults("ctrl+alt"), command) == ["off"]
+        let settings = preferences("{\"bindings\":[{\"command\":\"$command\",\"keys\":\"$keys\"}]}")?
+        assert keys_of(settings.shortcuts, command) == [keys.clone()]
+    }
 }
 
 test "configuration fails closed on typos, duplicate rules and shortcut collisions" {

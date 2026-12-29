@@ -104,6 +104,23 @@ struct ControllerTests {
         #expect(Set(picker.items.map(\.id)).count == picker.items.count)
     }
 
+    @Test func nativeKeymapOffersPinAndScratchpad() throws {
+        let app = try Controller(persistent: false)
+        func offered() -> [String] {
+            ActionSearch(app).items.map(\.command).filter { $0 == "pin" || $0.hasPrefix("scratchpad") }
+        }
+        #expect(offered() == ["pin", "scratchpad move"])
+        try app.editSettings { $0.bindings = [.init(command: "scratchpad move", keys: "ctrl+alt+s")] }
+        let binding = try #require(app.currentShortcuts.first { $0.keys == "ctrl+alt+s" })
+        app.trigger(binding, activate: false)
+        #expect(app.engine.visibleTiles.count == 2)
+        #expect(offered() == ["pin", "scratchpad move", "scratchpad toggle"])
+        try app.dispatch("undo", activate: false)
+        #expect(app.engine.visibleTiles.count == 3 && offered() == ["pin", "scratchpad move"])
+        app.selectWorkspace(7)
+        #expect(offered().isEmpty)
+    }
+
     @Test func brokenGeneralSettingsStillRespectImportedBindings() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

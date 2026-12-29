@@ -37,6 +37,11 @@ pub fn defaults(modifier: str) -> Vec<Shortcut> {
     for dir in directions {
         result.push(Shortcut { group: "Move", title: "Join $dir", command: "join $dir", keys: "off" })
     }
+    // Unassigned on purpose, so an update never takes a key from an app.
+    for command in ["pin", "scratchpad move", "scratchpad toggle"] {
+        let (group, title) = describe_action(command)
+        result.push(Shortcut { group: move group, title: move title, command: command.clone(), keys: "off" })
+    }
     for code in 0..LAYOUT_COUNT {
         let layout = Layout.from_code(code).name()
         result.push(Shortcut { group: "Layout", title: "Use $layout layout", command: "layout $layout", keys: "off" })

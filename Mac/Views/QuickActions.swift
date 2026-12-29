@@ -120,6 +120,10 @@ final class ActionSearch {
             }
             if action.hasSuffix("-screen") && engine.screens.count < 2 { continue }
             if engine.selected == 0 && ["Move", "Focus"].contains(item.group) { continue }
+            if engine.selected == 0 && ["pin", "scratchpad move"].contains(action) { continue }
+            if action == "scratchpad toggle" && !engine.tiles.contains(where: { $0.state.layer >= 2 }) {
+                continue
+            }
             var title = item.title
             if controller.aero == nil, let n = UInt64(action.split(separator: " ").last ?? ""),
                 (1...9).contains(n)

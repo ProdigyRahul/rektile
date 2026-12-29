@@ -284,3 +284,30 @@ test "a dialog above a zoomed window leaves the zoom alone" {
     m.observe(seen, other)
     assert m.desks[0].zoomed == 0
 }
+
+test "pin and scratchpad work in every native layout" {
+    for code in 0..LAYOUT_COUNT {
+        let m = fixture(3)
+        assert m.command("layout ${Layout.from_code(code).name()}")
+        assert m.command("focus --window-id 2")
+        assert m.command("pin")
+        assert m.command("workspace 2")
+        assert visible_ids(m) == [2]
+        assert m.command("pin")
+        assert !m.clients[m.index(2) ?? 9].floating
+        assert m.command("workspace 1")
+        assert visible_ids(m).len() == 2
+        assert m.command("scratchpad move")
+        assert visible_ids(m).len() == 1
+        assert m.command("workspace 3")
+        assert visible_ids(m).is_empty()
+        assert m.command("scratchpad toggle")
+        assert visible_ids(m).len() == 1 && m.focused() != 0
+        assert m.command("scratchpad toggle")
+        assert visible_ids(m).is_empty()
+        assert m.command("scratchpad toggle")
+        assert m.command("scratchpad move")
+        assert m.clients.len() == 3 && !m.clients[m.index(m.focused()) ?? 9].floating
+        assert valid_state(m)
+    }
+}
