@@ -1,5 +1,5 @@
 //! Compiled in temporary checkouts only. Accepts a one-byte index into a fixed command table,
-//! never a PID or an arbitrary command. The event loop follows the
+//! never an arbitrary command. The event loop follows the
 //! agent's own host.rs (MIT, see Licenses/Spaceman.txt), so that it runs as it does in the full app.
 #![allow(unsafe_code)]
 #![allow(clippy::disallowed_methods, clippy::expect_used)]
@@ -128,7 +128,7 @@ fn main() {
     );
     if !allowed
         || !spaceman::macos::accessibility_trusted()
-        || !matches!(mode.as_str(), "split" | "workspace")
+        || !matches!(mode.as_str(), "split" | "apps" | "workspace")
     {
         std::process::exit(77);
     }

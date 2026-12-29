@@ -113,7 +113,7 @@ class ComparisonTests(unittest.TestCase):
         size = {case: len(report.hosts(case, products)) for case in report.CASES}
         blocks = {2: 4, 3: 3, 4: 4}
         sessions, attempts, summaries, actions, pairs = 0, 0, 0, 0, 0
-        for (case, _), rounds in report.PLAN.items():
+        for (case, _), rounds in report.plan(directory / "raw").items():
             n, steps = size[case], len(report.CASES[case])
             sessions += n * blocks[n]
             attempts += n * blocks[n] * steps * rounds
@@ -127,7 +127,7 @@ class ComparisonTests(unittest.TestCase):
         for row in results["pairs"]:
             self.assertEqual(row["blocks"], blocks[size[row["case"]]])
             self.assertLessEqual(row["second_lower"], row["valid"])
-        for case in ("split", "snap", "workspace"):
+        for case in report.CASES:
             for product in report.hosts(case, products):
                 subset = [s for s in results["sessions"] if s["case"] == case and s["product"] == product]
                 for window_count in {s["windows"] for s in subset}:

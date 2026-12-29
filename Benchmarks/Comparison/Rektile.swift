@@ -6,11 +6,14 @@ struct IsolatedHost {
         Task { @MainActor in
             let scope = ParentScope()
             scope.check()
-            let process = ApplicationInfo(
-                pid: scope.pid, name: "Fixture", bundleID: "app.rektile.benchmark.fixture",
-                launched: scope.parent.launchDate?.timeIntervalSince1970 ?? 0, hidden: false)
+            let processes = benchmarkPIDs.map {
+                ApplicationInfo(
+                    pid: $0, name: "Fixture", bundleID: "app.rektile.benchmark.fixture",
+                    launched: NSRunningApplication(processIdentifier: $0)?.launchDate?.timeIntervalSince1970
+                        ?? 0, hidden: false)
+            }
             let source = DesktopSource(
-                applications: { getppid() == scope.pid && !scope.parent.isTerminated ? [process] : [] },
+                applications: { getppid() == scope.pid && !scope.parent.isTerminated ? processes : [] },
                 frontmost: { scope.pid }, activate: { pid in if pid != scope.pid { exit(78) } })
             let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             do {

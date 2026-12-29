@@ -11,9 +11,8 @@ struct IsolatedHost {
                 .leftHalf, .rightHalf, .topHalf, .bottomHalf, .topLeft, .bottomRight,
                 .topRight, .bottomLeft, .firstThird, .centerThird, .lastThird, .maximize,
             ]
-            guard let windows = AccessibilityElement(scope.pid).windowElements,
-                windows.count == scope.count
-            else { exit(81) }
+            let windows = benchmarkPIDs.flatMap { AccessibilityElement($0).windowElements ?? [] }
+            guard windows.count == scope.count else { exit(81) }
             func place(_ action: WindowAction, _ window: AccessibilityElement) {
                 manager.execute(ExecutionParameters(action, windowElement: window, preservesFocus: true))
             }
@@ -24,16 +23,18 @@ struct IsolatedHost {
                 let ids = windows.compactMap { $0.windowId }
                 guard ids.count == scope.count else { exit(81) }
                 let info = WindowUtil.getWindowList(ids: ids, forceRefresh: true)
-                guard info.count == scope.count && info.allSatisfy({ $0.pid == scope.pid }) else { exit(81) }
+                guard info.count == scope.count && info.allSatisfy({ benchmarkPIDs.contains($0.pid) }) else {
+                    exit(81)
+                }
                 MultiWindowManager.tileWindowsInBands(
                     direction, focusedWindow: windows[0], windows: windows,
                     visibleWindowInfo: info, screen: screen, visibleFrame: screen.visibleFrame)
             }
-            if scope.mode == "split" { tile(.columns) }
+            if scope.mode == "split" || scope.mode == "apps" { tile(.columns) }
             scope.listen { index in
                 if scope.mode == "snap" {
                     place(actions[index], windows[0])
-                } else if scope.mode == "split" {
+                } else if scope.mode == "split" || scope.mode == "apps" {
                     tile(index == 0 ? .rows : .columns)
                 } else {
                     exit(82)

@@ -1,5 +1,19 @@
 //! Sends a fixed table of actions the way a delivered hotkey does.
 use super::*;
+use std::sync::LazyLock;
+
+/// The test app and, in the case with several apps, its helper processes.
+static PIDS: LazyLock<Vec<i32>> = LazyLock::new(|| {
+    let helpers = std::env::var("BENCH_PIDS").unwrap_or_default();
+    std::iter::once(std::os::unix::process::parent_id().cast_signed())
+        .chain(helpers.split(',').filter_map(|pid| pid.parse().ok()))
+        .collect()
+});
+
+#[must_use]
+pub fn allowed(pid: i32) -> bool {
+    PIDS.contains(&pid)
+}
 
 pub struct Port {
     actions: Sender<Action>,

@@ -11,6 +11,7 @@ from statistics import fmean, median, pstdev
 
 CASES = {
     "split": ["rows", "columns"],
+    "apps": ["rows", "columns"],
     "snap": ["left-half", "right-half", "top-half", "bottom-half", "top-left", "bottom-right",
              "top-right", "bottom-left", "first-third", "center-third", "last-third", "maximize"],
     "workspace": ["send", "switch", "follow-home", "follow-away", "back-home", "back-away", "follow-return"],
@@ -18,7 +19,8 @@ CASES = {
 PRODUCTS = ("AeroSpace", "Rectangle", "Spaceman", "Rektile")
 MISSING = {"snap": ("AeroSpace", "Spaceman"), "workspace": ("Rectangle",)}
 # Separate from the runner to catch missing test cases and changed plans.
-PLAN = {("split", 2): 30, ("split", 6): 24, ("split", 12): 24, ("snap", 1): 6, ("workspace", 2): 8}
+PLAN = {("split", 2): 30, ("split", 6): 24, ("split", 12): 24, ("snap", 1): 6, ("workspace", 2): 8,
+        ("apps", 6): 24}
 MIB = 1024 ** 2
 
 
@@ -29,6 +31,11 @@ def hosts(case, products=PRODUCTS):
 def tested(folder):
     """Reports from before Spaceman was added compare three products."""
     return tuple(p for p in PRODUCTS if p != "Spaceman" or any(folder.glob("*-Spaceman.json")))
+
+
+def plan(folder):
+    """Reports before 0.6.0 have no case with several apps."""
+    return {key: rounds for key, rounds in PLAN.items() if key[0] != "apps" or any(folder.glob("*-apps-*.json"))}
 
 
 def quantile(values, fraction):
@@ -76,7 +83,7 @@ def load(folder, blocks=3):
     received = set(folder.glob("*.json"))
     runs = []
     everyone = tested(folder)
-    for (case, count) in PLAN:
+    for (case, count) in plan(folder):
         products = hosts(case, everyone)
         # Every product runs equally often in every position.
         for block in range(math.ceil(blocks / len(products)) * len(products)):
@@ -153,7 +160,7 @@ def report(runs):
     # within the same session as independent observations.
     pair_rows = []
     products = tuple(p for p in PRODUCTS if any(run["product"] == p for run in runs))
-    for case, count in PLAN:
+    for case, count in [key for key in PLAN if any((run["mode"], run["windows"]) == key for run in runs)]:
         for left, right in combinations(hosts(case, products), 2):
             for metric in ("p50_ms", "p95_ms", "cpu_ms", "idle_footprint_mib", "startup_ms"):
                 def by_block(app):
@@ -185,7 +192,7 @@ def markdown(data):
         sections.append("")
 
     def task(row):
-        return {"split": f"{row['windows']} windows", "snap": "Snaps", "workspace": "Workspaces"}[row["case"]]
+        return {"split": f"{row['windows']} windows", "apps": f"{row['windows']} apps", "snap": "Snaps", "workspace": "Workspaces"}[row["case"]]
 
     summary = data["summary"]
     products = tuple(p for p in PRODUCTS if any(r["product"] == p for r in summary))
@@ -212,6 +219,8 @@ def markdown(data):
     sections.extend(["Ready is the median from process launch to host readiness, including initial tiling where applicable. Very small idle percentages round to zero over these short samples.", ""])
     for case, count in PLAN:
         rows = [r for r in data["actions"] if r["case"] == case and r["windows"] == count]
+        if not rows:
+            continue
         matrix = {(r["action"], r["product"]): r for r in rows}
         values = []
         for action in CASES[case]:

@@ -62,11 +62,11 @@ def aero():
     shutil.copyfile(HERE / "AeroMain.swift", tree / "Sources/AeroSpaceApp/AeroSpaceApp.swift")
     adapt(tree, "Sources/AppBundle/tree/MacApp.swift", [
         ("if pid == myPid { return nil }",
-         "guard pid == getppid(), nsApp.bundleIdentifier == \"app.rektile.benchmark.fixture\" else { return nil }"),
+         "guard benchmarkPIDs.contains(pid) else { return nil }"),
         ("for nsApp in NSWorkspace.shared.runningApplications {",
-         "if let nsApp = NSRunningApplication(processIdentifier: getppid()) {"),
+         "for nsApp in benchmarkPIDs.compactMap({ NSRunningApplication(processIdentifier: $0) }) {"),
         ("if nsApp.activationPolicy == .regular, let app", "if nsApp.activationPolicy == .accessory, let app"),
-        ("if app.nsApp.activationPolicy != .regular {", "if app.nsApp.processIdentifier != getppid() {"),
+        ("if app.nsApp.activationPolicy != .regular {", "if !benchmarkPIDs.contains(app.nsApp.processIdentifier) {"),
     ])
     run("swift", "build", "-c", "release", "--product", "AeroSpaceApp", "-j", "5", cwd=tree)
     folder = wrap("Aero", tree / ".build/release/AeroSpaceApp", "app.rektile.comparison.aero")
@@ -107,14 +107,14 @@ def spaceman():
         ("        let mut registration = ptr::null_mut();",
          "        if id < u32::MAX {\n            return Ok(());\n        }\n"
          "        let mut registration = ptr::null_mut();")])
-    # Every window and application list keeps only the fixture's process.
-    parent = "unsafe { libc::getppid() }"
+    # Every window and application list keeps only the fixture's processes.
+    allowed = "crate::app::comparison::allowed(pid)"
     adapt(tree, "src/macos/ax.rs", [
         (".filter(|(_, _, layer)| matches!(layer, 0 | 3))",
-         f".filter(|(pid, _, layer)| *pid == {parent} && matches!(layer, 0 | 3))"),
+         f".filter(|&(pid, _, layer)| {allowed} && matches!(layer, 0 | 3))"),
         ("        };\n        if !is_modal_rescue_layer(layer)",
-         f"        }};\n        if pid != {parent} || !is_modal_rescue_layer(layer)")])
-    adapt(tree, "src/macos/events.rs", [("                (pid > 0\n", f"                (pid == {parent}\n")])
+         f"        }};\n        if !{allowed} || !is_modal_rescue_layer(layer)")])
+    adapt(tree, "src/macos/events.rs", [("                (pid > 0\n", f"                ({allowed}\n")])
     run("cargo", "build", "--release", "--locked", "--bin", "comparison", cwd=tree)
     sign(wrap("Spaceman", tree / "target/release/comparison", "app.rektile.comparison.spaceman").parent)
 

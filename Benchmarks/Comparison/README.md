@@ -4,11 +4,11 @@
 
 ## What runs
 
-An AppKit process owns every test window. It launches one release-optimized host at a time and sends one byte through a pipe per operation. Each byte selects a fixed command. The host must be a direct child of this foreground accessory app. It checks the parent's identifier, PID and existing Accessibility trust before accepting requests. It exits when the pipe closes. The driver stops if focus leaves the fixture. It never sends a global shortcut, grants a permission, reads personal window titles or changes the installed managers.
+An AppKit process owns every test window, except in the case with several apps, where five helper processes own one window each. It launches one release-optimized host at a time and sends one byte through a pipe per operation. Each byte selects a fixed command. The host must be a direct child of this foreground accessory app. It checks the parent's identifier, PID and existing Accessibility trust before accepting requests. It exits when the pipe closes. The driver stops if focus leaves the fixture. It never sends a global shortcut, grants a permission, reads personal window titles or changes the installed managers.
 
 These are **controlled source builds**. Each product's normal app entry point is replaced. The comparison excludes global event delivery, menu bars, login items, updaters, welcome flows and arbitrary desktop discovery. Compare the cost of actions on known windows, including the actual macOS frame updates. Allow for additional work in a full installation. Cold starts, visible animation, display scanout and total system CPU would require separate experiments.
 
-- [AeroSpace adapter](Aero.swift) runs the upstream startup refresh and light sessions, including native AX operations and scheduled refreshes. Its two discovery paths accept only the fixture's PID. The [build script](build.py) shows the temporary source edits. It selects zero gaps and persistent workspaces 1 and 2 with no user hooks.
+- [AeroSpace adapter](Aero.swift) runs the upstream startup refresh and light sessions, including native AX operations and scheduled refreshes. Its two discovery paths accept only the fixture's processes. The [build script](build.py) shows the temporary source edits. It selects zero gaps and persistent workspaces 1 and 2 with no user hooks.
 - [Rectangle adapter](Rectangle.swift) calls the upstream WindowManager for individual snap actions and MultiWindowManager for tiling. It supplies only the child-visible AX windows and the matching Core Graphics records from the parent. Both band limits equal the tested window count, so each action requests one row or column of all windows.
 - [Spaceman adapter](Spaceman.rs) starts the upstream agent with its own event loop and wake-up path, the Columns layout, no gaps, and no menu bar icon, overlay or trackpad swipes. It [sends the action](SpacemanPort.rs) that a delivered shortcut would send. The edits in the build script limit its window and application lists to the fixture and skip registering shortcuts. It needs Rust 1.100.
 - [Rektile adapter](Rektile.swift) starts the ordinary Controller with a temporary settings store and the fixture as the only application. The automatic sessions use two persistent workspaces and zero gaps. The snap sessions select the manual Rectangle profile. The release Blood library, native observation, placement and recovery journal remain active.
@@ -40,17 +40,19 @@ Compare installed package sizes separately with `python3 -B Benchmarks/Compariso
 
 ## Protocol
 
-The full protocol has 65 sessions, each with a fresh manager process, an untimed action cycle, three seconds of idle sampling before and after the workload, and one measured block. The order rotates, so for a given workload each product runs equally often in every position.
+The full protocol has 81 sessions, each with a fresh manager process, an untimed action cycle, three seconds of idle sampling before and after the workload, and one measured block. The order rotates, so for a given workload each product runs equally often in every position.
 
 | Workload | Products | Sessions per product | Actions per session | Measured total |
 | --- | --- | ---: | ---: | ---: |
 | Two windows, rows and columns | All four | 4 | 60 | 960 |
 | Six windows, rows and columns | All four | 4 | 48 | 768 |
 | Twelve windows, rows and columns | All four | 4 | 48 | 768 |
+| Six apps with one window each, rows and columns | All four | 4 | 48 | 768 |
 | One window, 12 snap actions | Rectangle, Rektile | 4 | 72 | 576 |
 | Two windows, 7 workspace actions | AeroSpace, Spaceman, Rektile | 3 | 56 | 504 |
 
 - **Split** starts with columns and alternates rows and columns. The driver checks every target slot on the same visible screen, ignoring which application-specific tree order filled it.
+- **Apps** repeats the split test with every window in a process of its own, as on a normal desktop. The helpers send each frame with its time from the system-wide clock. The reports up to 0.5.0 did not include it.
 - **Snap** cycles through left, right, top and bottom halves, the four corners, three thirds and maximize. These are manual frame requests. AeroSpace and Spaceman have different window-management semantics.
 - **Workspace** sends the selected window to 2, visits it, follows it to 1 and back to 2, alternates workspaces twice and follows the window home. The driver checks the identity of the key window, visible geometry and whether the other window is parked. Rectangle has no corresponding virtual workspace commands.
 

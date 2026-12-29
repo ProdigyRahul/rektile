@@ -15,7 +15,7 @@ HOSTS = {"AeroSpace": WORK / "Aero.app/Contents/MacOS/Aero",
          "Spaceman": WORK / "Spaceman.app/Contents/MacOS/Spaceman",
          "Rektile": WORK / "Local.app/Contents/MacOS/Local"}
 DRIVER = WORK / "Fixture.app/Contents/MacOS/Fixture"
-TESTS = [("split", 2, 30), ("snap", 1, 6), ("workspace", 2, 8), ("split", 6, 24), ("split", 12, 24)]
+TESTS = [("split", 2, 30), ("snap", 1, 6), ("workspace", 2, 8), ("split", 6, 24), ("split", 12, 24), ("apps", 6, 24)]
 
 
 def wait_until_unused(seconds):
