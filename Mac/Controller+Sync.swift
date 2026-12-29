@@ -271,6 +271,18 @@ extension Controller {
             try routeNewWindows(
                 &observed, in: next, labels: result.labels, areas: areas, screens: screens)
             next.policy.float_new = config.floatNewWindows
+            // Undo returns to what the windows would do without this.
+            var unrestored: Engine?
+            if full, config.restoreDisplays,
+                var restored = arrangements.change(from: displays, to: screens, leaving: prior)
+            {
+                restored.assign(screens, pins: aero?.pins ?? [])
+                let places = restored.placing(observed, from: next)
+                try next.observe(observed, areas: areas, active: activeID)
+                unrestored = next
+                (next, observed, activeID) = (restored, places, 0)
+                next.policy.float_new = config.floatNewWindows
+            }
             try next.observe(observed, areas: areas, active: activeID)
             // Every write to these draws an open window again.
             if next.changed(since: prior) { engine = next }
@@ -289,6 +301,7 @@ extension Controller {
             }
             if full && displays != screens { displays = screens }
             if !History.survives(prior, engine) { history = History() }
+            if let unrestored { history.record(unrestored) }
             if isDragging {
                 isDragging = false
                 defer { (dragPath, draggedFrom) = (nil, nil) }
@@ -310,7 +323,7 @@ extension Controller {
             if !prior.screens.isEmpty { followMonitor(from: prior.currentScreen?.id) }
             let refocus =
                 !request.focus
-                && (strayFocus || returnedHidden || engine.page != prior.page
+                && (strayFocus || returnedHidden || unrestored != nil || engine.page != prior.page
                     || (engine.effective == .accordion && prior.selected != engine.selected))
             apply(focus: refocus, repair: true)
             if !engine.arranges(like: prior) { rememberSoon() }

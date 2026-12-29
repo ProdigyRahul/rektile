@@ -7,7 +7,10 @@ struct Display: Sendable, Identifiable, Equatable {
     let usable: CGRect
     var builtIn = false
     var dockAtRight = false
+    /// Stays the same when a display is connected again, unlike the number.
+    var uuid: String?
 
+    var identity: String { uuid ?? String(id) }
     var workArea: WorkArea { WorkArea(id: id, area: Frame(usable), page: 0) }
 
     // AppKit uses a bottom-left origin. The global AX origin is the top
@@ -27,7 +30,10 @@ struct Display: Sendable, Identifiable, Equatable {
                 bounds: accessibilityRect(screen.frame, primaryTop: primaryTop),
                 usable: accessibilityRect(screen.visibleFrame, primaryTop: primaryTop),
                 builtIn: CGDisplayIsBuiltin(number.uint32Value) != 0,
-                dockAtRight: screen.visibleFrame.maxX < screen.frame.maxX - 1)
+                dockAtRight: screen.visibleFrame.maxX < screen.frame.maxX - 1,
+                uuid: CGDisplayCreateUUIDFromDisplayID(number.uint32Value).flatMap {
+                    CFUUIDCreateString(nil, $0.takeRetainedValue()) as String?
+                })
         }
     }
 }

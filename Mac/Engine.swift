@@ -310,6 +310,28 @@ struct Engine {
         session.serial = max(session.serial, serial)
     }
 
+    /// `displays` has the current number of each display that `saved` used.
+    mutating func take(_ saved: Engine, displays: [UInt64: UInt64]) {
+        for (index, desk) in saved.desks.enumerated() where desks.indices.contains(index) {
+            desks[index] = desk
+            desks[index].owner = displays[desk.owner] ?? desk.owner
+        }
+        tiles = saved.tiles
+        groups = saved.groups
+        session.current = saved.session.current
+        session.last_window = saved.session.last_window
+        session.last_page = saved.session.last_page
+        session.branches = saved.session.branches
+        session.serial = max(session.serial, saved.session.serial)
+        for screen in screens { lastPages[screen.id] = screen.page }
+        screens = saved.screens.map { screen in
+            var screen = screen
+            screen.id = displays[screen.id] ?? screen.id
+            lastPages[screen.id] = nil
+            return screen
+        }
+    }
+
     /// Returns the page of a workspace, and adds one that a command created
     /// in the earlier session.
     mutating func page(named name: String, adding: Bool) -> UInt64? {

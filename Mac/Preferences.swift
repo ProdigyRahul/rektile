@@ -65,6 +65,8 @@ struct Preferences: Encodable, Equatable, Sendable {
     var floatNewWindows: Bool
     /// Return to the previous workspace after a long press of a workspace key.
     var peekWorkspaces: Bool
+    /// Keep one arrangement for each set of connected displays.
+    var restoreDisplays: Bool
     var modifier: String
     var workspaces: [DeskSettings]
     var rules: [AppRule]
@@ -166,11 +168,12 @@ extension Preferences {
         var workspaceIndicator = false
         var floatNewWindows = false
         var peekWorkspaces = false
+        var restoreDisplays = false
         var modifier = ""
         var workspaces: [DeskSettings] = []
         var rules: [AppRule] = []
         var bindings: [KeyOverride] = []
-        try input.object(14) { name, value in
+        try input.object(15) { name, value in
             switch name {
             case "version": version = try value.integer()
             case "gap": gap = try value.integer()
@@ -182,6 +185,7 @@ extension Preferences {
             case "workspaceIndicator": workspaceIndicator = try value.bool()
             case "floatNewWindows": floatNewWindows = try value.bool()
             case "peekWorkspaces": peekWorkspaces = try value.bool()
+            case "restoreDisplays": restoreDisplays = try value.bool()
             case "modifier": modifier = try value.string()
             case "workspaces": workspaces = try value.array { try DeskSettings(reading: &$0) }
             case "rules": rules = try value.array { try AppRule(reading: &$0) }
@@ -194,7 +198,8 @@ extension Preferences {
             version: version, gap: gap, margin: margin, smart: smart, soloWidth: soloWidth,
             focusFollowsMouse: focusFollowsMouse, swipeFingers: swipeFingers,
             workspaceIndicator: workspaceIndicator, floatNewWindows: floatNewWindows,
-            peekWorkspaces: peekWorkspaces, modifier: modifier, workspaces: workspaces, rules: rules,
+            peekWorkspaces: peekWorkspaces, restoreDisplays: restoreDisplays, modifier: modifier,
+            workspaces: workspaces, rules: rules,
             bindings: bindings)
     }
 }

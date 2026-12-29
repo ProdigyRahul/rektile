@@ -92,6 +92,7 @@ final class Controller {
     @ObservationIgnored var shortcutTask: Task<Void, Never>?
     @ObservationIgnored var pendingShortcuts: [Shortcut] = []
     @ObservationIgnored var peek: Peek?
+    @ObservationIgnored var arrangements = DisplayArrangements()
     @ObservationIgnored var saveTask: Task<Void, Never>?
     @ObservationIgnored var memoryTask: Task<Void, Never>?
     @ObservationIgnored let memoryURL: URL

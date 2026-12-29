@@ -45,6 +45,18 @@ struct WorkspaceOptions: View {
                 ).labelsHidden()
             }
         }
+        Divided {
+            SettingRow(
+                title: "Remember each set of displays",
+                note: "Connect or disconnect a display, and windows return to where they were with that set."
+            ) {
+                Toggle(
+                    "Remember each set of displays",
+                    isOn: Binding(
+                        get: { controller.config.restoreDisplays }, set: { controller.setRestoreDisplays($0) })
+                ).labelsHidden()
+            }
+        }
     }
 
     private var hint: String? {

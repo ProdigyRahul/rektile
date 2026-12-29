@@ -100,6 +100,7 @@ extension Controller {
         focusRevision &+= 1
         engine = next
         history = History()
+        arrangements = DisplayArrangements()
         bindingMode = "main"
         recording = nil
         revision &+= 1
