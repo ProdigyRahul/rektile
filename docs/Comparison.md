@@ -47,6 +47,7 @@ Compared on 29 December 2026: Rektile 0.6.0, [Spaceman 0.3.11](https://github.co
 | Command line | Yes, with shell completion | Yes | Yes, with manual pages and shell completion | No, URL actions |
 | Reacts to window events | Event stream for your scripts | No | Runs your commands | No |
 | App rules | Yes, without window titles | Yes, including window titles | Yes, including window titles | Ignore an app |
+| Suggests a rule for what you keep doing | Yes | No | No | No |
 | Drag a border to resize, a title bar to rearrange | Yes | Yes | Yes | No |
 | Focus follows mouse | Yes | Experimental | Yes | No |
 | Trackpad swipe between workspaces | Yes, off by default | Yes | No | No |

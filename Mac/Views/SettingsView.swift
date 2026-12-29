@@ -220,34 +220,73 @@ private struct Rules: View {
 
     var body: some View {
         let rules = controller.effectiveRules
-        if rules.isEmpty {
-            VStack(spacing: 14) {
-                Image(systemName: "macwindow.on.rectangle").font(.system(size: 28)).foregroundStyle(Ink.quiet)
-                Text("Every app follows the current layout").sectionTitle()
-                Button("Add an app") { add() }.buttonStyle(PrimaryButton())
+        let suggested = controller.suggestedRules
+        if rules.isEmpty && suggested.isEmpty {
+            VStack(spacing: 20) {
+                VStack(spacing: 14) {
+                    Image(systemName: "macwindow.on.rectangle").font(.system(size: 28)).foregroundStyle(
+                        Ink.quiet)
+                    Text("Every app follows the current layout").sectionTitle()
+                    Button("Add an app") { add() }.buttonStyle(PrimaryButton())
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                suggestions
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 52)
+            .padding(.bottom, 20)
         } else {
             ScrollingPage {
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(spacing: 0) {
-                        ForEach(rules) { rule in
-                            let inherited = !controller.config.rules.contains { $0.id == rule.id }
-                            if rule.id != rules.first?.id { Hairline().padding(.leading, 52) }
-                            RuleRow(controller: controller, rule: rule)
-                                .disabled(inherited)
-                                .help(inherited ? "Defined in your AeroSpace configuration" : rule.bundleID)
+                    if !suggested.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(suggested) { rule in
+                                if rule.id != suggested.first?.id { Hairline().padding(.leading, 52) }
+                                SuggestedRule(controller: controller, rule: rule)
+                            }
                         }
+                        .card()
                     }
-                    .card()
+                    if !rules.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(rules) { rule in
+                                let inherited = !controller.config.rules.contains { $0.id == rule.id }
+                                if rule.id != rules.first?.id { Hairline().padding(.leading, 52) }
+                                RuleRow(controller: controller, rule: rule)
+                                    .disabled(inherited)
+                                    .help(inherited ? "Defined in your AeroSpace configuration" : rule.bundleID)
+                            }
+                        }
+                        .card()
+                    }
                     Button {
                         add()
                     } label: {
                         Label("Add an app", systemImage: "plus")
                     }
+                    suggestions.padding(.top, 8)
                 }
             }
         }
+    }
+
+    private var suggestions: some View {
+        let manual = controller.input.keymap.manual
+        return SettingRow(
+            title: "Suggest rules",
+            note: "When you float or move new windows of an app the same way three times"
+        ) {
+            Toggle(
+                "Suggest rules",
+                isOn: Binding(
+                    get: { controller.input.suggestsRules != false },
+                    set: { value in
+                        do { try controller.setSuggestsRules(value) } catch {
+                            controller.notify(error.localizedDescription)
+                        }
+                    })
+            ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+        }
+        .card()
+        .disabled(manual || controller.lockedPreview)
     }
 
     private func add() {
@@ -255,6 +294,22 @@ private struct Rules: View {
         do {
             try controller.editSettings { $0.rules.append(.init(bundleID: bundle, behavior: .tile)) }
         } catch { controller.notify(error.localizedDescription) }
+    }
+}
+
+private struct SuggestedRule: View {
+    let controller: Controller
+    let rule: AppRule
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ApplicationIcon(label: WindowLabel(id: 0, name: "", bundleID: rule.bundleID, pid: 0), size: 28)
+            Text(controller.question(for: rule)).lineLimit(1)
+            Spacer()
+            Button("No") { controller.declineRule(rule) }
+            Button("Always") { controller.acceptRule(rule) }
+        }
+        .padding(.horizontal, 14).frame(height: 48)
     }
 }
 

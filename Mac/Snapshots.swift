@@ -136,6 +136,22 @@
             }
             indicator.stop()
             controller.openSettings(.rules)
+            try render("rules-empty")
+            controller.habits.apps = [
+                "com.apple.Stickies": Habits.code(page: 0, floating: true) | 3,
+                "com.apple.mail": Habits.code(page: 2, floating: false) | 3,
+            ]
+            let question = RuleSuggestion()
+            for dark in [false, true] {
+                question.show(controller.suggestedRules[dark ? 1 : 0], for: controller)
+                guard let panel = question.panel else { break }
+                panel.alphaValue = 0
+                try render(
+                    dark ? "rule-question-dark" : "rule-question", dark: dark, width: Int(panel.frame.width),
+                    height: Int(panel.frame.height), panel: panel)
+            }
+            question.stop()
+            try render("rules-suggested", dark: true)
             try controller.editSettings { config in
                 config.rules = [
                     AppRule(bundleID: "com.apple.Safari", behavior: .tile, workspace: 2),

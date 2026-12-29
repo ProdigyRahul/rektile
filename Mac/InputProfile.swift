@@ -33,6 +33,8 @@ struct InputProfile: Codable, Equatable {
     var outline: FocusOutline.Mode?
     /// Offer the other windows for the space beside a snapped one.
     var suggestsWindows: Bool?
+    /// Offers a rule for a correction that keeps coming back. On unless false.
+    var suggestsRules: Bool?
     var plans: [WindowPlan]?
     var apps: [AppKey]?
 

@@ -335,6 +335,7 @@ extension Controller {
                 && (strayFocus || returnedHidden || lateFocus || unrestored != nil || engine.page != prior.page
                     || (engine.effective == .accordion && prior.selected != engine.selected))
             apply(focus: refocus, repair: true)
+            learnHabits(since: prior, seen: result.seen)
             if drop != nil { suggestWindows() }
             if !engine.arranges(like: prior) { rememberSoon() }
             if result.incomplete || !result.seen.matches(lastSeen) { quietRepairs = 0 }
@@ -627,6 +628,7 @@ extension Controller {
             snapLayer = layer
             if imported?.modes.contains(bindingMode) != true { bindingMode = "main" }
             history = History()
+            arrivals = [:]
             revision &+= 1
             registerShortcuts()
             trackPointer()

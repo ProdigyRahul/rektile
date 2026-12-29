@@ -12,6 +12,7 @@ The [Blood package](../package.blood) owns geometry, layout selection, constrain
 | Nested trees, monitors and profiles | `src/tree*.blood`, `src/monitors.blood`, `src/aero_*.blood` |
 | Snapping and saved layouts | `src/snap*.blood`, `src/placement.blood`, `src/window_plans.blood` |
 | Groups, scratch, mouse and trackpad gestures | `src/groups.blood`, `src/overlay.blood`, `src/dwindle.blood`, `src/pointer.blood`, `src/swipe.blood` |
+| Suggested rules | `src/habits.blood`, `Mac/Habits.swift` |
 | Commands and CLI | `src/commands.blood`, `src/actions.blood`, `src/main.blood`, `src/completions.blood` |
 | Settings and keys | `src/config.blood`, `src/shortcuts.blood` |
 | C interface | `src/bridge.blood`, `Bridge/module.modulemap`, `Mac/Engine.swift` |
@@ -56,6 +57,8 @@ While any process holds Secure Input, macOS does not match a Carbon hotkey that 
 Raising a window of an app in the background with `AXRaise` puts it right below the focused window and does not activate its app. This was measured on macOS 26. Raising a window of the focused app would move the keyboard, so `src/lifting.blood` decides which windows to raise and `WindowServer.lift` leaves out that app. It happens once macOS has confirmed the focus and again 120 ms later, because an app can report its new focus before its window has moved up. An app that comes to the front anyway loses the keyboard again and is left alone from then on.
 
 The focus outline is a panel ordered right below the focused window by its window number, so it never covers content and never takes a click.
+
+A new window is compared with itself two minutes later, or when it closes. `src/habits.blood` counts a correction only if it equals the last one for that app, and starts over when a tiled window was left alone. Windows that float by themselves or close early do not count. After the third time in a row the app asks once. An app with a rule is never counted.
 
 Undo keeps up to 40 copies of the engine value with the time and the title of the change, in memory only. Before an earlier arrangement returns, `Engine.adopting(windowsOf:)` brings it up to date with the windows that are open now. A change of displays clears the history.
 

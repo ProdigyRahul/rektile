@@ -1,0 +1,44 @@
+namespace rektile
+
+/// What someone keeps doing to the new windows of an app, and how many times
+/// in a row. A `page` of 0 means that they stay where they open.
+@derive(Copy)
+pub struct Habit {
+    pub streak: u32 = 0
+    pub floats: bool = false
+    pub page: u64 = 0
+}
+
+/// So many corrections in a row are worth a rule.
+const HABIT_FORMED: u32 = 3
+
+/// The habit after one more window, given how it opened and how it was left.
+pub fn habit_after(habit: Habit, opened: Habit, left: Habit, closed: bool) -> Habit {
+    let moved = left.page != opened.page
+    if !moved && left.floats == opened.floats {
+        // Where the habit would have put it, so nothing had to be done.
+        let agrees = habit.streak > 0 && left.floats == habit.floats && (habit.page == 0 || habit.page == left.page)
+        // One that closed early or floats by itself says nothing about the others.
+        return if agrees || closed || left.floats { habit } else { Habit {} }
+    }
+    let seen = Habit { streak: 1, floats: left.floats, page: if moved { left.page } else { 0 } }
+    if habit.streak == 0 || habit.floats != seen.floats || habit.page != seen.page { return seen }
+    Habit { streak: std.num.min(HABIT_FORMED, habit.streak + 1), ..seen }
+}
+
+// Two bits for the streak, one for floating and the rest for the workspace.
+priv fn habit_code(habit: Habit) -> u32 {
+    habit.streak | (if habit.floats { 4u32 } else { 0u32 }) | (habit.page.to_u32() << 3)
+}
+
+priv fn habit_from(code: u32) -> Habit {
+    Habit { streak: code & 3, floats: code & 4 != 0, page: (code >> 3).to_u64() }
+}
+
+/// `opened` and `left` use the same code, without a streak.
+@export("rt_habit")
+pub fn habit_step(code: u32, opened: u32, left: u32, closed: bool) -> u32 {
+    let (from, to) = (habit_from(opened), habit_from(left))
+    if from.page == 0 || from.page > MAX_DESKS || to.page == 0 || to.page > MAX_DESKS { return code }
+    habit_code(habit_after(habit_from(code), from, to, closed))
+}

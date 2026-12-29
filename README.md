@@ -30,6 +30,7 @@ Automatic layouts, named workspaces and Rectangle-style snapping in one small ap
 - **Tabs for any windows.** Stack windows of different apps in one tile and switch with a click or a key.
 - **Nothing gets lost.** See all workspaces at once, or hold a key and tab through your recent windows.
 - **Keep your shortcuts.** Use the built-in keymap, switch to AeroSpace, Rectangle, Spectacle or Omarchy keys, or load your existing AeroSpace config. Rektile never changes that file.
+- **Learns your habits.** Float or move an app's new windows the same way three times, and Rektile offers to do it for you.
 - **Try it first.** The app opens with sample windows. It touches your real ones only after you choose **Start tiling**.
 - **Undo with pictures.** Hold the undo key to see your earlier arrangements and let go on the one you want. Pause to put every window back where it was.
 - **Picks up where you left off.** Workspaces, layouts and sizes come back after a restart.
@@ -59,7 +60,7 @@ match style {
 
 - **It takes almost no time.** The engine works out a new layout for 12 windows in about 0.3 µs on an M4 Pro. The rest of each action is macOS and your apps moving the windows.
 - **One engine everywhere.** The live desktop, the preview and the `rektile` command share the same Blood code. Swift calls it through a generated C header, and its tests also run on Linux.
-- **Tested on every push.** The engine has 143 tests. Thirteen of them use random input and run with 1,024 seeds each.
+- **Tested on every push.** The engine has 147 tests. Thirteen of them use random input and run with 1,024 seeds each.
 
 Blood is still pre-alpha, so Rektile pins the compiler version. The [engineering notes](docs/Engineering.md) explain how the two languages fit together.
 

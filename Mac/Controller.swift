@@ -51,6 +51,7 @@ final class Controller {
     @ObservationIgnored var suggesting: Task<Void, Never>?
     @ObservationIgnored var pressedShortcut: Shortcut?
     var onGrid: (() -> Void)?
+    var onSuggestRule: ((AppRule) -> Void)?
     @ObservationIgnored var focusRevision: UInt64 = 0
     var onBinding: ((Shortcut) -> Void)?
     var onChange: (() -> Void)?
@@ -105,6 +106,10 @@ final class Controller {
     @ObservationIgnored var memoryTask: Task<Void, Never>?
     @ObservationIgnored let memoryURL: URL
     @ObservationIgnored var savedMemory: SessionMemory?
+    var habits = Habits()
+    @ObservationIgnored let habitsURL: URL
+    @ObservationIgnored var habitsTask: Task<Void, Never>?
+    @ObservationIgnored var arrivals: [UInt64: Habits.Arrival] = [:]
     /// While macOS quits every app, the layout empties step by step.
     @ObservationIgnored var logoutUntil: ContinuousClock.Instant?
     @ObservationIgnored var expected: [ExpectedWindow] = []
@@ -167,6 +172,7 @@ final class Controller {
         self.store = store
         self.persistent = persistent
         self.memoryURL = support.appendingPathComponent("session.json")
+        self.habitsURL = support.appendingPathComponent("habits.json")
         self.server = WindowServer(
             journal: RecoveryJournal(url: support.appendingPathComponent("recovery.json")))
         var loadError: String?
@@ -193,6 +199,7 @@ final class Controller {
                 settingsIssue = loadError
             }
         }
+        if persistent, let saved = Habits.read(from: habitsURL) { habits = saved }
         if !persistent || loadError != nil {
             // The profile can still be valid when the general settings
             // failed to load. Preserve its precedence over snap bindings.
@@ -542,6 +549,7 @@ final class Controller {
         indicator.stop()
         outline.stop()
         planTask?.cancel()
+        arrivals = [:]
         isDragging = false
         pointerTask?.cancel()
         pointerTask = nil

@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: ControlWindow?
     private var menu: StatusMenu?
     private var panel: TransientPanel?
+    private let suggestion = RuleSuggestion()
     private let tabs = WindowTabs()
     private var terminating = false
     private var hasApplicationMenu = false
@@ -142,6 +143,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 {
                     manager.notify(error.localizedDescription)
                 }
+            }
+            manager.onSuggestRule = { [weak self, weak manager] rule in
+                if let manager { self?.suggestion.show(rule, for: manager) }
             }
             let subscriptions = control.subscriptions
             subscriptions.controller = manager

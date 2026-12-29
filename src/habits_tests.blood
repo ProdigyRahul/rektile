@@ -1,0 +1,42 @@
+namespace rektile
+
+priv fn place(page: u64, floats: bool) -> Habit { Habit { page: page, floats: floats } }
+
+test "the same correction three times in a row becomes a habit" {
+    let habit = Habit {}
+    for streak in 1u32..4u32 {
+        habit = habit_after(habit, place(1, false), place(1, true), false)
+        assert habit.streak == streak && habit.floats && habit.page == 0
+    }
+    // It opened on another workspace, but was floated there all the same.
+    habit = habit_after(habit, place(2, false), place(2, true), false)
+    assert habit.streak == 3 && habit.page == 0
+}
+
+test "a window that is left alone ends a habit unless it is where the habit puts it" {
+    let habit = Habit { streak: 2, page: 3 }
+    assert habit_after(habit, place(3, false), place(3, false), false).streak == 2
+    assert habit_after(habit, place(1, false), place(1, false), false).streak == 0
+    // A dialog that floats by itself, or a window that is gone again at once.
+    assert habit_after(habit, place(1, true), place(1, true), false).streak == 2
+    assert habit_after(habit, place(1, false), place(1, false), true).streak == 2
+}
+
+test "another correction starts over" {
+    let habit = Habit { streak: 2, page: 3 }
+    let other = habit_after(habit, place(1, false), place(4, false), true)
+    assert other.streak == 1 && other.page == 4 && !other.floats
+    let both = habit_after(habit, place(1, false), place(3, true), false)
+    assert both.streak == 1 && both.page == 3 && both.floats
+}
+
+test "a habit survives its code" {
+    for streak in 0u32..4u32 {
+        for page in [0u64, 1, 9, MAX_DESKS] {
+            for floats in [true, false] {
+                let read = habit_from(habit_code(Habit { streak: streak, floats: floats, page: page }))
+                assert read.streak == streak && read.page == page && read.floats == floats
+            }
+        }
+    }
+}

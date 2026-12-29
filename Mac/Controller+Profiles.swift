@@ -103,6 +103,8 @@ extension Controller {
         focusRevision &+= 1
         engine = next
         history = History()
+        // The same number can be another workspace now.
+        arrivals = [:]
         arrangements = DisplayArrangements()
         bindingMode = "main"
         recording = nil
