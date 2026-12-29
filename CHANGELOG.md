@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.5.0 · 29 December 2026
 
 - Remember windows that leave an app's list without closing. Entering fullscreen, changing macOS Space or locking the screen no longer moves them to the current workspace.
 - Keep a window in its tile when you open, select or close one of its native tabs.
