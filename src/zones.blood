@@ -1,0 +1,16 @@
+namespace rektile
+
+/// The zone under the pointer, counted from one. Zero means none. Where zones
+/// overlap the smallest one wins, so a zone inside another can be reached.
+@export("rt_zone_at")
+pub fn zone_at(zones: [Rect], x: i64, y: i64) -> u64 {
+    let best = 0u64
+    let size = 0i64
+    for i in 0..zones.len() {
+        let zone = zones[i]
+        if !zone.valid() || x < zone.x || y < zone.y || x >= zone.x + zone.w || y >= zone.y + zone.h { continue }
+        let area = zone.w * zone.h
+        if best == 0 || area < size { best = i + 1; size = area }
+    }
+    best
+}

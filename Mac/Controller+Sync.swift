@@ -262,14 +262,14 @@ extension Controller {
             if full { next.assign(screens, pins: aero?.pins ?? []) }
             let ordered = aero == nil ? screens : screens.sortedForTiling
             var observed = result.seen
-            var drop: EdgeTarget?
-            if isDragging && input.snapEdges && desktop.controlsPointer,
+            var drop: DropTarget?
+            if isDragging && desktop.controlsPointer,
                 let point = CGEvent(source: nil)?.location,
                 let original = prior.tiles.first(where: { $0.id == activeID && !$0.sleeping }),
                 let index = observed.firstIndex(where: { $0.id == activeID }),
                 Self.dragged(from: original.frame.rect, to: observed[index].frame.rect)
             {
-                drop = EdgeTarget.at(point, displays: screens, prior: edges.target)
+                drop = edges.drop(at: point, on: self)
                 if drop != nil { observed[index].frame = original.frame }
             }
             edges.stop()

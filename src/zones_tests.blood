@@ -1,0 +1,12 @@
+namespace rektile
+
+test "a dragged window goes to the smallest zone under the pointer" {
+    let left = Rect { x: -800, y: 0, w: 400, h: 600 }
+    let right = Rect { x: -400, y: 0, w: 400, h: 600 }
+    let inner = Rect { x: -300, y: 100, w: 200, h: 200 }
+    assert zone_at([left, right, inner], -800, 0) == 1
+    assert zone_at([left, right, inner], -400, 599) == 2 && zone_at([left, right, inner], -401, 599) == 1
+    assert zone_at([left, right, inner], -200, 200) == 3 && zone_at([inner, right], -200, 200) == 1
+    assert zone_at([left, right, inner], 0, 10) == 0 && zone_at([left, right, inner], -10, 600) == 0
+    assert zone_at([], 5, 5) == 0
+}

@@ -15,6 +15,8 @@ struct SnapPreferences: Codable, Sendable, Equatable {
     var linked: Bool?
     /// Windows snapped side by side come forward together.
     var together: Bool?
+    /// The zones for a drag with ⇧: the name of a set or the ID of a saved layout.
+    var zones: String?
     var rowLimit: UInt8?
     var columnLimit: UInt8?
     var gap: UInt32 = 0
@@ -33,7 +35,7 @@ struct SnapPreferences: Codable, Sendable, Equatable {
         guard (1...100_000).contains(width), (1...100_000).contains(height),
             (1...1000).contains(step), (1...100).contains(percent), gap <= 64, (screenGap ?? 0) <= 64,
             (-512...512).contains(stageInset ?? 0), (1...16).contains(rowLimit ?? 3),
-            (1...16).contains(columnLimit ?? 3)
+            (1...16).contains(columnLimit ?? 3), (zones ?? "").utf8.count <= 64
         else {
             throw SettingsError("These snapping dimensions are out of range.")
         }

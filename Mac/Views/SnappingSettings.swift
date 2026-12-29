@@ -148,6 +148,17 @@ struct SnapOptionsView: View {
                             set: { draft.columnLimit = $0 }), in: 1...16)
                 }
                 GridRow {
+                    Text("Drop zones with ⇧")
+                    Picker("Drop zones with Shift", selection: $draft.zones) {
+                        Text("Off").tag(String?.none)
+                        ForEach(DropZone.sets, id: \.name) { Text($0.title).tag(String?.some($0.name)) }
+                        if !controller.savedPlans.isEmpty {
+                            Divider()
+                            ForEach(controller.savedPlans) { Text($0.name).tag(String?.some($0.id.uuidString)) }
+                        }
+                    }.popUp().help("Hold ⇧ while you drag a window to see the zones, and drop it into one.")
+                }
+                GridRow {
                     Text("Stage Manager")
                     Picker(
                         "Reserve stage space",

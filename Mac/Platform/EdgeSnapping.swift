@@ -1,5 +1,32 @@
 import AppKit
 import RektileBlood
+import SwiftUI
+
+/// Where a dragged window goes when it is released.
+enum DropTarget: Equatable {
+    case edge(EdgeTarget)
+    case zone(DropZone)
+
+    func plan(_ current: Engine, for id: UInt64, catalog: [Shortcut]) throws -> Engine {
+        switch self {
+        case .edge(let edge): try edge.plan(current, for: id, catalog: catalog)
+        case .zone(let zone): try current.placing(id, by: zone.action, on: zone.display)
+        }
+    }
+}
+
+extension Engine {
+    /// A copy in which an action has placed one window on a display.
+    func placing(_ id: UInt64, by action: String, on display: UInt64) throws -> Engine {
+        guard let page = screens.first(where: { $0.id == display })?.page, page != 0,
+            tiles.contains(where: { $0.id == id && !$0.sleeping })
+        else { throw EngineError.unavailable }
+        var next = self
+        try next.execute("place-frame \(action) --window-id \(id) --screen-id \(display)")
+        if next.selected != id { try next.execute("raise \(id)") }
+        return next
+    }
+}
 
 /// The panel never accepts input. The engine plans a copy only when the
 /// pointer changes zones. Mouse coordinates live for the duration of a drag.
@@ -19,38 +46,38 @@ struct EdgeTarget: Equatable {
     }
 
     func plan(_ current: Engine, for id: UInt64, catalog: [Shortcut]) throws -> Engine {
-        guard let page = current.screens.first(where: { $0.id == display })?.page, page != 0,
-            ordinal > 0, ordinal <= catalog.count,
-            current.tiles.contains(where: { $0.id == id && !$0.sleeping })
-        else { throw EngineError.unavailable }
-        var next = current
+        guard ordinal > 0, ordinal <= catalog.count else { throw EngineError.unavailable }
         let action = catalog[Int(ordinal - 1)].command.dropFirst("snap ".count)
-        try next.execute("place-frame \(action) --window-id \(id) --screen-id \(display)")
-        if next.selected != id { try next.execute("raise \(id)") }
-        return next
+        return try current.placing(id, by: String(action), on: display)
     }
 }
 
 @MainActor
 final class EdgeSnapping {
     private let footprint = WindowFootprint()
+    let overlay = ZoneOverlay()
     private var task: Task<Void, Never>?
-    private(set) var target: EdgeTarget?
+    private(set) var target: DropTarget?
+    /// The zones on the display under the pointer.
+    private var zones: (display: UInt64, all: [DropZone])?
+
+    private func takesPart(_ controller: Controller) -> Bool {
+        controller.isLive && (controller.input.snapEdges || controller.input.snapping.zones != nil)
+    }
 
     func begin(_ controller: Controller) {
-        guard task == nil, controller.desktop.controlsPointer, controller.input.snapEdges, controller.isLive
-        else {
-            return
-        }
+        guard task == nil, controller.desktop.controlsPointer, takesPart(controller) else { return }
         target = nil
         task = Task { [weak self, weak controller] in
             while !Task.isCancelled, NSEvent.pressedMouseButtons & 1 != 0 {
-                guard let self, let controller, controller.isLive, controller.input.snapEdges else { break }
-                self.update(controller)
+                guard let self, let controller, self.takesPart(controller) else { break }
+                if let point = CGEvent(source: nil)?.location {
+                    self.update(controller, at: point, shift: NSEvent.modifierFlags.contains(.shift))
+                }
                 try? await Task.sleep(for: .milliseconds(20))
             }
             if !Task.isCancelled {
-                self?.footprint.hide()
+                self?.hide()
                 self?.task = nil
             }
         }
@@ -59,13 +86,42 @@ final class EdgeSnapping {
     func stop() {
         task?.cancel()
         task = nil
-        footprint.hide()
-        target = nil
+        hide()
+        (target, zones) = (nil, nil)
     }
 
-    private func update(_ controller: Controller) {
-        guard let point = CGEvent(source: nil)?.location else { return }
-        let next = EdgeTarget.at(point, displays: controller.displays, prior: target)
+    private func hide() {
+        footprint.hide()
+        overlay.hide()
+    }
+
+    /// The target when the mouse button goes up. ⇧ may be let go of at the
+    /// same moment, so a zone that was just marked still counts.
+    func drop(at point: CGPoint, on controller: Controller) -> DropTarget? {
+        if case .zone = target { return target }
+        return controller.input.snapEdges ? edge(at: point, on: controller) : nil
+    }
+
+    private func edge(at point: CGPoint, on controller: Controller) -> DropTarget? {
+        var prior: EdgeTarget?
+        if case .edge(let last) = target { prior = last }
+        return EdgeTarget.at(point, displays: controller.displays, prior: prior).map(DropTarget.edge)
+    }
+
+    func update(_ controller: Controller, at point: CGPoint, shift: Bool) {
+        if shift, controller.input.snapping.zones != nil {
+            footprint.hide()
+            guard let display = controller.displays.first(where: { $0.bounds.contains(point) }) else { return }
+            if zones?.display != display.id { zones = (display.id, controller.dropZones(on: display.id)) }
+            let all = zones?.all ?? []
+            let zone = DropZone.under(point, in: all)
+            target = zone.map(DropTarget.zone)
+            return overlay.show(all, marked: zone, on: display)
+        }
+        overlay.hide()
+        if case .zone = target { target = nil }
+        guard controller.input.snapEdges else { return }
+        let next = edge(at: point, on: controller)
         guard next != target else { return }
         target = next
         guard let next,
@@ -103,8 +159,8 @@ final class WindowFootprint {
             content.wantsLayer = true
             content.layer?.cornerRadius = 13
             content.layer?.borderWidth = 2
-            content.layer?.borderColor = NSColor.controlAccentColor.withAlphaComponent(0.95).cgColor
-            content.layer?.backgroundColor = NSColor.controlAccentColor.withAlphaComponent(0.18).cgColor
+            content.layer?.borderColor = NSColor(Ink.mark).withAlphaComponent(0.95).cgColor
+            content.layer?.backgroundColor = NSColor(Ink.mark).withAlphaComponent(0.18).cgColor
             view.contentView = content
             panel = view
         }

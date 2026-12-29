@@ -35,6 +35,7 @@ Compared on 29 December 2026: Rektile 0.7.0, [Spaceman 0.3.11](https://github.co
 | Resizes snapped windows that share a border together | Yes, off by default | No | No | With shortcuts, off by default |
 | Brings windows snapped side by side forward together | Yes, off by default | No | No | No |
 | Suggests windows for the remaining space | Yes, off by default | No | No | Yes |
+| Own drop zones while dragging | Yes, off by default | No | No | No |
 | Custom placements | Yes | No | No | One specified size |
 | Saved multi-window layouts | Yes, and opens the apps they need | Opens chosen apps with a workspace | No | No |
 | Undo | Undo and redo for layout changes, with pictures of earlier arrangements | No | No | Restores the previous size |

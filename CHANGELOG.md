@@ -1,5 +1,19 @@
 # Changes
 
+## Unreleased
+
+**New**
+
+- Drop zones. Hold ⇧ while you drag a window to see places for it, and let go over one. Choose three columns, a wide center, quarters or one of your saved layouts under **Snapping → Options**. Off by default.
+
+**Better**
+
+- The marked place for a dragged window has the color of the rest of the app.
+
+**Fixed**
+
+- The last window of a tab group no longer keeps an empty row of tabs while the others float or are minimized, and tabs on the map stay below floating windows.
+
 ## 0.7.0 · 29 December 2026
 
 **New**
