@@ -94,8 +94,8 @@ priv fn strip_action(mut m: Model, page: u64, args: Vec<str>) -> bool {
         "toggle" => m.desks[page - 1].scrolling = !desk.scrolling
         "on" => m.desks[page - 1].scrolling = true
         "off" => m.desks[page - 1].scrolling = false
-        "wider" if desk.scrolling => m.desks[page - 1].columns = std.num.max(1, desk.columns - 1)
-        "narrower" if desk.scrolling => m.desks[page - 1].columns = std.num.min(4, desk.columns + 1)
+        "wider" if desk.scrolling && desk.columns > 1 => m.desks[page - 1].columns = desk.columns - 1
+        "narrower" if desk.scrolling && desk.columns < 4 => m.desks[page - 1].columns = desk.columns + 1
         _ => return false
     }
     m.desks[page - 1].zoomed = 0

@@ -131,12 +131,19 @@ priv fn read_gaps(mut profile: AeroProfile, doc: toml.Value) fails { ConfigError
 priv fn add_binding(mut profile: AeroProfile, mode: str, name: str, value: toml.Value) fails { ConfigError } {
     let words = name.split("-")
     let last = words[words.len() - 1]
-    let keys = if profile.aliases.get_view(last) is .Some(raw) {
+    let usable = if profile.aliases.get_view(last) is .Some(raw) {
         let prefix = name[0..name.len() - last.len()]
         aero_keys("$prefix$raw", mode, "qwerty")?
     } else { aero_keys(name, mode, profile.preset)? }
+    let .Some(keys) = usable else {
+        profile.warnings.push("Skipped unsupported key $name in $mode.")
+        return
+    }
     let actions = strings(value)?
-    if actions.is_empty() { fail .Invalid("Empty binding in mode $mode.") }
+    if actions.is_empty() {
+        profile.warnings.push("Skipped empty binding on $name in $mode.")
+        return
+    }
     for action in actions {
         if action.contains("exec-") || action.starts_with("eval ") || action.contains("\n") {
             profile.warnings.push("Skipped external command on $name in $mode.")

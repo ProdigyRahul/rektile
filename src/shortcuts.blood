@@ -70,15 +70,18 @@ pub fn defaults(modifier: str) -> Vec<Shortcut> {
     result
 }
 
+priv fn function_key(key: str) -> bool {
+    if !key.starts_with("f") { return false }
+    let n = std.num.parse_u64(key[1..key.len()]) ?? 0
+    n >= 1 && n <= 20 && key == "f$n"
+}
+
 priv fn valid_key(key: str) -> bool {
     if key.len() == 1 {
         let c = key.byte(0)
         return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
     }
-    if key.starts_with("f") {
-        let n = std.num.parse_u64(key[1..key.len()]) ?? 0
-        return n >= 1 && n <= 20 && key == "f$n"
-    }
+    if function_key(key) { return true }
     if key.starts_with("keypad") && key.len() == 7 {
         let n = key.byte(6)
         return n >= '0' && n <= '9'
@@ -94,13 +97,14 @@ priv fn valid_key(key: str) -> bool {
     }
 }
 
-/// Require at least one non-Shift modifier. Otherwise registering a
-/// shortcut would steal ordinary typing from the frontmost application.
+/// Require at least one non-Shift modifier, except for function keys, which
+/// type nothing. Otherwise registering a shortcut would steal ordinary
+/// typing from the frontmost application.
 pub fn canonical_keys(keys: str) -> Option<str> {
     if keys == "off" { return .Some("off") }
     if keys.len() > 48 { return .None }
     let parts = keys.split("+")
-    if parts.len() < 2 || parts.len() > 5 { return .None }
+    if parts.is_empty() || parts.len() > 5 { return .None }
     let key = parts[parts.len() - 1]
     if !valid_key(key) { return .None }
     let ctrl = false
@@ -116,7 +120,7 @@ pub fn canonical_keys(keys: str) -> Option<str> {
             _ => return .None
         }
     }
-    if !ctrl && !alt && !cmd { return .None }
+    if !ctrl && !alt && !cmd && !function_key(key) { return .None }
     let normalized = ""
     if ctrl { normalized.push("ctrl+") }
     if alt { normalized.push("alt+") }

@@ -24,6 +24,11 @@
 - Show the file that has the problem, which can be the AeroSpace file, instead of always the settings file.
 - Step from an empty workspace to its neighbor with `workspace --stdin next|prev`.
 - Tile new windows without delay while another app keeps moving or resizing its own window.
+- Use a function key such as F13 as a shortcut without modifiers, and import AeroSpace files that do. A key that Rektile cannot use is skipped with a warning instead of rejecting the whole file.
+- Step through more than nine workspaces in number order, so 2 comes before 10. The Omarchy keymap keeps 0 after 9.
+- Keep pinned windows visible when their display is unplugged. They join the active display.
+- Keep a scratchpad window in the scratchpad when you drag it to another display.
+- Overlap windows with `layout accordion vertical` in the native keymap, and report a resize that changes nothing instead of adding an empty undo step.
 - Free the memory for app icons soon after Quick Actions or the workspace name has disappeared.
 - Use less energy. Rektile looks for unreported changes less often while nothing happens, and not at all while the screen is locked or the displays sleep.
 - Pass clicks and scrolls on at once while mouse gestures are on, even if Rektile is busy.

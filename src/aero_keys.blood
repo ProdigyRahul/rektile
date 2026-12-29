@@ -25,21 +25,22 @@ priv fn physical_key(key: str, preset: str) -> str fails { ConfigError } {
     base.split(" ")[i].clone()
 }
 
-priv fn aero_keys(name: str, mode: str, preset: str) -> str fails { ConfigError } {
+/// None means that Rektile cannot use this key. Only a broken file fails.
+priv fn aero_keys(name: str, mode: str, preset: str) -> Option<str> fails { ConfigError } {
     let parts = name.split("-")
-    if parts.is_empty() || parts.len() > 5 { fail .Invalid("Invalid binding in $mode.") }
+    if parts.is_empty() || parts.len() > 5 { return .None }
     let key = physical_key(key_name(parts[parts.len() - 1]), preset)?
+    if !valid_key(key) { return .None }
+    // Unmodified keys are scoped to a secondary mode, never the normal
+    // typing context. This keeps letters out of the global main keymap.
+    if mode != "main" && parts.len() == 1 { return .Some(move key) }
     let shortcut = ""
     for i in 0..parts.len() - 1 {
         shortcut.push(parts[i])
         shortcut.push("+")
     }
     shortcut.push(key)
-    // Unmodified keys are scoped to a secondary mode, never the normal
-    // typing context. This keeps letters out of the global main keymap.
-    if mode != "main" && parts.len() == 1 && valid_key(key) { return shortcut }
-    let .Some(value) = canonical_keys(shortcut) else { fail .Invalid("Invalid key $name in $mode.") }
-    value
+    canonical_keys(shortcut)
 }
 
 priv fn describe_action(action: str) -> (str, str) {

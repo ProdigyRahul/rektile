@@ -63,6 +63,8 @@ pub struct Desk {
     pub automatic: bool = false
     pub no_outer: bool = false
     pub scrolling: bool = false
+    /// The host sets this once when the display that showed it is gone.
+    pub unplugged: bool = false
     pub columns: u8 = 2
     pub start: u16 = 0
 }

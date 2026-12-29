@@ -177,8 +177,10 @@ priv fn track_sizes(m: Model, page: u64, items: [Slot], across: bool) -> Vec<i64
 }
 
 priv fn resize_branch(mut m: Model, index: u64, dimension: str, amount: i64, absolute: bool) -> bool {
-    if m.clients[index].floating { return false }
     let page = m.clients[index].page
+    let desk = m.desks[page - 1]
+    // Only the tree has sizes. Other layouts and the strip never read them.
+    if m.clients[index].floating || !m.policy.aero || !tree_style(desk.layout) || desk.scrolling { return false }
     let group = m.clients[index].parent
     let desired: Option<bool> = match dimension {
         "width" => .Some(true)

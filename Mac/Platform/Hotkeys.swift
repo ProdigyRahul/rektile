@@ -58,7 +58,9 @@ struct Chord: Equatable, Hashable {
             guard let modifier = Self.modifiers.first(where: { $0.0 == part }) else { return nil }
             mask |= modifier.2
         }
-        guard modal || mask & ~UInt32(shiftKey) != 0 else { return nil }
+        // A function key types nothing, so it needs no modifier.
+        let function = key.hasPrefix("f") && Int(key.dropFirst()) != nil
+        guard modal || function || mask & ~UInt32(shiftKey) != 0 else { return nil }
         self.code = code
         self.flags = mask
         self.name = name

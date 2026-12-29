@@ -142,8 +142,8 @@ struct Engine {
     static func emptyDesk(layout: UInt64 = 0, automatic: Bool = false) -> Workspace {
         Workspace(
             layout: layout, ratio: 56, focused: 0, zoomed: 0, next_axis: 0, effective: layout,
-            owner: 0, pinned: false, automatic: automatic, no_outer: false, scrolling: false, columns: 2,
-            start: 0)
+            owner: 0, pinned: false, automatic: automatic, no_outer: false, scrolling: false,
+            unplugged: false, columns: 2, start: 0)
     }
     mutating func configure(_ profile: AeroProfile) {
         names = profile.names
@@ -239,9 +239,7 @@ struct Engine {
     var page: UInt64 { session.current }
     var workspace: Workspace { desks[Int(page) - 1] }
     var selected: UInt64 { workspace.focused }
-    var arrangement: Arrangement {
-        workspace.layout == 7 ? .accordion : Arrangement(rawValue: workspace.layout) ?? .tall
-    }
+    var arrangement: Arrangement { arrangement(for: page) }
     var effective: Arrangement { Arrangement(rawValue: workspace.effective) ?? arrangement }
     func arrangement(for page: UInt64) -> Arrangement {
         guard page > 0 && page <= desks.count else { return .tall }
@@ -265,6 +263,7 @@ struct Engine {
         var next = self
         for screen in screens where !areas.contains(where: { $0.id == screen.id }) {
             next.lastPages[screen.id] = screen.page
+            next.desks[Int(screen.page) - 1].unplugged = true
         }
         next.screens = areas.map { area in
             var copy = area

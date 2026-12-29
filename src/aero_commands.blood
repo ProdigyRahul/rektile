@@ -139,6 +139,8 @@ priv fn change_layout(mut m: Model, req: Request, page: u64, id: u64) -> bool {
             _ => return false
         }
         if floating { return false }
+        // Outside the tree the shape of the display gives an accordion its direction.
+        if next == 7 && !m.policy.aero { next = 6 }
         set_style(mut m, page, parent, next)
         m.desks[page - 1].zoomed = 0
         return true
@@ -350,7 +352,12 @@ priv fn aero_run(mut m: Model, req: Request) -> bool {
                 let request: Vec<str> = [if n > 0 { "wider" } else { "narrower" }]
                 return strip_action(mut m, page, request)
             }
-            resize_branch(mut m, i, dim, n, absolute)
+            if !resize_branch(mut m, i, dim, n, absolute) { return false }
+            if m.screen(page).is_none() { return true }
+            // Minimum sizes can hold every window where it was.
+            let before = [c.frame for c in m.clients]
+            m.arrange()
+            before != [c.frame for c in m.clients]
         }
         "balance-sizes" => {
             for client in mut m.clients {
@@ -453,7 +460,7 @@ pub fn binding_key(raw: [u8], preset: [u8], mut out: [u8]) -> u64 {
     if raw.len() > 96 || preset.len() > 32 { return 0 }
     let key = std.text.from_utf8_slice(raw) ?? ""
     let layout = std.text.from_utf8_slice(preset) ?? ""
-    let value = aero_keys(key, "secondary", layout) ?? ""
+    let .Some(value) = aero_keys(key, "secondary", layout) ?? .None else { return 0 }
     if value.len() > out.len() { return 0 }
     std.slice.copy_bytes(mut out, value)
 }

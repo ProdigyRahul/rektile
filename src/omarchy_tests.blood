@@ -194,3 +194,16 @@ test "initial dwindle admission matches opening identical windows one at a time"
     assert batch.clients[1].frame.x == batch.clients[2].frame.x
     assert batch.clients[1].frame.y < batch.clients[2].frame.y
 }
+
+test "a scratchpad window dragged to another display stays in the scratchpad" {
+    let m = omarchy_fixture(2)
+    m.screens.push(Screen { id: 9, area: Rect { x: 0, y: 32, w: 1200, h: 900 } })
+    m.attach()
+    assert m.command("scratchpad move") && m.command("scratchpad toggle")
+    let id = m.focused()
+    let i = m.index(id) ?? 99
+    let from = m.clients[i].frame
+    assert m.command("grab move ${from.x + 20} ${from.y + 20} ${from.x + 1220} ${from.y + 20}")
+    assert m.clients[i].page == m.screens[1].page && m.clients[i].state.layer == OVERLAY
+    assert !m.clients[i].state.concealed && m.focused() == id
+}

@@ -36,6 +36,10 @@ import Testing
     #expect(Chord("alt+shift+1")?.display == "⌥⇧1")
     #expect(Chord(keyCode: 4, flags: [.shift]) == nil)
     #expect(Chord("off") == nil)
+    // A function key types nothing, so it works alone. It must match the engine.
+    #expect(Chord(keyCode: 105, flags: [])?.name == "f13" && Chord("shift+f5") != nil && Chord("f") == nil)
+    let bound = #"{"bindings":[{"command":"zoom","keys":"f13"}]}"#
+    #expect(try ResolvedSettings.parse(Data(bound.utf8)).shortcuts.contains { $0.keys == "f13" })
 }
 
 @Test func settingsRejectUnknownOrConflictingBindings() throws {

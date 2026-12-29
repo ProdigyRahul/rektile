@@ -75,7 +75,10 @@ priv fn pointer_drag(mut m: Model, req: Request, id: u64) -> bool {
         } else { Rect { x: current.x + dx, y: current.y + dy, ..current } }
         m.clients[i].home = target.inside(box)
         if m.clients[i].snap.page != 0 { m.clients[i].snap.code = 146 }
-        if source != destination && !m.transfer(id, screen.page, true) { return false }
+        if source != destination {
+            if m.clients[i].state.layer == OVERLAY { carry_scratch(mut m, i, screen.page) }
+            else if !m.transfer(id, screen.page, true) { return false }
+        }
         return m.focus(id)
     }
     if destination != source { return m.transfer(id, screen.page, true) }

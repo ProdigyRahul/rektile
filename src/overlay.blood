@@ -47,6 +47,19 @@ priv fn summon_scratch(mut m: Model, selected: u64) -> bool {
     m.focus(id)
 }
 
+/// A summoned scratchpad window stays one when dragged to another display.
+priv fn carry_scratch(mut m: Model, i: u64, page: u64) {
+    let id = m.clients[i].id
+    let old = m.clients[i].page
+    if m.desks[old - 1].focused == id { m.desks[old - 1].focused = 0 }
+    // Going to another workspace puts the scratchpad away, so do that first.
+    activate_page(mut m, page)
+    m.clients[i].page = page
+    m.clients[i].state.layer = OVERLAY
+    m.clients[i].state.concealed = false
+    m.desks[page - 1].focused = id
+}
+
 priv fn clear_layer(mut client: Client) {
     if client.state.layer == 0 { return }
     client.floating = client.state.floating_before
@@ -116,5 +129,14 @@ priv fn move_pins(mut m: Model, before: u64, after: u64) {
             client.page = after
             client.parent = 0
         }
+    }
+}
+
+/// Without their display, pins join the active one.
+priv fn adopt_pins(mut m: Model) {
+    for i in 0..m.desks.len() {
+        if !m.desks[i].unplugged { continue }
+        m.desks[i].unplugged = false
+        if m.screen(i + 1).is_none() { move_pins(mut m, i + 1, m.session.current) }
     }
 }

@@ -48,6 +48,8 @@ test "dragging a border moves only the divider it belongs to" {
         ("tall", 1, 0, false), ("tall", 1, 3, false), ("wide", 1, 3, true), ("wide", 3, 0, true),
         ("columns", 2, 0, true), ("columns", 2, 2, true), ("columns", 4, 2, false), ("rows", 3, 3, true),
         ("rows", 1, 2, false), ("grid", 1, 2, true), ("grid", 1, 3, false), ("split", 1, 2, true),
+        ("center", 1, 2, true), ("center", 1, 0, true), ("center", 2, 0, true), ("center", 4, 2, true),
+        ("center", 2, 3, true), ("center", 1, 3, false), ("center", 4, 0, false),
         ("split", 2, 3, true), ("split", 4, 0, true), ("accordion", 2, 2, false)
     ] {
         for delta in [90i64, -90] {

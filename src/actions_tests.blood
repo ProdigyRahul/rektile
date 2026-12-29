@@ -381,3 +381,22 @@ test "float tiles a window that opened floating and an explicit choice for the n
     m.observe([one, two, three, Observation { id: 4, frame: own, opened: true }], 4)
     assert m.clients[3].floating
 }
+
+test "focus returns to the last used window after a send in every keymap" {
+    for aero in [false, true] {
+        let m = if aero { aero_fixture(3) } else { fixture(3) }
+        assert m.focus(3) && m.focus(2)
+        assert m.command(if aero { "move-node-to-workspace 2" } else { "send 2" })
+        assert m.focused() == 3
+    }
+}
+
+test "a vertical accordion overlaps and a resize without effect fails in the native keymap" {
+    let m = fixture(3)
+    assert m.command("layout accordion vertical")
+    assert m.clients[0].frame.intersection(m.clients[1].frame) > 0
+    for layout in ["rows", "center", "grid"] {
+        assert m.command("layout $layout")
+        assert !m.command("resize height +60")
+    }
+}

@@ -74,7 +74,6 @@ pub fn Model.focus(mut m: Model, id: u64) -> bool {
 
 /// Keep the existing focused member when it is still eligible. Otherwise
 /// elect the most recent leaf, preserving list order for equal recency.
-/// The previous implementation rescanned all clients per workspace.
 pub fn Model.repair(mut m: Model) {
     let chosen = Vec.filled<u64>(m.desks.len(), 0)
     for i in 0..m.clients.len() {

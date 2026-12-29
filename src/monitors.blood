@@ -79,6 +79,7 @@ pub fn Model.attach(mut m: Model) {
             }
         }
     }
+    adopt_pins(mut m)
 }
 
 priv fn remember(mut m: Model) {
@@ -183,8 +184,38 @@ priv fn screen_target(m: Model, from: u64, target: str, wrap: bool) -> Option<u6
     .None
 }
 
-/// The workspaces of a display in the order of their names. Those without
-/// windows can be left out, except for the one to start from.
+priv fn digits_end(name: str, start: u64) -> u64 {
+    let i = start
+    while i < name.len() && name.byte(i) >= '0' && name.byte(i) <= '9' { i += 1 }
+    i
+}
+
+/// Runs of digits count as numbers, so 2 comes before 10.
+priv fn compare_names(a: str, b: str) -> Ordering {
+    let i = 0u64
+    let j = 0u64
+    while i < a.len() && j < b.len() {
+        let m = digits_end(a, i)
+        let n = digits_end(b, j)
+        if m > i && n > j {
+            let x = std.num.parse_u64(a[i..m]) ?? std.u64.MAX
+            let y = std.num.parse_u64(b[j..n]) ?? std.u64.MAX
+            if x != y { return x.cmp(y) }
+            i = m
+            j = n
+        } else {
+            if a.byte(i) != b.byte(j) { return a.byte(i).cmp(b.byte(j)) }
+            i += 1
+            j += 1
+        }
+    }
+    let rest = (a.len() - i).cmp(b.len() - j)
+    if rest is .Equal { a.cmp(b) } else { rest }
+}
+
+/// The workspaces of a display in the order of their names, or as configured
+/// in the Omarchy keymap, where 0 follows 9. Those without windows can be
+/// left out, except for the one to start from.
 priv fn page_cycle(m: Model, page: u64, forward: bool, wrap: bool, occupied: bool) -> Option<u64> {
     let i = m.screen(page) ?? 0
     let monitor = m.screens[i].id
@@ -197,7 +228,7 @@ priv fn page_cycle(m: Model, page: u64, forward: bool, wrap: bool, occupied: boo
         if !m.names.is_empty() { ordered.push(m.names[n - 1].clone()) }
         else { ordered.push("$n") }
     }
-    ordered.sort()
+    if !m.policy.dwindle { ordered.sort_by(compare_names) }
     let key = if m.names.is_empty() { "$page" } else { m.names[page - 1].clone() }
     let at = ordered.index_of(key) ?? ordered.len()
     if at == ordered.len() { return .None }

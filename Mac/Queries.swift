@@ -12,8 +12,15 @@ extension Controller {
             rows = engine.tiles.filter { !$0.sleeping }.map(windowRow)
                 .sorted { ($0["app-name"] ?? "") < ($1["app-name"] ?? "") }
         case "list-workspaces":
-            rows = engine.pages.map(workspaceRow)
-                .sorted { ($0["workspace"] ?? "") < ($1["workspace"] ?? "") }
+            let all = engine.pages.map(workspaceRow)
+            // The same order as `workspace next`.
+            rows =
+                engine.policy.dwindle
+                ? all
+                : all.sorted {
+                    ($0["workspace"] ?? "").compare($1["workspace"] ?? "", options: .numeric)
+                        == .orderedAscending
+                }
         case "list-monitors":
             rows = engine.screens.map { screen in
                 var fields = screenRow(screen.id)

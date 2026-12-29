@@ -45,13 +45,14 @@ test "import named modes, command lists, gaps, display fallback and app routing"
 }
 
 test "aero profiles never register ordinary typing keys globally or run a shell" {
-    assert (try read_aero("[mode.main.binding]\nx = 'balance-sizes'")).is_err()
+    let typing = read_aero("[mode.main.binding]\nx = 'balance-sizes'")?
+    assert typing.shortcuts.is_empty() && typing.warnings.len() == 1
     let safe = read_aero("[mode.main.binding]\nalt-enter = 'exec-and-forget echo test'")?
     assert safe.shortcuts.is_empty()
     assert safe.warnings.len() == 1
-    assert aero_keys("alt-ctrl-f19", "main", "qwerty")? == "ctrl+alt+f19"
-    assert aero_keys("alt-h", "main", "dvorak")? == "alt+j"
-    assert aero_keys("alt-p", "main", "colemak")? == "alt+r"
+    assert aero_keys("alt-ctrl-f19", "main", "qwerty")? == .Some("ctrl+alt+f19")
+    assert aero_keys("alt-h", "main", "dvorak")? == .Some("alt+j")
+    assert aero_keys("alt-p", "main", "colemak")? == .Some("alt+r")
 }
 
 test "workspace zero is distinct, send stays and follow moves focus" {
@@ -489,4 +490,53 @@ test "explicitly routed sleeping members retain their page through a profile cha
     assert m.desks[9].focused == 0
     m.observe([Observation { sleeping: false, route: 0, ..item }], 0)
     assert m.clients[0].page == 10 && m.desks[9].focused == 39
+}
+
+test "workspace names step in number order and Omarchy keeps 0 after 9" {
+    let m = aero_fixture(1)
+    m.names = ["1", "10", "2", "a10", "a9", "b"]
+    m.desks = Vec.filled(6, Desk { layout: 2 })
+    m.attach()
+    for name in ["2", "10", "a9", "a10", "b"] {
+        assert m.command("workspace next")
+        assert m.names[m.session.current - 1] == name
+    }
+    let omarchy = omarchy_fixture(1)
+    omarchy.names = [if i == 9 { "0" } else { "${i + 1}" } for i in 0u64..10]
+    omarchy.desks = Vec.filled(10, Desk { layout: 2 })
+    omarchy.attach()
+    assert omarchy.command("workspace 9") && omarchy.command("workspace next")
+    assert omarchy.session.current == 10
+}
+
+test "one key that cannot be used is skipped with a warning" {
+    let profile = read_aero("""
+        [mode.main.binding]
+        f13 = "workspace 1"
+        shift-f5 = "workspace 2"
+        q = "workspace 3"
+        alt-hyper = "workspace 4"
+        alt-1 = "workspace 5"
+    """)?
+    let keys: Vec<str> = []
+    for shortcut in profile.shortcuts { keys.push(shortcut.keys.clone()) }
+    keys.sort()
+    assert keys == ["alt+1", "f13", "shift+f5"] && profile.warnings.len() == 2
+    assert canonical_keys("f12") == .Some("f12") && canonical_keys("shift+a").is_none()
+}
+
+test "pinned windows join the active display when theirs is unplugged" {
+    let m = aero_fixture(2)
+    m.screens.push(Screen { id: 9, area: Rect { x: 0, y: 32, w: 1200, h: 900 } })
+    m.attach()
+    let page = m.screens[1].page
+    assert m.command("move-node-to-workspace --focus-follows-window ${m.names[page - 1]}")
+    let id = m.focused()
+    assert m.command("pin") && m.command("workspace 1")
+    m.desks[page - 1].unplugged = true
+    let _ = m.screens.try_remove(1)
+    m.attach()
+    m.arrange()
+    let i = m.index(id) ?? 99
+    assert m.clients[i].page == 1 && m.clients[i].state.layer == 1
 }

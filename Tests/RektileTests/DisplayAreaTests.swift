@@ -52,6 +52,26 @@ struct DisplayAreaTests {
         try engine.observe(seen, areas: [wide().workArea])
         #expect(engine.screens.count == 1 && engine.tiles.filter { $0.page == 2 }.count == 2)
     }
+
+    @Test func pinnedWindowsStayVisibleWhenTheirDisplayIsUnplugged() throws {
+        let areas = wide().areas([50, 50])
+        var engine = Engine()
+        engine.assign(areas, pins: [])
+        let seen = (1...2).map {
+            ObservedWindow(
+                id: $0, frame: Frame(CGRect(x: $0 == 1 ? 100 : 3000, y: 100, width: 600, height: 400)),
+                route: 0,
+                app: 9, floating: false, sleeping: false, min_width: 0, min_height: 0)
+        }
+        try engine.observe(seen, areas: areas.map(\.workArea), active: 2)
+        try engine.execute("pin --window-id 2")
+        try engine.execute("raise 1")
+        #expect(engine.tiles.first { $0.id == 2 }?.page == 2)
+        engine.assign([wide()], pins: [])
+        try engine.observe(seen, areas: [wide().workArea], active: 1)
+        #expect(engine.tiles.first { $0.id == 2 }?.page == 1)
+        #expect(engine.desks.allSatisfy { !$0.unplugged })
+    }
 }
 
 extension AccessibilityTests {

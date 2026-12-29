@@ -92,16 +92,8 @@ priv fn follow_displays(mut m: Model) {
     }
     for (id, page) in moved {
         let i = m.index(id) ?? continue
-        // A summoned scratchpad window stays one on the other display.
-        if m.clients[i].state.layer != OVERLAY { let _ = stage_transfer(mut m, id, page, false); continue }
-        let old = m.clients[i].page
-        if m.desks[old - 1].focused == id { m.desks[old - 1].focused = 0 }
-        // Going to another workspace puts the scratchpad away, so do that first.
-        activate_page(mut m, page)
-        m.clients[i].page = page
-        m.clients[i].state.layer = OVERLAY
-        m.clients[i].state.concealed = false
-        m.desks[page - 1].focused = id
+        if m.clients[i].state.layer == OVERLAY { carry_scratch(mut m, i, page) }
+        else { let _ = stage_transfer(mut m, id, page, false) }
     }
 }
 
