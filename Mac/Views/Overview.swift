@@ -43,19 +43,7 @@ final class OverviewModel {
         let all = engine.pages.map { page -> Desk in
             var shown = engine
             if !engine.visiblePages.contains(page) { try? shown.execute("workspace -- " + engine.key(page)) }
-            let screen = shown.screens.first { $0.page == page }
-            let groups = shown.tabGroups(on: page)
-            let windows = shown.visibleTiles(on: page).map { tile -> Window in
-                let group = groups.first { $0.front == tile.id }
-                return Window(
-                    id: tile.id, frame: group.map { tile.frame.rect.union($0.bar) } ?? tile.frame.rect,
-                    label: controller.labels[tile.id], floating: tile.floating,
-                    tabs: group.map { TabStrip.Tab.all(in: $0, labels: controller.labels) } ?? [])
-            }
-            return Desk(
-                id: page, key: engine.key(page), title: controller.workspaceTitle(page),
-                area: screen?.area.rect ?? PreviewDesktop.display.usable, windows: windows,
-                focused: shown.desks[Int(page) - 1].focused)
+            return Desk(page, in: shown, of: controller)
         }
         desks = all.filter { !$0.windows.isEmpty || $0.named || engine.visiblePages.contains($0.id) }
         spare = all.filter { desk in !desks.contains { $0.id == desk.id } }
@@ -99,6 +87,33 @@ final class OverviewModel {
         else { return false }
         refresh()
         return true
+    }
+}
+
+extension OverviewModel.Desk {
+    /// A workspace that is visible in `engine`.
+    @MainActor init(_ page: UInt64, in engine: Engine, of controller: Controller) {
+        let screen = engine.screens.first { $0.page == page }
+        let groups = engine.tabGroups(on: page)
+        let windows = engine.visibleTiles(on: page).map { tile -> OverviewModel.Window in
+            let group = groups.first { $0.front == tile.id }
+            return OverviewModel.Window(
+                id: tile.id, frame: group.map { tile.frame.rect.union($0.bar) } ?? tile.frame.rect,
+                label: controller.labels[tile.id], floating: tile.floating,
+                tabs: group.map { TabStrip.Tab.all(in: $0, labels: controller.labels) } ?? [])
+        }
+        self.init(
+            id: page, key: engine.key(page), title: controller.workspaceTitle(page),
+            area: screen?.area.rect ?? PreviewDesktop.display.usable, windows: windows,
+            focused: engine.desks[Int(page) - 1].focused)
+    }
+
+    /// Where a frame lies on a picture of this size.
+    func map(_ rect: CGRect, to size: CGSize) -> CGRect {
+        let (sx, sy) = (size.width / max(1, area.width), size.height / max(1, area.height))
+        return CGRect(
+            x: (rect.minX - area.minX) * sx, y: (rect.minY - area.minY) * sy,
+            width: max(1, rect.width * sx), height: max(1, rect.height * sy))
     }
 }
 
@@ -151,7 +166,7 @@ private struct DeskCard: View {
             ZStack(alignment: .topLeading) {
                 Wallpaper(style: .soft)
                 ForEach(desk.windows) { window in
-                    let frame = map(window.frame, to: size)
+                    let frame = desk.map(window.frame, to: size)
                     MapTile(
                         label: window.label, frame: frame, canvas: size, selected: false,
                         floating: window.floating, isTarget: false, zoomed: false,
@@ -202,13 +217,6 @@ private struct DeskCard: View {
         .accessibilityElement(children: .contain).accessibilityLabel(desk.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction { choose(desk, nil) }
-    }
-
-    private func map(_ rect: CGRect, to size: CGSize) -> CGRect {
-        let (sx, sy) = (size.width / max(1, desk.area.width), size.height / max(1, desk.area.height))
-        return CGRect(
-            x: (rect.minX - desk.area.minX) * sx, y: (rect.minY - desk.area.minY) * sy,
-            width: max(1, rect.width * sx), height: max(1, rect.height * sy))
     }
 }
 

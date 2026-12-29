@@ -44,6 +44,10 @@ final class Controller {
     var onRecentWindows: ((NSEvent.ModifierFlags) -> Void)?
     var onOpenSpace: (() -> Void)?
     var onBorrow: ((NSEvent.ModifierFlags) -> Void)?
+    var onTimeline: ((NSEvent.ModifierFlags) -> Void)?
+    /// Moves the selection while the timeline is open.
+    @ObservationIgnored var stepTimeline: ((Int) -> Bool)?
+    @ObservationIgnored var timelineTask: Task<Void, Never>?
     @ObservationIgnored var suggesting: Task<Void, Never>?
     @ObservationIgnored var pressedShortcut: Shortcut?
     var onGrid: (() -> Void)?
@@ -279,7 +283,7 @@ final class Controller {
     }
 
     func beginChange() {
-        if !changingValue { history.record(engine) }
+        if !changingValue { history.record(engine, "Spacing") }
         changingValue = true
     }
 
@@ -349,6 +353,10 @@ final class Controller {
         case "recent-windows":
             onRecentWindows?(pressedShortcut.map { Chord.modifiers(of: $0.keys) } ?? [])
             return
+        case "timeline":
+            guard history.canUndo || history.canRedo else { throw SettingsError("No earlier arrangement yet.") }
+            onTimeline?(pressedShortcut.map { Chord.modifiers(of: $0.keys) } ?? [])
+            return
         // Without a borrowed window to send back, ask for one to bring here.
         case "borrow" where engine.selectedTile?.loan.page ?? 0 == 0:
             onBorrow?(pressedShortcut.map { Chord.modifiers(of: $0.keys) } ?? [])
@@ -371,18 +379,24 @@ final class Controller {
         }
         guard !busy else { throw SettingsError("Finishing the previous change.") }
         let old = engine
-        if action == "undo" {
-            guard let previous = history.undo(old) else { throw EngineError.unavailable }
-            engine = previous
-            input.applyProfileOptions(to: &engine)
-        } else if action == "redo" {
-            guard let next = history.redo(old) else { throw EngineError.unavailable }
-            engine = next
-            input.applyProfileOptions(to: &engine)
+        let step = action.split(separator: " ")
+        if step.first == "undo" || step.first == "redo" {
+            // `undo 3` goes back three changes at once.
+            guard step.count < 3, let count = step.count == 2 ? Int(step[1]) : 1, count > 0
+            else { throw EngineError.invalidCommand }
+            var (next, changed) = (old, history)
+            for _ in 0..<count {
+                guard let state = step[0] == "undo" ? changed.undo(next) : changed.redo(next)
+                else { throw EngineError.unavailable }
+                next = state
+            }
+            next = try next.adopting(windowsOf: old)
+            input.applyProfileOptions(to: &next)
+            (engine, history) = (next, changed)
         } else {
             try engine.execute(action)
             if !changingValue && !action.hasPrefix("raise ") && !action.hasPrefix("focus ") {
-                history.record(old)
+                history.record(old, title(of: action))
             }
         }
         followMonitor(from: old.currentScreen?.id)
@@ -399,6 +413,19 @@ final class Controller {
         }
         rememberSoon()
         onChange?()
+    }
+
+    /// What the history calls a command.
+    func title(of command: String) -> String {
+        let plain = command.components(separatedBy: " --window-id").first ?? command
+        if let layout = Arrangement.allCases.first(where: { "layout " + $0.name == plain }) {
+            return layout.title
+        }
+        if let known = (primaryShortcuts + snapLayer.items).first(where: { $0.command == plain }) {
+            return known.title
+        }
+        let spacing = ["gap", "margin", "ratio", "smart", "solo-width"]
+        return spacing.contains(String(plain.prefix { $0 != " " })) ? "Spacing" : "Change"
     }
 
     /// Keep the first deadline, so a burst of commands causes one write.

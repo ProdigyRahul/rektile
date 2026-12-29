@@ -125,6 +125,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                     RecentWindowsPanel(controller: manager, modifiers: modifiers, borrows: true)
                 }?.present()
             }
+            manager.onTimeline = { [weak self, weak manager] modifiers in
+                guard let self, let manager else { return }
+                self.toggle(TimelinePanel.self) {
+                    TimelinePanel(controller: manager, modifiers: modifiers)
+                }?.present()
+            }
             manager.onOpenSpace = { [weak self, weak manager] in
                 guard let self, let manager else { return }
                 self.panel?.orderOut(nil)

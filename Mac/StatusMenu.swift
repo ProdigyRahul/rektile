@@ -134,7 +134,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
                 manager.engine.workspace.zoomed == 0 ? "Zoom window" : "Restore size",
                 "zoom", symbol: "arrow.up.left.and.arrow.down.right", in: menu)
         }
-        if manager.history.canUndo { item("Undo", "undo", symbol: "arrow.uturn.backward", in: menu) }
+        if manager.history.canUndo {
+            item("Undo", "undo", symbol: "arrow.uturn.backward", in: menu)
+            item("Earlier arrangements…", "timeline", symbol: "clock", in: menu)
+        }
         menu.addItem(.separator())
         item("Shortcuts…", "shortcuts", symbol: "keyboard", in: menu)
         item("Settings…", "settings", symbol: "gearshape", in: menu)

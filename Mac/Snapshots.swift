@@ -182,6 +182,19 @@
             try render("tabs-overview", width: Int(size.width), height: Int(size.height), panel: overview)
             overview.close()
             controller.perform("group leave")
+            for action in ["layout wide", "swap right", "layout columns", "float", "layout grid"] {
+                controller.perform(action)
+            }
+            for dark in [false, true] {
+                let timeline = TimelinePanel(controller: controller, modifiers: [])
+                timeline.model.move(-2)
+                timeline.alphaValue = 0
+                timeline.orderFront(nil)
+                try render(
+                    dark ? "timeline-dark" : "timeline", dark: dark, width: Int(timeline.frame.width),
+                    height: Int(timeline.frame.height), panel: timeline)
+                timeline.close()
+            }
             controller.selectWorkspace(2)
             controller.perform("borrow \(tiles[0])")
             try render("borrowed", dark: true)

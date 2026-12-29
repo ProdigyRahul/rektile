@@ -28,7 +28,7 @@ import Testing
 
 @Test func mapsEveryBloodShortcutToAPhysicalKey() throws {
     let shortcuts = try ResolvedSettings.defaults().shortcuts
-    #expect(shortcuts.count == 72)
+    #expect(shortcuts.count == 73)
     let chords = shortcuts.compactMap { Chord($0.keys) }
     #expect(chords.count == 46)
     #expect(Set(chords).count == chords.count)

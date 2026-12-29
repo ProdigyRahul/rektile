@@ -8,7 +8,7 @@ Usage
   rektile --version
   rektile preview LAYOUT COUNT [WIDTH HEIGHT]
   rektile check-config PATH | default-config | check-aerospace PATH
-  rektile status | windows | show | palette | overview | recent-windows | reload | pause | resume | undo | redo
+  rektile status | windows | show | palette | overview | recent-windows | reload | pause | resume | undo [N] | redo [N] | timeline
   rektile enable on [--wait] | enable off | enable toggle
   rektile profile rektile|aerospace|personal|omarchy|rectangle|spectacle
   rektile group toggle|leave|join DIRECTION|focus next|prev|NUMBER
@@ -64,7 +64,7 @@ priv fn preview(args: Vec<str>) -> Option<str> {
 
 priv fn is_remote(command: str) -> bool {
     match command {
-        "status" | "windows" | "grid-overlay" | "shortcuts" | "palette" | "overview" | "recent-windows" | "reload" | "show" | "pause" | "resume" | "undo" | "redo" => true
+        "status" | "windows" | "grid-overlay" | "shortcuts" | "palette" | "overview" | "recent-windows" | "timeline" | "reload" | "show" | "pause" | "resume" | "undo" | "redo" => true
         _ => {
             let words = command.split(" ")
             if words.is_empty() || command.len() > 4096 || command.contains("\n") || command.contains("\r") { return false }

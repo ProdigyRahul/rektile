@@ -182,7 +182,7 @@ extension Controller {
             try staged.execute("raise " + String(original.selected))
         }
         engine = staged
-        history.record(original)
+        history.record(original, plan.name)
         revision &+= 1
         if isLive { apply(focus: activate) }
         rememberSoon()

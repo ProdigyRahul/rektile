@@ -6,7 +6,7 @@ extension Controller {
     /// for the window the user just clicked. Verify the first move against
     /// AX off the main thread, then preserve the order of later keypresses.
     func receiveShortcut(_ binding: Shortcut) {
-        guard isLive, recording == nil, binding.mode == bindingMode else { return }
+        guard isLive, recording == nil, binding.mode == bindingMode, !followsTimeline(binding) else { return }
         if shortcutTask != nil {
             pendingShortcuts.append(binding)
             return
@@ -19,6 +19,7 @@ extension Controller {
             trigger(binding, activate: true)
             pressedShortcut = nil
             peek = Peek(binding, from: before, to: self)
+            awaitTimeline(binding)
             return
         }
         guard let pid = desktop.frontmost() else { return }
@@ -85,6 +86,7 @@ struct Peek {
 extension Controller {
     /// Go back after a long press, unless the user did something meanwhile.
     func releaseShortcut(_ binding: Shortcut, held: Duration? = nil, clicked: Bool? = nil) {
+        timelineTask?.cancel()
         guard let peek, peek.binding == binding else { return }
         self.peek = nil
         let duration = held ?? (.now - peek.started)

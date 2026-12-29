@@ -310,13 +310,13 @@ extension Controller {
             }
             if full && displays != screens { displays = screens }
             if !History.survives(prior, engine) { history = History() }
-            if let unrestored { history.record(unrestored) }
+            if let unrestored { history.record(unrestored, "Displays changed") }
             if isDragging {
                 isDragging = false
                 defer { (dragPath, draggedFrom) = (nil, nil) }
                 if let drop {
                     engine = try drop.plan(engine, for: activeID, catalog: snapLayer.items)
-                    history.record(prior)
+                    history.record(prior, "Drag")
                 } else if try !handleSnapped(result: result, prior: prior), try !handleResize(result: result) {
                     try handleDrop(result: result)
                 }
@@ -392,7 +392,7 @@ extension Controller {
         let linked = zip(old.tiles, engine.tiles).contains {
             $0.id != tile.id && $0.frame.rect != $1.frame.rect
         }
-        if moved || linked { history.record(prior) }
+        if moved || linked { history.record(prior, "Drag") }
         return true
     }
 
@@ -412,7 +412,7 @@ extension Controller {
             // No other tile shares this border, so the window goes back.
             return true
         }
-        history.record(old)
+        history.record(old, "Resize")
         captureSettings()
         return true
     }
@@ -441,7 +441,7 @@ extension Controller {
         } else {
             return
         }
-        history.record(old)
+        history.record(old, "Drag")
     }
 
     func apply(focus: Bool, repair: Bool = false) {

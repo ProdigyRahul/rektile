@@ -37,7 +37,7 @@ Compared on 29 December 2026: Rektile 0.6.0, [Spaceman 0.3.11](https://github.co
 | Suggests windows for the remaining space | Yes, off by default | No | No | Yes |
 | Custom placements | Yes | No | No | One specified size |
 | Saved multi-window layouts | Yes, and opens the apps they need | Opens chosen apps with a workspace | No | No |
-| Undo | Undo and redo for layout changes | No | No | Restores the previous size |
+| Undo | Undo and redo for layout changes, with pictures of earlier arrangements | No | No | Restores the previous size |
 | **Control** | | | | |
 | Settings window | Yes | Yes | No, by design | Yes |
 | Configuration file | JSON, also reads AeroSpace TOML | TOML | TOML | JSON import and export |

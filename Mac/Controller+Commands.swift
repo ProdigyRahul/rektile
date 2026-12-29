@@ -132,7 +132,7 @@ extension Controller {
                 try next.execute("layout --window-id \(tile.id) \(floating ? "floating" : "tiling")")
             }
         }
-        history.record(old)
+        history.record(old, "App rules")
         engine = next
         revision &+= 1
         if isLive { apply(focus: false) }

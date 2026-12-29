@@ -4,6 +4,7 @@
 
 **New**
 
+- Hold the undo key to see your earlier arrangements as small pictures. Press it again to go further back, or use the arrow keys, and let go to bring one back. A short press still undoes one step at once.
 - Group windows into tabs, in every layout and tiling keymap. A group takes the place of one window, and a click on a tab brings its window to the front. Group windows from the inspector or with a shortcut. The tabs show app names, never window titles, and can be turned off in General.
 - Borrow a window from another workspace, and send it back to its exact old place with the same key. Record a key for **Borrow or return a window** in Shortcuts. A quick press brings the last window you used elsewhere, and holding the key lets you choose.
 - Give an app a key of its own, with every keymap. The key goes to the app's last window on any workspace, steps through its windows when you press it again, and opens the app if it isn't running. Add apps in Shortcuts.
@@ -11,6 +12,10 @@
 - Outline the window you are using, for a moment after each switch or all the time. The line lies around the window and never covers it. Off by default, in General.
 - Bring windows of different apps forward together if they are snapped side by side. Off by default, under Snapping → Options.
 - Keep floating windows above the tiles you are not using. The window you are using can still cover them. Off by default, in General.
+
+**Better**
+
+- Undo keeps working after a window opens, closes or is minimized. Windows that closed are left out, and new ones stay on their workspace.
 
 ## 0.6.0 · 29 December 2026
 

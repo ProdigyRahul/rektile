@@ -58,6 +58,7 @@ pub fn defaults(modifier: str) -> Vec<Shortcut> {
     result.push(Shortcut { group: "Layout", title: "Balance tiles", command: "balance", keys: "$modifier+b" })
     result.push(Shortcut { group: "Layout", title: "Undo", command: "undo", keys: "$modifier+z" })
     result.push(Shortcut { group: "Layout", title: "Redo", command: "redo", keys: "$modifier+shift+z" })
+    result.push(Shortcut { group: "Layout", title: "Earlier arrangements", command: "timeline", keys: "off" })
     result.push(Shortcut { group: "Workspaces", title: "Last workspace", command: "workspace back", keys: "$modifier+escape" })
     result.push(Shortcut { group: "Workspaces", title: "Next display", command: "workspace next-screen", keys: "$modifier+period" })
     result.push(Shortcut { group: "Workspaces", title: "Move to next display", command: "send next-screen", keys: "$modifier+shift+period" })

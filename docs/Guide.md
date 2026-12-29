@@ -66,13 +66,15 @@ The default modifier is **Control–Option** (⌃⌥). Change the preset or clic
 | ⌃⌥ `\` / ⇧ `\` | Split to the right or below |
 | ⌃⌥ ⇧ Return | Make the selected window the main tile |
 | ⌃⌥ Space / F | Float or zoom a window. Repeat to restore |
-| ⌃⌥ Z / ⇧ Z | Undo or redo |
+| ⌃⌥ Z / ⇧ Z | Undo or redo. Hold to choose from earlier arrangements |
 | ⌃⌥ Return | Show Rektile |
 | ⌃⌥ ⇧ P | Pause and restore windows |
 
 Some actions have no key until you record one in **Shortcuts**, including **Pin or unpin across workspaces**, **Move to or from scratchpad** and **Show or hide scratchpad**. A pinned window floats and stays on its display when you switch workspaces. Scratchpad windows stay hidden until you show them over the current workspace. Quick Actions lists these commands too.
 
 **All workspaces** shows every workspace in miniature, and you can record a key for it too. Press a workspace's own key to go there, or use the arrows and Return. Click a window to focus it, or drag it onto another workspace. The pictures come from the layout, so Rektile never records your screen.
+
+Hold ⌃⌥ Z and your **earlier arrangements** appear as small pictures, each with the change that led to it. Keep ⌃⌥ down and press Z to go further back or ⇧ Z to go forward, or use the arrow keys, and let go to bring that arrangement back. A click works too, and Escape leaves everything as it is. Rektile remembers the last 40 changes until it quits or a display changes. Windows that have closed since are left out, and new ones stay on their workspace. `rektile timeline` opens the same pictures, and `rektile "undo 3"` goes back three changes.
 
 **Recent windows** lists the windows of every workspace, the last used one first. Record a key such as ⌥Tab for it. Hold ⌥ and press Tab until you reach the window, or add Shift to go back, then let go. A quick press returns to the last window. The small map under each name shows where the window stands, which helps with two windows of one app. Esc closes the list without a change.
 

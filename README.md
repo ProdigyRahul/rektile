@@ -31,7 +31,7 @@ Automatic layouts, named workspaces and Rectangle-style snapping in one small ap
 - **Nothing gets lost.** See all workspaces at once, or hold a key and tab through your recent windows.
 - **Keep your shortcuts.** Use the built-in keymap, switch to AeroSpace, Rectangle, Spectacle or Omarchy keys, or load your existing AeroSpace config. Rektile never changes that file.
 - **Try it first.** The app opens with sample windows. It touches your real ones only after you choose **Start tiling**.
-- **Undo layout changes.** Step back and forward, or pause to put every window back where it was.
+- **Undo with pictures.** Hold the undo key to see your earlier arrangements and let go on the one you want. Pause to put every window back where it was.
 - **Picks up where you left off.** Workspaces, layouts and sizes come back after a restart.
 - **Private.** No network connections, screenshots or keystroke recording. Rektile does not even read window titles.
 
