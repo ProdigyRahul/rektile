@@ -3,6 +3,7 @@
 import argparse
 import math
 import os
+import re
 from pathlib import Path
 import subprocess as sp
 import tempfile
@@ -15,6 +16,16 @@ HOSTS = {"AeroSpace": WORK / "Aero.app/Contents/MacOS/Aero",
          "Rektile": WORK / "Local.app/Contents/MacOS/Local"}
 DRIVER = WORK / "Fixture.app/Contents/MacOS/Fixture"
 TESTS = [("split", 2, 30), ("snap", 1, 6), ("workspace", 2, 8), ("split", 6, 24), ("split", 12, 24)]
+
+
+def wait_until_unused(seconds):
+    """Typing or clicking takes the focus away and slows every product."""
+    while seconds:
+        text = sp.run(["ioreg", "-c", "IOHIDSystem", "-d", "4", "-r"], stdout=sp.PIPE, text=True).stdout
+        idle = re.search(r'"HIDIdleTime" = (\d+)', text)
+        if not idle or int(idle[1]) / 1e9 >= seconds:
+            return
+        time.sleep(5)
 
 
 def session(out, product, test, count, rounds, idle):
@@ -54,6 +65,8 @@ def main():
     parser.add_argument("--blocks", type=int, default=3)
     parser.add_argument("--pilot", action="store_true")
     parser.add_argument("--only", choices=list(HOSTS))
+    parser.add_argument("--unused", type=int, default=60, metavar="SECONDS",
+                        help="Wait before each session until nobody used the Mac for this long")
     parser.add_argument("--resume", action="store_true", help="Keep completed sessions in this directory")
     args = parser.parse_args()
     if args.blocks < 1:
@@ -73,6 +86,7 @@ def main():
                 if args.resume and path.exists():
                     continue
                 print(path.name, flush=True)
+                wait_until_unused(args.unused)
                 session(path, product, case, count, 1 if args.pilot else rounds, 0 if args.pilot else 3)
 
 
