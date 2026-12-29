@@ -10,7 +10,9 @@ final class DesktopEvents: NSObject {
         case structure
         /// The set of applications or their hidden state changed.
         case applications
-        case frame, screens, periodic
+        /// A window moved or changed its size.
+        case frame, size
+        case screens, periodic
     }
 
     private var observers: [pid_t: AXObserver] = [:]
@@ -121,7 +123,7 @@ final class DesktopEvents: NSObject {
             change?(.focus)
         case kAXWindowMovedNotification, kAXWindowResizedNotification:
             if writes?.contains(element) == true && NSEvent.pressedMouseButtons & 1 == 0 { return }
-            change?(.frame)
+            change?(event == kAXWindowResizedNotification ? .size : .frame)
         default:
             change?(.structure)
         }

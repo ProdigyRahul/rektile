@@ -81,6 +81,12 @@ struct DropZoneTests {
         edges.update(app, at: point, shift: false)
         #expect(edges.target == nil && !edges.overlay.isVisible && edges.drop(at: point, on: app) == nil)
 
+        // Dragging a border shows no zones.
+        edges.report(resized: true)
+        edges.update(app, at: point, shift: true)
+        #expect(edges.target == nil && !edges.overlay.isVisible && edges.drop(at: point, on: app) == nil)
+        edges.stop()
+
         // The edges of the screen still work without ⇧.
         try app.changeSnapping { $0.snapEdges = true }
         let corner = CGPoint(x: 2, y: 2)
@@ -92,6 +98,26 @@ struct DropZoneTests {
         edges.update(app, at: corner, shift: true)
         guard case .edge = edges.target else { return edges.stop() }
         Issue.record("⇧ asks for a zone")
+    }
+
+    @Test func movesNextToAChangeOfSizeBelongToADraggedBorder() {
+        let edges = EdgeSnapping()
+        let start = ContinuousClock.now
+        edges.report(resized: false, at: start)
+        #expect(!edges.isResizing)
+        for step in 1...20 {
+            edges.report(resized: true, at: start + .milliseconds(step * 100))
+            edges.report(resized: false, at: start + .milliseconds(step * 100 + 5))
+            #expect(edges.isResizing)
+        }
+        // A window that changed its size once as it was dragged off.
+        edges.report(resized: false, at: start + .milliseconds(2200))
+        #expect(edges.isResizing)
+        edges.report(resized: false, at: start + .milliseconds(2400))
+        #expect(!edges.isResizing)
+        edges.report(resized: true, at: start + .milliseconds(2500))
+        edges.stop()
+        #expect(!edges.isResizing, "The next drag starts anew")
     }
 
     @Test func zonesAreOffUntilChosenAndKeptInTheSettings() throws {

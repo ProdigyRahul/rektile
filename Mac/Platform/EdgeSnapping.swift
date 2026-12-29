@@ -60,6 +60,9 @@ final class EdgeSnapping {
     private(set) var target: DropTarget?
     /// The zones on the display under the pointer.
     private var zones: (display: UInt64, all: [DropZone])?
+    /// A window whose border is dragged is not looking for a place.
+    private(set) var isResizing = false
+    private var resizedAt = ContinuousClock.now
 
     private func takesPart(_ controller: Controller) -> Bool {
         controller.isLive && (controller.input.snapEdges || controller.input.snapping.zones != nil)
@@ -67,7 +70,7 @@ final class EdgeSnapping {
 
     func begin(_ controller: Controller) {
         guard task == nil, controller.desktop.controlsPointer, takesPart(controller) else { return }
-        target = nil
+        (target, isResizing) = (nil, false)
         task = Task { [weak self, weak controller] in
             while !Task.isCancelled, NSEvent.pressedMouseButtons & 1 != 0 {
                 guard let self, let controller, self.takesPart(controller) else { break }
@@ -87,7 +90,18 @@ final class EdgeSnapping {
         task?.cancel()
         task = nil
         hide()
-        (target, zones) = (nil, nil)
+        (target, zones, isResizing) = (nil, nil, false)
+    }
+
+    /// The left and top borders also report moves, each next to a change of
+    /// size. Moves alone mean that the window only changed its size once, as
+    /// some do when they are dragged off.
+    func report(resized: Bool, at now: ContinuousClock.Instant = .now) {
+        if resized {
+            (isResizing, resizedAt) = (true, now)
+        } else if now - resizedAt > .milliseconds(300) {
+            isResizing = false
+        }
     }
 
     private func hide() {
@@ -109,6 +123,10 @@ final class EdgeSnapping {
     }
 
     func update(_ controller: Controller, at point: CGPoint, shift: Bool) {
+        guard !isResizing else {
+            target = nil
+            return hide()
+        }
         if shift, controller.input.snapping.zones != nil {
             footprint.hide()
             guard let display = controller.displays.first(where: { $0.bounds.contains(point) }) else { return }

@@ -66,7 +66,7 @@ extension Controller {
         } else {
             request.windows = true
         }
-        if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 {
+        if reason == .frame || reason == .size, NSEvent.pressedMouseButtons & 1 != 0 {
             if let point = CGEvent(source: nil)?.location {
                 dragPath = (isDragging ? dragPath?.start ?? point : point, point)
             }
@@ -74,6 +74,7 @@ extension Controller {
             // Its placement would pull the window out of the user's hand.
             scanTask?.cancel()
             edges.begin(self)
+            edges.report(resized: reason == .size)
         }
         if immediately { request.focus = true }
         // One layout can generate dozens of AX events. A scan that is still

@@ -13,6 +13,7 @@
 
 **Fixed**
 
+- Places for a dragged window no longer appear while you drag its border to resize it.
 - The last window of a tab group no longer keeps an empty row of tabs while the others float or are minimized, and tabs on the map stay below floating windows.
 
 ## 0.7.0 · 29 December 2026
