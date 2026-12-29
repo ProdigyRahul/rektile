@@ -357,8 +357,10 @@ extension AccessibilityTests {
         await controller.writeTask?.value
         #expect(controller.engine.selected == sentID)
         #expect(controller.engine.visibleTiles.count == 1)
-        // Isolate the scan coalescer from additional OS notifications.
+        // Isolate the scan coalescer from additional OS notifications. A
+        // scan observes the application again, so stopping is not enough.
         controller.events.stop()
+        controller.events.change = nil
         controller.scheduleScan(.structure, immediately: true)
         await controller.refreshTask?.value
         await controller.writeTask?.value

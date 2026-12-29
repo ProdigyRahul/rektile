@@ -19,6 +19,7 @@
 - Leave the arrows, Return and Escape to an input method while it composes a word in Quick Actions.
 - Show the file that has the problem, which can be the AeroSpace file, instead of always the settings file.
 - Step from an empty workspace to its neighbor with `workspace --stdin next|prev`.
+- Keep shortcuts and the menu responsive while an app that doesn’t answer is opened or watched for the first time.
 
 ## 0.5.0 · 29 December 2026
 
