@@ -77,10 +77,11 @@ extension Controller {
     /// staged engine. Only the final decision reaches the live model. Local
     /// user rules take precedence over imported callbacks for the same app.
     func routeNewWindows(
-        _ observed: inout [ObservedWindow], labels: [UInt64: WindowLabel], areas: [WorkArea], screens: [Display]
+        _ observed: inout [ObservedWindow], in model: Engine, labels: [UInt64: WindowLabel],
+        areas: [WorkArea], screens: [Display]
     ) throws {
         guard let profile = aero, !profile.routes.isEmpty else { return }
-        let existing = Set(engine.tiles.map(\.id))
+        let existing = Set(model.tiles.map(\.id))
         let new = observed.indices.filter { index in
             guard !existing.contains(observed[index].id), !observed[index].sleeping,
                 let label = labels[observed[index].id]
@@ -88,7 +89,7 @@ extension Controller {
             return !config.rules.contains { $0.bundleID == label.bundleID }
         }
         guard !new.isEmpty else { return }
-        var staged = engine
+        var staged = model
         try staged.observe(observed, areas: areas)
         for i in new {
             let id = observed[i].id

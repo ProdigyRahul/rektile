@@ -84,13 +84,14 @@ struct History {
         return next
     }
 
-    mutating func invalidateIfNeeded(_ before: Engine, _ after: Engine) {
+    /// Whether undo still refers to the windows and displays that are there.
+    static func survives(_ before: Engine, _ after: Engine) -> Bool {
         let sameScreens =
             before.screens.map(\.id) == after.screens.map(\.id)
             && before.screens.map { $0.area.rect } == after.screens.map { $0.area.rect }
         let sameWindows =
             before.tiles.map(\.id) == after.tiles.map(\.id)
             && before.tiles.map(\.sleeping) == after.tiles.map(\.sleeping)
-        if !sameScreens || !sameWindows { self = History() }
+        return sameScreens && sameWindows
     }
 }

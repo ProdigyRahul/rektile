@@ -216,7 +216,7 @@ final class Controller {
             return copy
         }
         try routeNewWindows(
-            &observations, labels: preview.windows.labels, areas: [PreviewDesktop.display.workArea],
+            &observations, in: engine, labels: preview.windows.labels, areas: [PreviewDesktop.display.workArea],
             screens: [PreviewDesktop.display])
         engine.policy.float_new = config.floatNewWindows
         try engine.observe(

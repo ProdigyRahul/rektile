@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import os
 
 @testable import Rektile
 
@@ -86,6 +87,32 @@ struct ScanTests {
             try app.dispatch("workspace 2", activate: true)
             await app.scanTask?.value
             #expect(!app.request.focus && app.request.activated == nil && app.request.windows)
+        }
+    }
+
+    @Test func onlyADifferenceCountsAsAChange() throws {
+        let app = try Controller(persistent: false)
+        var next = app.engine
+        next.assign([PreviewDesktop.display], pins: [])
+        try next.observe(app.preview.windows.seen, areas: [PreviewDesktop.display.workArea])
+        #expect(!next.tiles.isEmpty && !next.changed(since: app.engine))
+        try next.observe(Array(app.preview.windows.seen.dropLast()), areas: [PreviewDesktop.display.workArea])
+        #expect(next.changed(since: app.engine))
+    }
+
+    @Test func aScanWithoutNewsDrawsNothingAgain() async throws {
+        try await session(Desk()) { app in
+            let redraws = OSAllocatedUnfairLock(initialState: 0)
+            for reason in [DesktopEvents.Reason.structure, .screens, .periodic] {
+                withObservationTracking {
+                    _ = (app.engine, app.displays, app.history, app.labels, app.fullscreen, app.nativeFocus)
+                } onChange: {
+                    redraws.withLock { $0 += 1 }
+                }
+                app.scheduleScan(reason)
+                await app.refreshTask?.value
+                #expect(redraws.withLock { $0 } == 0, "\(reason)")
+            }
         }
     }
 

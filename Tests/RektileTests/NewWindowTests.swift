@@ -93,7 +93,8 @@ struct NewWindowTests {
                 ($0.id, WindowLabel(id: $0.id, name: $1, bundleID: $1, pid: 0))
             })
         try app.routeNewWindows(
-            &seen, labels: labels, areas: [PreviewDesktop.display.workArea], screens: [PreviewDesktop.display])
+            &seen, in: app.engine, labels: labels, areas: [PreviewDesktop.display.workArea],
+            screens: [PreviewDesktop.display])
         // A rule that only names a workspace leaves floating to the setting.
         #expect(seen.map(\.ruled) == [true, false, false] && seen[1].route == 2)
         var engine = app.engine

@@ -218,6 +218,7 @@ extension Controller {
         }
         do {
             let prior = engine
+            var next = prior
             var activeID = (wanted.focus || isDragging) ? result.active : 0
             // Switching apps can reveal a parked window. An ordinary AX
             // focus echo or a notification from a different PID cannot. Nor
@@ -249,7 +250,7 @@ extension Controller {
                 wanted.focus && result.parkedFocus != 0 && activeID != result.parkedFocus
                 && returnedFocus != result.parkedFocus && frontmost == frontPID
             if strayFocus || result.parkedFocus == 0 { returnedFocus = result.parkedFocus }
-            if full { engine.assign(screens, pins: aero?.pins ?? []) }
+            if full { next.assign(screens, pins: aero?.pins ?? []) }
             let ordered = aero == nil ? screens : screens.sortedForTiling
             var observed = result.seen
             var drop: EdgeTarget?
@@ -263,13 +264,16 @@ extension Controller {
                 if drop != nil { observed[index].frame = original.frame }
             }
             edges.stop()
-            for (id, home) in returnedHomes { engine.setHome(home, of: id) }
+            for (id, home) in returnedHomes { next.setHome(home, of: id) }
             returnedHomes = [:]
             observed = prior.keepingHiddenFloats(observed)
             let areas = ordered.map(\.workArea)
-            try routeNewWindows(&observed, labels: result.labels, areas: areas, screens: screens)
-            engine.policy.float_new = config.floatNewWindows
-            try engine.observe(observed, areas: areas, active: activeID)
+            try routeNewWindows(
+                &observed, in: next, labels: result.labels, areas: areas, screens: screens)
+            next.policy.float_new = config.floatNewWindows
+            try next.observe(observed, areas: areas, active: activeID)
+            // Every write to these draws an open window again.
+            if next.changed(since: prior) { engine = next }
             if !request.focus { confirmedFocus = result.active == engine.selected ? result.active : 0 }
             if labels != result.labels { labels = result.labels }
             if nativeFocus != result.nativeFocus { nativeFocus = result.nativeFocus }
@@ -283,8 +287,8 @@ extension Controller {
                 // It may still become a regular app. Look again on the next repair.
                 if unlistedPID != nil { repairTicks = 0 }
             }
-            if full { displays = screens }
-            history.invalidateIfNeeded(prior, engine)
+            if full && displays != screens { displays = screens }
+            if !History.survives(prior, engine) { history = History() }
             if isDragging {
                 isDragging = false
                 defer { (dragPath, draggedFrom) = (nil, nil) }

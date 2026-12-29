@@ -1,6 +1,6 @@
 import AppKit
 
-struct Display: Sendable, Identifiable {
+struct Display: Sendable, Identifiable, Equatable {
     let id: UInt64
     let name: String
     let bounds: CGRect

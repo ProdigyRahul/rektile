@@ -326,6 +326,19 @@ struct Engine {
             && desks.matches(other.desks) && screens.matches(other.screens)
     }
 
+    /// Whether a scan changed anything. It never touches the other parts of
+    /// the policy or the gap rules, which only follow the settings.
+    func changed(since other: Engine) -> Bool {
+        let samePolicy =
+            policy.primary == other.policy.primary && policy.builtin == other.policy.builtin
+            && policy.float_new == other.policy.float_new
+        let sameGaps =
+            monitorGaps.keys == other.monitorGaps.keys
+            && monitorGaps.allSatisfy { id, gaps in other.monitorGaps[id].map { [gaps].matches([$0]) } == true }
+        return !arranges(like: other) || ![session].matches([other.session]) || !samePolicy || !sameGaps
+            || names != other.names || monitorLabels != other.monitorLabels || lastPages != other.lastPages
+    }
+
     /// macOS moves the windows of a display that was unplugged. A floating
     /// window that was hidden returns to its own place, not to that one.
     func keepingHiddenFloats(_ seen: [ObservedWindow]) -> [ObservedWindow] {

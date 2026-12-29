@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import os
 
 @testable import Rektile
 
@@ -378,6 +379,16 @@ extension AccessibilityTests {
         await controller.refreshTask?.value
         await controller.writeTask?.value
         #expect(screenReads == counts.0 + 1 && appReads == counts.1 + 1)
+        // The windows are where they were, so an open control window rests.
+        let redraws = OSAllocatedUnfairLock(initialState: 0)
+        withObservationTracking {
+            _ = (controller.engine, controller.displays, controller.history)
+        } onChange: {
+            redraws.withLock { $0 += 1 }
+        }
+        controller.scheduleScan(.structure)
+        await controller.refreshTask?.value
+        #expect(redraws.withLock { $0 } == 0)
         // Window events and most repairs reuse the application list. The
         // first repair after a change and every eighth one read it again.
         // Three without news in a row are enough until then.
