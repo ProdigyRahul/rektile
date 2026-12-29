@@ -141,11 +141,13 @@ extension AccessibilityTests {
     @Test @MainActor func aLateReplyCannotStrandAWindowOnAnotherWorkspace() async throws {
         let session = try await Session()
         let app = session.app
-        for tenths in [3, 5, 7, 9] {
+        // With the short delay, the app wakes up while its windows are hidden.
+        for (tenths, delay) in [(3, 0), (5, 0), (7, 0), (8, 10), (9, 0)] {
             try app.dispatch("move-node-to-workspace 2", activate: false)
             await app.writeTask?.value
             try await Task.sleep(for: .milliseconds(150))
             try await session.hang(tenths)
+            try await Task.sleep(for: .milliseconds(delay))
             try app.dispatch("workspace 2", activate: true)
             await app.writeTask?.value
             try app.dispatch("workspace 1", activate: true)
@@ -157,6 +159,8 @@ extension AccessibilityTests {
                 settled = app.engine.page == 1 && session.arranged()
             }
             #expect(settled, "\(tenths)")
+            // A late request must not leave a window in the Dock either.
+            #expect(session.windows.allSatisfy { $0.snapshot()?.minimized == false }, "\(tenths)")
             try app.dispatch("workspace 2", activate: true)
             try app.dispatch("move-node-to-workspace --focus-follows-window 1", activate: true)
             await app.writeTask?.value

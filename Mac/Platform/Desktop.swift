@@ -163,6 +163,8 @@ struct Inventory: Sendable {
     /// Where the active window was in the scan before this one.
     var activeBefore: CGRect?
     var parkedFocus: UInt64 = 0
+    /// The focused window, if its app had not answered when it was raised.
+    var lateFocus: UInt64 = 0
     var nativeFocus: UInt64 = 0
     var fullscreen: Set<UInt64> = []
     /// Windows recognized from the previous session, and the frame each one

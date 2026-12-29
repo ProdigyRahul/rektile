@@ -52,6 +52,11 @@ actor WindowServer {
         var absentSince: ContinuousClock.Instant?
         /// The app did not answer the last scan.
         var stalled = false
+        /// When Rektile last minimized the window to hide it.
+        var minimizedAt: ContinuousClock.Instant?
+        /// The app did not answer when this window was raised, so that may
+        /// still happen once it wakes up.
+        var raisedLate = false
         var sleeping = false
         var last: WindowSnapshot
         var parked: ParkedFrame?
@@ -362,6 +367,14 @@ actor WindowServer {
                     entry.last = state
                     entry.absentSince = nil
                     entry.stalled = false
+                    if state.minimized, entry.parked == nil, let start = entry.minimizedAt,
+                        .now - start < .seconds(2)
+                    {
+                        // Its workspace came back while it was still on its
+                        // way to the Dock. The user did not put it there.
+                        entry.minimizedAt = nil
+                        _ = window.setFlag(kAXMinimizedAttribute, false)
+                    }
                     if entry.suspended && !state.fullscreen && !state.minimized {
                         if !state.rect.approximatelyEquals(entry.original) { entry.resumeFrame = nil }
                         entry.original = state.rect
@@ -396,6 +409,7 @@ actor WindowServer {
                 append(entry, sleeping: dormant, rule: rule, inventory: &inventory)
                 if state.fullscreen { inventory.fullscreen.insert(entry.id) }
                 if let focused, CFEqual(focused, window) {
+                    if entry.raisedLate { inventory.lateFocus = entry.id }
                     // AX can keep reporting a parked window as the focused
                     // window long after switching to an empty workspace.
                     if !dormant {
@@ -451,21 +465,34 @@ actor WindowServer {
             let element = entry.element
             defer { writes.end(element) }
             var marker = window.expected
-            let snapshot = element.snapshot() ?? entry.last
+            func exposed(_ snapshot: WindowSnapshot) -> Bool {
+                displays.contains {
+                    let part = $0.bounds.intersection(snapshot.rect)
+                    return !part.isNull && part.width > 8 && part.height > 8
+                }
+            }
+            var answer = element.snapshot()
+            if !moved, let seen = answer, exposed(seen), element.position(marker.parked.origin) {
+                // It was only too busy to answer the first time.
+                answer = element.snapshot()
+            }
+            guard let snapshot = answer else {
+                // A busy app may still move the window. It would minimize it
+                // just as late, and nothing would then bring it back.
+                entry.parked = marker
+                return moved
+            }
             entry.last = snapshot
             marker.parked = snapshot.rect
             // Some apps or screen configurations clamp off-screen positions.
             // Minimize only that window, and remember that we own the change.
-            let exposed = displays.contains {
-                let part = $0.bounds.intersection(snapshot.rect)
-                return !part.isNull && part.width > 8 && part.height > 8
-            }
-            if !moved || exposed {
+            if exposed(snapshot) {
                 marker.minimized = element.setFlag(kAXMinimizedAttribute, true)
                 if !marker.minimized {
                     entry.parked = marker
                     return false
                 }
+                entry.minimizedAt = .now
                 entry.last = WindowSnapshot(rect: snapshot.rect, minimized: true, fullscreen: false)
             }
             entry.parked = marker
@@ -674,6 +701,8 @@ actor WindowServer {
         var returning: [(tile: Tile, entry: Tracked)] = []
         var arranging: [(tile: Tile, entry: Tracked)] = []
         var reconcile = false
+        // A repair follows a scan that has dealt with these.
+        if repair { for entry in entries.values where !entry.stalled { entry.raisedLate = false } }
         for tile in model.tiles where !tile.sleeping {
             guard let entry = entries[tile.id], !(repair && entry.stalled) else { continue }
             if visible.contains(tile.page) && !tile.state.concealed {
@@ -727,7 +756,15 @@ actor WindowServer {
         place(arranging, screens: model.screens, report: &report)
         if focus, let entry = entries[model.selected], entry.parked == nil {
             report.focusPID = entry.owner.pid
-            if !entry.element.raise() { report.refused.insert(entry.owner.name) }
+            if entry.element.raise() {
+                // Apps take requests in order, so this one came last.
+                for other in entries.values where other.owner.pid == entry.owner.pid {
+                    other.raisedLate = false
+                }
+            } else {
+                entry.raisedLate = true
+                report.refused.insert(entry.owner.name)
+            }
         } else if focus, model.selected == 0, let pid = frontmostOnEmpty,
             entries.values.contains(where: { $0.owner.pid == pid && $0.parked != nil }),
             let focused = AXUIElement.application(pid).focusedWindow,

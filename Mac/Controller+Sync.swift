@@ -243,6 +243,11 @@ extension Controller {
                 activeID != 0 && !needsStartup && returnedHomes[activeID] != nil
                 && prior.tiles.contains { $0.id == activeID && !prior.visiblePages.contains($0.page) }
             if returnedHidden { activeID = 0 }
+            // Nor must a raise that a busy app only now carries out.
+            let lateFocus = prior.tiles.contains {
+                $0.id == result.lateFocus && !prior.visiblePages.contains($0.page)
+            }
+            if lateFocus { activeID = 0 }
             // The keyboard must not stay in a window on a hidden workspace.
             // Ask once, since an app may refuse to give up its focus, and
             // not while the notice about a newly chosen app is on its way.
@@ -323,7 +328,7 @@ extension Controller {
             if !prior.screens.isEmpty { followMonitor(from: prior.currentScreen?.id) }
             let refocus =
                 !request.focus
-                && (strayFocus || returnedHidden || unrestored != nil || engine.page != prior.page
+                && (strayFocus || returnedHidden || lateFocus || unrestored != nil || engine.page != prior.page
                     || (engine.effective == .accordion && prior.selected != engine.selected))
             apply(focus: refocus, repair: true)
             if !engine.arranges(like: prior) { rememberSoon() }
@@ -446,11 +451,11 @@ extension Controller {
             guard !Task.isCancelled else { return }
             let report = await server.apply(
                 model, displays: screens, focus: focus, frontmostOnEmpty: outgoing, repair: repair)
-            if !Task.isCancelled { await self?.finishPlacement(report) }
+            if !Task.isCancelled { await self?.finishPlacement(report, repair: repair) }
         }
     }
 
-    private func finishPlacement(_ report: WindowServer.Report) {
+    private func finishPlacement(_ report: WindowServer.Report, repair: Bool) {
         guard isLive, !Task.isCancelled else { return }
         placingFocus = false
         if report.recoveryError {
@@ -463,7 +468,7 @@ extension Controller {
         // The app may still apply a request that timed out, and its events
         // then look like echoes. Measure once more, but do not keep trying
         // with an app that always refuses.
-        if !report.refused.isEmpty && !checkedRefusal { scheduleScan(.structure) }
+        if !report.refused.isEmpty && !(repair && checkedRefusal) { scheduleScan(.structure) }
         checkedRefusal = !report.refused.isEmpty
         if !report.refused.isEmpty {
             notify("Couldn’t arrange \(report.refused.sorted().joined(separator: ", ")).")

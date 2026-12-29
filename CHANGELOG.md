@@ -33,6 +33,7 @@
 - Use less energy. Rektile looks for unreported changes less often while nothing happens, and not at all while the screen is locked or the displays sleep.
 - Pass clicks and scrolls on at once while mouse gestures are on, even if Rektile is busy.
 - Place windows correctly while VoiceOver or a similar tool is running. Apps used to animate each move and stop halfway.
+- Leave windows out of the Dock when an app freezes while you switch workspaces. Rektile could minimize one of them, or jump back to the other workspace once the app woke up.
 - Keep trackpad swipes working after Rektile or the Mac was too busy for a moment. They used to stop until you paused and resumed tiling.
 - Keep shortcuts and the menu responsive while an app opens or quits, even if it doesn’t answer.
 
