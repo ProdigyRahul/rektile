@@ -76,6 +76,13 @@
             controller.resetPreview()
             controller.openSettings(.shortcuts)
             try render("shortcuts")
+            for app in ["com.apple.Safari", "com.apple.Notes"] { try controller.addAppKey(app) }
+            controller.record(nil)
+            if let action = controller.shortcuts.first(where: { $0.application != nil }) {
+                try controller.assignSnap(action, keys: "ctrl+alt+shift+b")
+            }
+            try render("shortcuts-apps", width: 1000, height: 576)
+            for app in ["com.apple.Safari", "com.apple.Notes"] { try controller.removeAppKey(app) }
             try controller.editSettings { $0.modifier = "alt" }
             controller.secureInput = SecureInput(app: "Terminal")
             try render("secure-input", width: 1024, height: 576)

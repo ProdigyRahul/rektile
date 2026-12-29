@@ -82,6 +82,9 @@ struct SnapLayer: Equatable {
         let occupied: [String]
         let custom: [KeyOverride]
         let plans: [WindowPlan]
+        let apps: [AppKey]
+
+        struct AppKey: Encodable { let bundle, name, keys: String }
     }
 
     init(reading input: inout EngineReader) throws {
@@ -100,7 +103,7 @@ struct SnapLayer: Equatable {
 
     static func resolve(_ input: InputProfile, against base: [Shortcut]) throws -> Self {
         try input.snapping.validate()
-        if !input.includesSnapKeys && (input.plans ?? []).isEmpty {
+        if !input.includesSnapKeys && (input.plans ?? []).isEmpty && (input.apps ?? []).isEmpty {
             return SnapLayer(items: nil, skipped: [])
         }
         return try build(input, against: base)
@@ -110,7 +113,10 @@ struct SnapLayer: Equatable {
         let occupied =
             input.keymap.manual ? [] : base.filter { $0.mode == "main" && $0.keys != "off" }.map(\.keys)
         let request = Request(
-            preset: input.snapPreset, occupied: occupied, custom: input.overrides, plans: input.plans ?? [])
+            preset: input.snapPreset, occupied: occupied, custom: input.overrides, plans: input.plans ?? [],
+            apps: (input.apps ?? []).map {
+                .init(bundle: $0.bundleID, name: InstalledApplication.name(of: $0.bundleID), keys: $0.keys)
+            })
         let bytes = Array(try JSONEncoder().encode(request))
         let layer = try EngineReader.call(
             capacity: 65_536, failure: SettingsError("Couldn’t load window actions."),
@@ -155,6 +161,11 @@ extension Controller {
             throw SettingsError("Your active keymap already uses this shortcut.")
         }
         try changeSnapping { choice in
+            if let bundle = action.application {
+                guard let index = choice.apps?.firstIndex(where: { $0.bundleID == bundle }) else { return }
+                choice.apps?[index].keys = keys ?? "off"
+                return
+            }
             var preferences = choice.snapping
             var bindings = choice.overrides.filter { $0.command != action.command }
             if let keys { bindings.append(.init(command: action.command, keys: keys)) }

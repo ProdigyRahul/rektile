@@ -35,6 +35,17 @@ struct ShortcutList: View {
                 }
                 .padding(.horizontal, 14).frame(height: 48)
                 Divided {
+                    SettingRow(title: "Bring an app forward with a key, or open it") {
+                        Button("Add app…") {
+                            guard let bundle = InstalledApplication.choose(prompt: "Choose") else { return }
+                            do { try controller.addAppKey(bundle) } catch {
+                                controller.notify(error.localizedDescription)
+                            }
+                        }
+                    }
+                    .help("Press the key again to step through the windows of that app")
+                }
+                Divided {
                     SettingRow(
                         title: "Hold ⌃⌘ to drag, right-drag to resize, or scroll through workspaces",
                         note: controller.input.usesGestures && controller.accessScope == .chosenApps
@@ -184,7 +195,9 @@ struct ShortcutPage<Options: View>: View {
         let grouped = Dictionary(grouping: matches, by: \.group)
         var names: [String] = []
         for item in matches where !names.contains(item.group) { names.append(item.group) }
-        if let saved = names.firstIndex(of: "Saved") { names.insert(names.remove(at: saved), at: 0) }
+        for own in ["Saved", "Applications"] {
+            if let index = names.firstIndex(of: own) { names.insert(names.remove(at: index), at: 0) }
+        }
         var columns: [[Group]] = [[], []]
         var heights = [0, 0]
         for name in names {
@@ -244,11 +257,19 @@ private struct ShortcutRow: View {
                     }
                 } label: {
                     HStack(spacing: 12) {
-                        PlacementGlyph(command: binding.command)
+                        if let bundle = binding.application {
+                            ApplicationIcon(
+                                label: WindowLabel(id: 0, name: binding.title, bundleID: bundle, pid: 0),
+                                size: 20)
+                        } else {
+                            PlacementGlyph(command: binding.command)
+                        }
                         Text(binding.title)
                     }
                 }.buttonStyle(.plain).help(
-                    controller.isPreview ? "Try in preview" : "Apply to the selected window")
+                    binding.application != nil
+                        ? "Go to this app or open it"
+                        : controller.isPreview ? "Try in preview" : "Apply to the selected window")
                 if controller.snapLayer.skipped.contains(binding.title) {
                     Text("In use by keymap").font(.system(size: 11)).foregroundStyle(Ink.muted)
                 }
@@ -289,8 +310,16 @@ private struct ShortcutRow: View {
                         Divider()
                     }
                     Button("Record shortcut") { controller.record(binding.command) }
-                    Button("Reset to default") { save(nil) }
-                    Button("Disable") { save("off") }
+                    if let bundle = binding.application {
+                        Button("Remove app", role: .destructive) {
+                            do { try controller.removeAppKey(bundle) } catch {
+                                controller.notify(error.localizedDescription)
+                            }
+                        }
+                    } else {
+                        Button("Reset to default") { save(nil) }
+                        Button("Disable") { save("off") }
+                    }
                 } label: {
                     Image(systemName: "ellipsis").frame(width: 20, height: 26).contentShape(Rectangle())
                 }

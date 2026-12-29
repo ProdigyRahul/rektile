@@ -7,6 +7,36 @@ priv struct SnapBindings {
     priv occupied: Vec<str> = []
     priv custom: Vec<Binding> = []
     priv plans: Vec<WindowPlan> = []
+    priv apps: Vec<AppKey> = []
+}
+
+/// A key that brings an application to the front or opens it.
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct AppKey {
+    priv bundle: str
+    priv name: str
+    priv keys: str
+}
+
+priv fn plain_bundle(id: str) -> bool {
+    if id.is_empty() || id.len() > 255 { return false }
+    for i in 0..id.len() {
+        let c = id.byte(i)
+        let plain = (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122)
+        if !plain && c != 45 && c != 46 && c != 95 { return false }
+    }
+    true
+}
+
+priv fn add_apps(mut items: Vec<Shortcut>, apps: [AppKey]) fails { ConfigError } {
+    if apps.len() > 64 { fail .Invalid("Too many application keys.") }
+    let known: Set<str> = Set.new()
+    for app in apps {
+        if !plain_bundle(app.bundle) || !known.insert(app.bundle.clone()) { fail .Invalid("Invalid application key.") }
+        items.push(Shortcut { command: "open-app ${app.bundle}", title: "Open ${app.name}", group: "Applications",
+            keys: app.keys.clone() })
+    }
 }
 
 @derive(std.Json)
@@ -47,6 +77,7 @@ priv fn snap_bindings(input: str) -> SnapLayer fails { ConfigError } {
     result.items.push(Shortcut { command: "minimize-display", title: "Minimize on this display", group: "Windows", keys: "off" })
     result.items.push(Shortcut { command: "macos-native-fullscreen", title: "Toggle macOS fullscreen", group: "Windows", keys: "off" })
     add_plans(mut result.items, layer.plans)?
+    add_apps(mut result.items, layer.apps)?
     let overrides: Set<str> = Set.new()
     for binding in layer.custom {
         let .Some(index) = (result.items.find_index { item => item.command == binding.command }) else {

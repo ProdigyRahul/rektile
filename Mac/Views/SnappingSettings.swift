@@ -17,8 +17,10 @@ struct SnappingSettings: View {
     }
 
     var body: some View {
-        ShortcutPage(controller: controller, matches: controller.snapLayer.items.filter { $0.matches(search) })
-        {
+        ShortcutPage(
+            controller: controller,
+            matches: controller.snapLayer.items.filter { $0.application == nil && $0.matches(search) }
+        ) {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
                     Toggle("Snap at screen edges", isOn: toggle(\.snapEdges))

@@ -25,6 +25,10 @@ struct Shortcut: Identifiable, Equatable, Sendable {
     var then: [String] = []
     var id: String { mode + "/" + command + "/" + keys }
     var sequence: [String] { [command] + then }
+    /// The bundle identifier of the app that this one opens.
+    var application: String? {
+        command.hasPrefix("open-app ") ? String(command.dropFirst("open-app ".count)) : nil
+    }
 }
 
 extension Shortcut {

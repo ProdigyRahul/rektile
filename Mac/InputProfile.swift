@@ -30,6 +30,13 @@ struct InputProfile: Codable, Equatable {
     /// Offer the other windows for the space beside a snapped one.
     var suggestsWindows: Bool?
     var plans: [WindowPlan]?
+    var apps: [AppKey]?
+
+    /// A key that brings an application to the front, whatever the keymap.
+    struct AppKey: Codable, Equatable {
+        var bundleID: String
+        var keys = "off"
+    }
 
     var usesGestures: Bool { gestures ?? (keymap == .omarchy) }
 }

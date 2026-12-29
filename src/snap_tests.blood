@@ -367,3 +367,15 @@ test "a repeated size moves the line between snapped windows and keeps its cycle
     for name in ["maximize", "left-half", "top-left"] { assert m.command("snap $name --window-id 1") }
     assert (m.clients[1].frame, m.clients[2].frame) == others
 }
+
+test "application keys work with every keymap and yield to its shortcuts" {
+    let layer = snap_bindings(r#"{"preset":"off","occupied":["ctrl+alt+s"],"apps":[{"bundle":"com.apple.Safari","name":"Safari","keys":"alt+ctrl+b"},{"bundle":"com.apple.mail","name":"Mail","keys":"ctrl+alt+s"},{"bundle":"com.apple.Notes","name":"Notes","keys":"off"}]}"#)?
+    let apps: Vec<Shortcut> = [item.clone() for item in layer.items if item.group == "Applications"]
+    assert apps.len() == 3 && apps[0].command == "open-app com.apple.Safari" && apps[0].title == "Open Safari"
+    assert apps[0].keys == "ctrl+alt+b" && apps[1].keys == "off" && layer.skipped == ["Open Mail"]
+    assert is_remote("open-app com.apple.Safari")
+    for bad in ["", "com.apple.Safari --args", "a/b", "a;b"] {
+        let source = r#"{"preset":"off","apps":[{"bundle":"BAD","name":"","keys":"off"}]}"#.replace("BAD", bad)
+        assert (try { let _ = snap_bindings(source)?; false } catch { ConfigError.Invalid(_) => true })
+    }
+}

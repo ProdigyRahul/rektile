@@ -152,6 +152,9 @@ extension Controller {
         case "launch":
             guard words.count == 2, input.keymap == .omarchy else { throw EngineError.invalidCommand }
             try openApplication(words[1])
+        case "open-app":
+            guard words.count == 2 else { throw EngineError.invalidCommand }
+            try showApplication(words[1], activate: activate)
         case "trigger-binding": try triggerBinding(words, activate: activate)
         case "run-callback": try runCallback(words)
         case "reload-config":

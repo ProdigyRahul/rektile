@@ -215,4 +215,39 @@ extension SnappingTests {
         #expect(throws: EngineError.unavailable) { try engine.execute("focus app-next") }
         #expect(engine.selected == 2)
     }
+
+    @Test func anAppKeyGoesToTheLastWindowAndThenStepsThroughThem() throws {
+        let app = try Controller(persistent: false)
+        for keymap in [Keymap.rektile, .aerospace, .rectangle] {
+            try app.selectProfile(keymap)
+            try app.addAppKey("com.apple.Safari")
+            #expect(app.recording == "open-app com.apple.Safari")
+            app.record(nil)
+            let action = try #require(app.shortcuts.first { $0.application == "com.apple.Safari" })
+            #expect(action.title == "Open Safari" && action.group == "Applications")
+            // The key stays when the keymap changes.
+            #expect(action.keys == (keymap == .rektile ? "off" : "ctrl+alt+shift+b"))
+            try app.assignSnap(action, keys: "ctrl+alt+shift+b")
+            #expect(app.currentShortcuts.first { $0.keys == "ctrl+alt+shift+b" }?.command == action.command)
+        }
+        #expect(app.input.apps?.count == 1)
+        // It is there with every keymap, and nothing else came with it.
+        try app.selectProfile(.rektile)
+        #expect(app.shortcuts.filter { $0.group == "Applications" }.count == 1)
+        #expect(!app.shortcuts.contains { $0.command == "snap left-half" })
+
+        let own = app.engine.tiles.filter { app.labels[$0.id]?.bundleID == "com.apple.Safari" }.map(\.id)
+        let first = try #require(own.first)
+        try app.dispatch("workspace 5", activate: false)
+        try app.dispatch("open-app com.apple.Safari", activate: false)
+        #expect(app.engine.selected == first)
+        try app.dispatch("open-app com.apple.Safari", activate: false)
+        #expect(own.contains(app.engine.selected))
+        // Links cannot open apps, and a missing one is only named here.
+        try app.dispatch("open-app com.example.missing", activate: false)
+        #expect(app.message?.contains("com.example.missing") == true)
+        #expect(throws: (any Error).self) { try app.dispatch("open-app", activate: false) }
+        try app.removeAppKey("com.apple.Safari")
+        #expect(app.input.apps == nil && !app.shortcuts.contains { $0.application != nil })
+    }
 }

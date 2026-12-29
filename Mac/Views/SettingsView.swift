@@ -219,14 +219,7 @@ private struct Rules: View {
     }
 
     private func add() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.applicationBundle]
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Add app"
-        guard panel.runModal() == .OK, let url = panel.url, let bundle = Bundle(url: url)?.bundleIdentifier
-        else { return }
+        guard let bundle = InstalledApplication.choose(prompt: "Add app") else { return }
         do {
             try controller.editSettings { $0.rules.append(.init(bundleID: bundle, behavior: .tile)) }
         } catch { controller.notify(error.localizedDescription) }

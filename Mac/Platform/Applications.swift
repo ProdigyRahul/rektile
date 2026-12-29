@@ -40,6 +40,38 @@ extension Controller {
         launchApplication(at: location)
     }
 
+    /// Goes to the app's last used window, on whichever workspace it is. If
+    /// the app is in front already, this steps through its windows.
+    func showApplication(_ bundleID: String, activate: Bool) throws {
+        let own = engine.tiles.filter { !$0.sleeping && labels[$0.id]?.bundleID == bundleID }
+        if let current = own.firstIndex(where: { $0.id == engine.selected }) {
+            if own.count > 1 { try dispatch("raise \(own[(current + 1) % own.count].id)", activate: activate) }
+        } else if let last = own.max(by: { $0.recency < $1.recency }) {
+            try dispatch("raise \(last.id)", activate: activate)
+        } else if !isLive || !desktop.registersGlobalKeys {
+            notify("Preview · Open " + InstalledApplication.name(of: bundleID))
+        } else if let location = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            launchApplication(at: location)
+        } else {
+            throw SettingsError("This application isn’t installed.")
+        }
+    }
+
+    func addAppKey(_ bundleID: String) throws {
+        let command = "open-app " + bundleID
+        if input.apps?.contains(where: { $0.bundleID == bundleID }) != true {
+            try changeSnapping { $0.apps = ($0.apps ?? []) + [.init(bundleID: bundleID)] }
+        }
+        record(command)
+    }
+
+    func removeAppKey(_ bundleID: String) throws {
+        try changeSnapping { choice in
+            choice.apps?.removeAll { $0.bundleID == bundleID }
+            if choice.apps?.isEmpty == true { choice.apps = nil }
+        }
+    }
+
     func launchApplication(at location: URL) {
         guard isLive, desktop.registersGlobalKeys, location.isFileURL, location.pathExtension == "app" else {
             return
@@ -67,6 +99,23 @@ struct InstalledApplication: Sendable, Equatable {
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
                 "Applications", isDirectory: true)
         ]
+    }
+
+    static func name(of bundleID: String) -> String {
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+        return url?.deletingPathExtension().lastPathComponent ?? bundleID
+    }
+
+    /// Asks for one app in a system dialog.
+    @MainActor static func choose(prompt: String) -> String? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = prompt
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        return Bundle(url: url)?.bundleIdentifier
     }
 
     /// Never crawl documents or recurse into app bundles. Keep the launch

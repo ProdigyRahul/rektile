@@ -3,7 +3,10 @@ import RektileBlood
 
 extension Controller {
     var shortcuts: [Shortcut] {
-        guard input.includesSnapKeys else { return primaryShortcuts }
+        guard input.includesSnapKeys else {
+            if (input.apps ?? []).isEmpty { return primaryShortcuts }
+            return primaryShortcuts + snapLayer.items.filter { $0.application != nil }
+        }
         let existing = Set(primaryShortcuts.map(\.command))
         return primaryShortcuts + snapLayer.items.filter { !existing.contains($0.command) }
     }
