@@ -27,6 +27,7 @@ final class FrameWrites: Sendable {
 /// placements take turns. Within a placement each app has its own thread.
 actor WindowServer {
     nonisolated let writes = FrameWrites()
+    nonisolated let enhanced = EnhancedInterface()
     private nonisolated let queue = DispatchSerialQueue(
         label: "app.rektile.placement", qos: .userInitiated, autoreleaseFrequency: .workItem)
     nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
@@ -260,6 +261,7 @@ actor WindowServer {
             !apps.contains { $0.pid == marker.pid && $0.launched == marker.launched }
         }
         opened.follow(apps)
+        enhanced.forget(except: Set(apps.map(\.pid)))
         for app in apps {
             let rule = rules.first { $0.bundleID == app.bundleID }
             let previousForPID = byPID[app.pid] ?? []
@@ -269,8 +271,9 @@ actor WindowServer {
                 opened.ignore(app.pid)
                 continue
             }
-            let application = AXUIElement.application(app.pid)
-            let listed = app.hidden ? nil : application.windows
+            let overview =
+                app.hidden ? nil : AXUIElement.application(app.pid).overview(focus: frontmost == app.pid)
+            let listed = overview?.windows
             let missing = old.filter { entry in
                 listed?.contains { CFEqual($0, entry.element) } != true
             }
@@ -298,13 +301,14 @@ actor WindowServer {
                 continue
             }
             opened.read(windows, of: app.pid)
+            enhanced.learn(overview?.enhanced == true, for: app.pid)
             var silent = false
             // CF equality identifies a window across scans. Keep the
             // cheaper linear path for applications with just a few windows.
             let indexed =
                 old.count > 4
                 ? Dictionary(old.map { ($0.element, $0) }, uniquingKeysWith: { first, _ in first }) : nil
-            var focused = frontmost == app.pid ? application.focusedWindow : nil
+            var focused = overview?.focused
             if let sheet = focused, !windows.contains(where: { CFEqual($0, sheet) }) {
                 focused = sheet.parentWindow
             }
