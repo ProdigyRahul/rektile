@@ -1,6 +1,6 @@
 namespace rektile
 
-priv fn Rect.hit(r: Rect, x: i64, y: i64) -> bool {
+pub fn Rect.hit(r: Rect, x: i64, y: i64) -> bool {
     x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
 }
 

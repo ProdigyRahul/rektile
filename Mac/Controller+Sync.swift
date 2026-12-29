@@ -217,7 +217,7 @@ extension Controller {
                 if let drop {
                     engine = try drop.plan(engine, for: activeID, catalog: snapLayer.items)
                     history.record(prior)
-                } else if try !handleResize(result: result) {
+                } else if try !handleSnapped(result: result, prior: prior), try !handleResize(result: result) {
                     try handleDrop(result: result)
                 }
             }
@@ -259,6 +259,22 @@ extension Controller {
             return moved[i] != 0 && (abs(start - before[i]) <= 10 || abs(end - after[i]) <= 10)
         }
         return held ? moved : nil
+    }
+
+    /// A snapped window that is dragged away gets its earlier size back.
+    private func handleSnapped(result: Inventory, prior: Engine) throws -> Bool {
+        guard let start = draggedFrom, start.window == result.active, let point = dragPath?.end,
+            let tile = engine.tiles.first(where: { $0.id == start.window }), tile.floating, tile.snap.page != 0,
+            let now = result.seen.first(where: { $0.id == tile.id })?.frame.rect
+        else { return false }
+        let moved = Self.dragged(from: start.frame, to: now)
+        if moved && now.approximatelyEquals(start.frame, tolerance: 20) { return true }
+        let action = moved ? "release \(Int(point.x)) \(Int(point.y))" : "resized"
+        do { try engine.execute("snap \(action) --window-id \(tile.id)") } catch EngineError.unavailable {
+            return true
+        }
+        if moved { history.record(prior) }
+        return true
     }
 
     /// Move the divider under a dragged border to where the border was let go.
@@ -385,6 +401,7 @@ extension Controller {
             return result.settings
         } catch let conflict as SettingsStore.WriteError {
             settingsIssue = conflict.localizedDescription
+            issueURL = store.url
             throw conflict
         }
     }
@@ -401,7 +418,6 @@ extension Controller {
             throw SettingsError("Fix the settings file and reload before saving changes.")
         }
         var draft = config
-            issueURL = store.url
         change(&draft)
         let next = try save(draft)
         let rebind = next.shortcuts != settings.shortcuts
@@ -423,11 +439,14 @@ extension Controller {
         let snapshot: SettingsStore.Revision
         let imported: AeroProfile?
         let layer: SnapLayer
+        var file = store.url
         do {
             if persistent {
                 disk = try store.read()
                 next = try disk.resolve()
+                file = store.profileURL
                 (chosen, snapshot) = try store.readProfile()
+                if chosen.keymap == .personal, let own = try? AeroProfile.personalURL() { file = own }
                 imported = try AeroProfile.load(chosen.keymap)
             } else {
                 disk = fileRevision
@@ -439,7 +458,6 @@ extension Controller {
             layer = try SnapLayer.resolve(chosen, against: imported?.shortcuts ?? next.shortcuts)
             if rejectWarnings, let warning = imported?.warnings.first { throw SettingsError(warning) }
         } catch {
-        var file = store.url
             if !dryRun {
                 settingsIssue = error.localizedDescription
                 issueURL = file
@@ -447,9 +465,7 @@ extension Controller {
             throw error
         }
         if dryRun { return }
-                file = store.profileURL
         var staged = engine
-                if chosen.keymap == .personal, let own = try? AeroProfile.personalURL() { file = own }
         let rebuild =
             input.keymap != chosen.keymap || (imported.map { !staged.names.starts(with: $0.names) } ?? false)
         if !rebuild {
@@ -495,6 +511,7 @@ extension Controller {
         fileRevision = disk
         inputRevision = snapshot
         settingsIssue = nil
+        issueURL = nil
         message = imported?.warnings.first
         savedConfig = config
         onChange?()
@@ -512,7 +529,6 @@ extension Controller {
         var data: [String: Any] = ["ok": true]
         do {
             if let text = try evaluateRequest(command) {
-        issueURL = nil
                 data["stdout"] = text
             } else if command == "windows" {
                 data["windows"] = engine.tiles.filter { labels[$0.id] != nil }.map { tile -> [String: Any] in

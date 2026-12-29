@@ -30,6 +30,28 @@ priv fn restore_snap(mut m: Model, id: u64) -> bool {
     true
 }
 
+/// Dragging a snapped window away gives back the size it had before, under
+/// the same point of its title bar. Resizing it by hand (`snap resized`)
+/// makes its size the user's own, and so does a custom placement.
+priv fn release_snap(mut m: Model, i: u64, args: [str]) -> bool {
+    let item = m.clients[i]
+    if item.snap.page == 0 || !item.floating { return false }
+    if args[0] == "resized" {
+        m.clients[i].snap.code = 146
+        return args.len() == 1
+    }
+    if args.len() != 3 || item.snap.code >= 146 { return false }
+    let x = std.num.parse_i64(args[1]) ?? std.i64.MAX
+    let y = std.num.parse_i64(args[2]) ?? std.i64.MAX
+    let now = item.home
+    let old = item.snap.saved
+    if !now.hit(x, y) || !old.valid() { return false }
+    let left = x - (x - now.x) * old.w / now.w
+    m.clients[i].home = Rect { x: left, y: now.y, w: old.w, h: old.h }
+    m.clients[i].snap = SnapState {}
+    true
+}
+
 priv fn reserved(m: Model, page: u64, c: Canvas, exclude: u64) -> Canvas {
     for client in m.clients {
         if client.page != page || client.sleeping || client.id == exclude || client.snap.page == 0 { continue }
@@ -186,6 +208,7 @@ priv fn snap_run(mut m: Model, req: Request, id: u64) -> bool {
     let page = m.clients[i].page
     let .Some(si) = m.screen(page) else { return false }
     let action = req.args[0]
+    if action == "release" || action == "resized" { return release_snap(mut m, i, req.args) }
     let exact = req.verb == "place-frame"
     let full = snap_canvas(m, m.screens[si])
     let c = reserved(m, page, full, id)

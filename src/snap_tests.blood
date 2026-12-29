@@ -238,3 +238,28 @@ test "a summoned scratchpad window can be dragged to another display" {
     assert window.frame.x == 1900 && m.focused() == 2
     assert valid_state(m)
 }
+
+test "dragging a snapped window away restores its earlier size under the pointer" {
+    let m = snap_fixture(false)
+    let before = m.clients[0].frame
+    assert m.command("snap left-half --window-id 1")
+    let half = m.clients[0].frame
+    // The pointer holds the title bar a quarter of the way along.
+    let seen = [Observation { id: c.id, app: c.app, frame: c.frame } for c in m.clients]
+    seen[0].frame = Rect { x: half.x + 200, y: half.y + 90, ..half }
+    m.observe(seen, 1)
+    let x = half.x + 200 + half.w / 4
+    assert !m.command("snap release ${x - 900} ${half.y + 95} --window-id 1")
+    assert m.command("snap release $x ${half.y + 95} --window-id 1")
+    let now = m.clients[0].frame
+    assert now == Rect { x: x - before.w / 4, y: half.y + 90, w: before.w, h: before.h }
+    assert m.clients[0].snap.page == 0
+    assert !m.command("snap release $x ${half.y + 95} --window-id 1")
+    // A size chosen by hand stays, and the restore command still works.
+    assert m.command("snap right-half --window-id 1")
+    assert m.command("snap resized --window-id 1")
+    let right = m.clients[0].frame
+    assert !m.command("snap release ${right.x + 5} ${right.y + 5} --window-id 1")
+    assert m.command("snap restore --window-id 1")
+    assert m.clients[0].frame == now
+}
