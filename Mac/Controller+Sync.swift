@@ -478,7 +478,10 @@ extension Controller {
             notify("Tiling paused. Rektile couldn’t save window recovery data.")
             return
         }
-        defer { indicator.update(self) }
+        defer {
+            indicator.update(self)
+            outline.update(self, placed: report.focusPID != nil && report.refused.isEmpty)
+        }
         if report.limitsChanged { scheduleScan(.structure) }
         // The app may still apply a request that timed out, and its events
         // then look like echoes. Measure once more, but do not keep trying

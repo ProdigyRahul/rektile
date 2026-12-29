@@ -29,6 +29,8 @@ struct InputProfile: Codable, Equatable {
     var hidesTabs: Bool?
     /// Raise floating windows again after a tile beside the focused one covered them.
     var liftsFloats: Bool?
+    /// Draws a line around the window with the keyboard.
+    var outline: FocusOutline.Mode?
     /// Offer the other windows for the space beside a snapped one.
     var suggestsWindows: Bool?
     var plans: [WindowPlan]?

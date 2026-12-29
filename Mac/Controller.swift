@@ -78,6 +78,7 @@ final class Controller {
     @ObservationIgnored let gestures = PointerGestures()
     @ObservationIgnored let swipes = TrackpadSwipes()
     @ObservationIgnored let indicator = WorkspaceIndicator()
+    @ObservationIgnored let outline = FocusOutline()
     @ObservationIgnored let persistent: Bool
     @ObservationIgnored var preview = PreviewDesktop(populated: false)
     /// The latest scan. It waits for its deadline, then for the one before it.
@@ -126,7 +127,11 @@ final class Controller {
     @ObservationIgnored var returnedFocus: UInt64 = 0
     /// The selected window, once macOS has reported it as focused.
     @ObservationIgnored var confirmedFocus: UInt64 = 0 {
-        didSet { if confirmedFocus != oldValue { liftFloats() } }
+        didSet {
+            guard confirmedFocus != oldValue else { return }
+            liftFloats()
+            outline.update(self)
+        }
     }
     @ObservationIgnored var lifting = FloatLifting()
     @ObservationIgnored var checkedRefusal = false
@@ -139,7 +144,9 @@ final class Controller {
     @ObservationIgnored var launches: [pid_t: TimeInterval] = [:]
     @ObservationIgnored var installedApps: [InstalledApplication] = []
     @ObservationIgnored var catalogTask: Task<Void, Never>?
-    @ObservationIgnored var isDragging = false
+    @ObservationIgnored var isDragging = false {
+        didSet { if isDragging && !oldValue { outline.update(self) } }
+    }
     /// The pointer at the first and the latest frame event of a drag.
     @ObservationIgnored var dragPath: (start: CGPoint, end: CGPoint)?
     var changingValue = false
@@ -507,6 +514,7 @@ final class Controller {
         gestures.stop()
         swipes.stop()
         indicator.stop()
+        outline.stop()
         isDragging = false
         pointerTask?.cancel()
         pointerTask = nil

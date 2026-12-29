@@ -80,6 +80,24 @@ private struct General: View {
                                 : only(manual, "Waits until the pointer rests"))
                     }
                     Divided {
+                        SettingRow(title: "Outline the window you are using") {
+                            Picker(
+                                "Outline the window you are using",
+                                selection: Binding(
+                                    get: { controller.input.outline },
+                                    set: { mode in
+                                        do { try controller.setOutline(mode) } catch {
+                                            controller.notify(error.localizedDescription)
+                                        }
+                                    })
+                            ) {
+                                Text("Off").tag(FocusOutline.Mode?.none)
+                                Text("After a switch").tag(FocusOutline.Mode?.some(.flash))
+                                Text("Always").tag(FocusOutline.Mode?.some(.always))
+                            }.popUp().fixedSize()
+                        }
+                    }
+                    Divided {
                         option(
                             "Remove margins around a single window",
                             Binding(
