@@ -59,6 +59,8 @@ struct Preferences: Encodable, Equatable, Sendable {
     /// The widest a lone window may be, in points. Zero means no limit.
     var soloWidth: UInt16
     var focusFollowsMouse: Bool
+    /// How many fingers swipe between workspaces. Zero turns it off.
+    var swipeFingers: Int
     var modifier: String
     var workspaces: [DeskSettings]
     var rules: [AppRule]
@@ -156,11 +158,12 @@ extension Preferences {
         var smart = false
         var soloWidth: UInt16 = 0
         var focusFollowsMouse = false
+        var swipeFingers = 0
         var modifier = ""
         var workspaces: [DeskSettings] = []
         var rules: [AppRule] = []
         var bindings: [KeyOverride] = []
-        try input.object(10) { name, value in
+        try input.object(11) { name, value in
             switch name {
             case "version": version = try value.integer()
             case "gap": gap = try value.integer()
@@ -168,6 +171,7 @@ extension Preferences {
             case "smart": smart = try value.bool()
             case "soloWidth": soloWidth = try value.integer()
             case "focusFollowsMouse": focusFollowsMouse = try value.bool()
+            case "swipeFingers": swipeFingers = try value.integer()
             case "modifier": modifier = try value.string()
             case "workspaces": workspaces = try value.array { try DeskSettings(reading: &$0) }
             case "rules": rules = try value.array { try AppRule(reading: &$0) }
@@ -178,7 +182,8 @@ extension Preferences {
         }
         self.init(
             version: version, gap: gap, margin: margin, smart: smart, soloWidth: soloWidth,
-            focusFollowsMouse: focusFollowsMouse, modifier: modifier, workspaces: workspaces, rules: rules,
+            focusFollowsMouse: focusFollowsMouse, swipeFingers: swipeFingers, modifier: modifier,
+            workspaces: workspaces, rules: rules,
             bindings: bindings)
     }
 }

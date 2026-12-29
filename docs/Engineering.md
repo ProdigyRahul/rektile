@@ -10,7 +10,7 @@ The [Blood package](../package.blood) owns geometry, layout selection, constrain
 | Geometry and fitting | `src/geometry.blood`, `src/layout.blood`, `src/constraints.blood` |
 | Nested trees, monitors and profiles | `src/tree*.blood`, `src/monitors.blood`, `src/aero_*.blood` |
 | Snapping and saved layouts | `src/snap*.blood`, `src/placement.blood`, `src/window_plans.blood` |
-| Groups, scratch and mouse gestures | `src/groups.blood`, `src/overlay.blood`, `src/dwindle.blood`, `src/pointer.blood` |
+| Groups, scratch, mouse and trackpad gestures | `src/groups.blood`, `src/overlay.blood`, `src/dwindle.blood`, `src/pointer.blood`, `src/swipe.blood` |
 | Commands and CLI | `src/commands.blood`, `src/actions.blood`, `src/main.blood` |
 | Settings and keys | `src/config.blood`, `src/shortcuts.blood` |
 | C interface | `src/bridge.blood`, `Bridge/module.modulemap`, `Mac/Engine.swift` |
@@ -50,6 +50,8 @@ The app avoids private Space APIs and does not require changes to System Integri
 While any process holds Secure Input, macOS does not match a Carbon hotkey that types a visible character and has neither Control nor Command. The key goes to the focused app instead. This was measured on macOS 26.7 with synthetic key events while a second process held it. Skipped: section sign, J, 7, minus, slash, grave, keypad 1 and keypad plus alone, J and 7 with Shift, and section sign and keypad 1 with Shift, Option or both. Delivered: every tested combination with Control or Command, and Left Arrow, Home, Return, Tab, Space, Escape, Delete, Forward Delete, keypad Enter and F20 alone. Other keys are assumed to behave like their group. Option with Space, Return or Tab was not measured and counts as unaffected. The session dictionary named the app in front, not the background process that held it, so the interface presents the name as a report.
 
 Global shortcuts use Carbon hotkey registration. No keystroke tap is installed. The local control server checks the peer UID, private directory ownership and permissions. Each connection carries one command of at most 4,096 UTF-8 bytes. A JSON envelope for a piped command is capped at 65,536 bytes and the stdin data at 32,768 bytes. Requests normally end at write-side EOF. Subscriptions send a newline and keep the connection open for events. No command received through the socket can run a shell.
+
+Trackpad swipes use a second, listen-only event tap for gesture events, created only while tiling runs with the setting on. `CGEventType` has no public constant for these events, so the mask comes from `NSEvent.EventTypeMask.gesture`, which has the same value. The touches come from `NSEvent.allTouches()`. No private framework is involved. `TrackpadSwipes.swift` passes finger positions in tenths of a millimeter to `src/swipe.blood`, which decides whether they are a swipe. If macOS refuses the tap or disables it after a timeout, it is removed and the setting says so. It is created again the next time tiling starts.
 
 The Omarchy modifier-drag handler uses a mouse-only event mask. All imported profiles, the placement shelf and shortcut overrides are validated before a live replacement. Geometric URL actions are opt-in and require a live focused window. There is no URL path to launch, close or minimize an app. The private benchmark build only sees its own disposable fixture. Its compile-time entry point and scheme are excluded from regular builds.
 

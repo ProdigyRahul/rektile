@@ -11,6 +11,7 @@ priv fn allowed_option(verb: str, flag: str) -> bool {
             flag == "--fail-if-noop" || flag == "--focus-follows-window" || flag == "--window-id" ||
             flag == "--no-stdin" || flag == "--stdin"
         "summon-workspace" => flag == "--fail-if-noop"
+        "step-workspace" => flag == "--screen-id"
         "focus" => flag == "--wrap-around" || flag == "--ignore-floating" || flag == "--boundaries" ||
             flag == "--boundaries-action" || flag == "--fail-if-fullscreen" || flag == "--fail-if-macos-native-fullscreen" ||
             flag == "--window-id" || flag == "--dfs-index"

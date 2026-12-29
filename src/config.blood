@@ -30,6 +30,8 @@ pub struct Config {
     pub solo_width: i64 = 0
     @std.Json(rename: "focusFollowsMouse")
     pub focus_mouse: bool = false
+    @std.Json(rename: "swipeFingers")
+    pub swipe_fingers: i64 = 0
     pub modifier: str = "ctrl+alt"
     pub workspaces: Vec<WorkspaceConfig> = []
     pub rules: Vec<Rule> = []
@@ -76,6 +78,9 @@ pub fn preferences(text: str) -> Preferences fails { ConfigError } {
     }
     if !valid_solo(config.solo_width) {
         fail .Invalid("Single window width must be 0 or between $SOLO_MIN and $SOLO_MAX points.")
+    }
+    if config.swipe_fingers != 0 && config.swipe_fingers != 3 && config.swipe_fingers != 4 {
+        fail .Invalid("Choose 3 or 4 fingers for swipes, or 0 to turn them off.")
     }
     if config.modifier != "ctrl+alt" && config.modifier != "alt" && config.modifier != "ctrl+cmd" {
         fail .Invalid("Choose ctrl+alt, alt or ctrl+cmd for the modifier.")

@@ -1,0 +1,200 @@
+namespace rektile
+
+/// Fingers a few centimeters apart, each moved by the same distance.
+priv fn hand(count: u64, x: i64, y: i64, phase: u8) -> Vec<Touch> {
+    [Touch { id: i + 7, x: 300 + i.to_i64() * 180 + x, y: 400 + i.to_i64() * 25 + y, phase } for i in 0..count]
+}
+
+priv struct Pad {
+    priv state: Swipe = Swipe {}
+    priv setup: SwipeSetup = SwipeSetup { fingers: 3 }
+}
+
+priv fn Pad.feed(mut p: Pad, touches: [Touch]) -> i64 { recognize(mut p.state, touches, p.setup) }
+
+priv fn Pad.touch(mut p: Pad) -> i64 { p.feed(hand(p.setup.fingers, 0, 0, TOUCH_BEGAN)) }
+
+priv fn Pad.drag(mut p: Pad, x: i64, y: i64) -> i64 { p.feed(hand(p.setup.fingers, x, y, TOUCH_DOWN)) }
+
+priv fn Pad.lift(mut p: Pad) -> i64 { p.feed(hand(p.setup.fingers, 0, 0, TOUCH_ENDED)) }
+
+/// One whole gesture in ten even samples. Returns the sum of its steps.
+priv fn Pad.stroke(mut p: Pad, x: i64, y: i64) -> i64 {
+    let steps = p.touch()
+    for i in 1..=10i64 { steps += p.drag(x * i / 10, y * i / 10) }
+    steps + p.lift()
+}
+
+test "a swipe follows the content and gives one step however long it is" {
+    for fingers in [3u64, 4] {
+        for (natural, left) in [(true, 1i64), (false, -1)] {
+            let pad = Pad { setup: SwipeSetup { fingers, natural } }
+            for length in [200i64, 420, 1100] {
+                assert pad.stroke(-length, 0) == left
+                assert pad.stroke(length, 0) == -left
+            }
+        }
+    }
+    let pad = Pad {}
+    assert pad.touch() == 0
+    assert pad.drag(-260, 0) == 1
+    for x in [-520i64, 0, 500, -900] { assert pad.drag(x, 0) == 0 }
+    assert pad.lift() == 0
+    assert pad.stroke(-300, 0) == 1
+}
+
+test "short and mostly vertical movements do nothing" {
+    let pad = Pad {}
+    for (x, y) in [(199i64, 0i64), (-199, 0), (40, 15), (0, 700), (0, -700), (250, 250), (-250, 250), (300, -200), (-500, 300)] {
+        assert pad.stroke(x, y) == 0
+    }
+    // A slight slope is natural for a hand, also in one fast sample.
+    assert pad.stroke(-300, 90) == 1
+    assert pad.touch() == 0
+    assert pad.drag(-700, 220) == 1
+    assert pad.lift() == 0
+    // A gesture that went up first does not turn into a swipe.
+    assert pad.touch() == 0
+    assert pad.drag(20, 160) == 0
+    assert pad.drag(-900, 160) == 0
+    assert pad.lift() == 0
+}
+
+test "a lifted, added or exchanged finger ends the gesture" {
+    let pad = Pad {}
+    // One finger leaves early, and comes back while the others stay.
+    assert pad.touch() == 0
+    let two = hand(3, -150, 0, TOUCH_DOWN)
+    two[2].phase = TOUCH_ENDED
+    assert pad.feed(two) == 0
+    assert pad.feed(hand(2, -400, 0, TOUCH_DOWN)) == 0
+    for x in [-400i64, -900] { assert pad.drag(x, 0) == 0 }
+    assert pad.lift() == 0
+    // Four fingers pass through three on the way down and up.
+    assert pad.feed(hand(2, 0, 0, TOUCH_BEGAN)) == 0
+    assert pad.drag(0, 0) == 0
+    assert pad.feed(hand(4, -10, 0, TOUCH_DOWN)) == 0
+    assert pad.feed(hand(4, -500, 0, TOUCH_DOWN)) == 0
+    assert pad.drag(-900, 0) == 0
+    assert pad.lift() == 0
+    // The count stays the same, but it is another finger.
+    assert pad.touch() == 0
+    let other = hand(3, -300, 0, TOUCH_DOWN)
+    other[1].id = 90
+    assert pad.feed(other) == 0
+    assert pad.lift() == 0
+    assert pad.stroke(-300, 0) == 1
+}
+
+test "fingers may land one after another, but too few of them never count" {
+    let pad = Pad { setup: SwipeSetup { fingers: 4 } }
+    for count in 1..=4u64 { assert pad.feed(hand(count, 0, 0, TOUCH_DOWN)) == 0 }
+    assert pad.drag(260, 0) == -1
+    assert pad.lift() == 0
+    assert pad.feed(hand(3, 0, 0, TOUCH_BEGAN)) == 0
+    assert pad.feed(hand(3, 800, 0, TOUCH_DOWN)) == 0
+    for fingers in [0u64, 1, 2, 5] {
+        let none = Pad { setup: SwipeSetup { fingers } }
+        assert none.stroke(-600, 0) == 0
+    }
+}
+
+test "a cancelled gesture or a mouse button stops a swipe until all fingers are lifted" {
+    let pad = Pad {}
+    assert pad.touch() == 0
+    assert pad.feed(hand(3, -100, 0, TOUCH_CANCELLED)) == 0
+    assert pad.stroke(-300, 0) == 1
+    assert pad.touch() == 0
+    let partly = hand(3, -100, 0, TOUCH_DOWN)
+    partly[0].phase = TOUCH_CANCELLED
+    assert pad.feed(partly) == 0
+    assert pad.drag(-900, 0) == 0
+    assert pad.lift() == 0
+    assert pad.touch() == 0
+    pad.setup.pressed = true
+    assert pad.drag(-300, 0) == 0
+    pad.setup.pressed = false
+    assert pad.drag(-900, 0) == 0
+    assert pad.lift() == 0
+    assert pad.stroke(-300, 0) == 1
+}
+
+test "empty samples are skipped and a missing end does not block the next swipe" {
+    let pad = Pad {}
+    let nobody: Vec<Touch> = []
+    assert pad.touch() == 0
+    assert pad.drag(-120, 0) == 0
+    assert pad.feed(nobody) == 0
+    assert pad.drag(-240, 0) == 1
+    assert pad.feed(nobody) == 0
+    assert pad.drag(-480, 0) == 0
+    // macOS can use the same finger numbers again.
+    assert pad.touch() == 0
+    assert pad.drag(300, 0) == -1
+}
+
+test "a pinch is not a swipe" {
+    let pad = Pad { setup: SwipeSetup { fingers: 4 } }
+    assert pad.touch() == 0
+    for thumb in [0i64, 60, -200] {
+        let pinch = hand(4, 500, 0, TOUCH_DOWN)
+        pinch[0].x = 300 + thumb
+        assert pad.feed(pinch) == 0
+    }
+}
+
+priv fn stepped(mut m: Model, screen: u64, way: str) -> Vec<u64> {
+    if !m.command("step-workspace $way --screen-id $screen") { return [] }
+    [item.page for item in m.screens]
+}
+
+test "a step skips empty workspaces and stops at the last one" {
+    let m = fixture(4)
+    for (id, page) in [(2u64, 3u64), (3, 7), (4, 7)] { assert m.command("place $id $page") }
+    let screen = m.screens[0].id
+    assert stepped(mut m, screen, "prev") == []
+    assert stepped(mut m, screen, "next") == [3]
+    assert m.focused() == 2
+    assert stepped(mut m, screen, "next") == [7]
+    assert stepped(mut m, screen, "next") == []
+    assert m.session.current == 7
+    // An empty workspace is still a place to start from.
+    assert m.command("workspace 5")
+    assert stepped(mut m, screen, "next") == [7]
+    assert m.command("workspace 5")
+    assert stepped(mut m, screen, "prev") == [3]
+    // Closed, minimized and stashed windows leave nothing to show.
+    assert m.command("raise 1")
+    let seen = [Observation { id: c.id, frame: c.frame, sleeping: c.id == 2 } for c in m.clients]
+    m.observe(seen, 1)
+    assert stepped(mut m, screen, "next") == [7]
+    for bad in ["step-workspace next", "step-workspace next --screen-id 99", "step-workspace --screen-id $screen",
+        "step-workspace 3 --screen-id $screen", "step-workspace next --window-id 1"] {
+        assert !m.command(bad)
+    }
+}
+
+test "a step changes the display under the pointer and leaves the other one alone" {
+    let m = fixture(5)
+    m.screens = [Screen { id: 20, area: Rect { x: 0, w: 1500, h: 900 } }, Screen { id: 30, area: Rect { x: 1500, w: 1500, h: 900 } }]
+    m.policy.primary = 20
+    m.attach()
+    m.arrange()
+    assert m.screens[1].page == 2
+    for (id, page) in [(2u64, 2u64), (3, 4), (4, 6), (5, 8)] { assert m.command("place $id $page") }
+    // Workspace 6 was last shown on the second display.
+    assert m.command("raise 2")
+    assert m.command("workspace 6")
+    assert m.command("raise 1")
+    let shown = [item.page for item in m.screens]
+    assert shown == [1, 6]
+    assert m.session.current == 1
+    assert stepped(mut m, 30, "next") == []
+    assert stepped(mut m, 30, "prev") == [1, 2]
+    assert m.session.current == 2 && m.focused() == 2
+    // Workspace 4 was never shown, so it belongs to the main display.
+    assert stepped(mut m, 20, "next") == [4, 2]
+    assert m.session.current == 4 && m.focused() == 3
+    assert stepped(mut m, 20, "next") == [8, 2]
+    assert stepped(mut m, 20, "next") == []
+}

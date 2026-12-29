@@ -38,7 +38,10 @@ struct SettingsView: View {
                 case .shortcuts: ShortcutList(controller: controller, search: filter)
                 case .snapping: SnappingSettings(controller: controller, search: filter)
                 case .rules: Rules(controller: controller)
-                case .general: General(controller: controller)
+                case .general:
+                    // The scroll bar sits in the margin, clear of the controls.
+                    ScrollView { General(controller: controller).padding(.trailing, 12) }
+                        .scrollBounceBehavior(.basedOnSize).padding(.trailing, -12)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -112,6 +115,8 @@ private struct General: View {
                 Text(controller.accessStatus).foregroundStyle(Ink.muted)
                 Button("Open Settings") { Accessibility.openSettings() }
             }
+            Hairline()
+            WorkspaceOptions(controller: controller)
             Hairline()
             HStack {
                 Text("Configuration").sectionTitle()

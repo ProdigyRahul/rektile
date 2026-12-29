@@ -23,7 +23,7 @@ struct WindowSettingsTests {
         #expect(config.gap == 7 && config.margin == 0 && config.smart && config.modifier == "alt")
         #expect(config.workspaces == Array(repeating: .init(name: "Code", layout: "grid", ratio: 60), count: 9))
         #expect(config.rules.map(\.behavior) == [.float] && config.bindings.map(\.keys) == ["off"])
-        #expect(config.soloWidth == 0 && !config.focusFollowsMouse)
+        #expect(config.soloWidth == 0 && !config.focusFollowsMouse && config.swipeFingers == 0)
         #expect(config == (try ResolvedSettings.parse(config.encoded()).config))
     }
 

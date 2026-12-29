@@ -1,0 +1,92 @@
+namespace rektile
+
+pub const TOUCH_BEGAN: u8 = 0
+pub const TOUCH_DOWN: u8 = 1
+pub const TOUCH_ENDED: u8 = 2
+pub const TOUCH_CANCELLED: u8 = 3
+
+/// How far a swipe has to go, in tenths of a millimeter on the trackpad.
+priv const SWIPE_DISTANCE: i64 = 200
+
+/// One finger. Positions count from the lower left of the trackpad, in
+/// tenths of a millimeter, so a swipe is as long on every trackpad.
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct Touch {
+    pub id: u64 = 0
+    pub x: i64 = 0
+    pub y: i64 = 0
+    pub phase: u8 = TOUCH_DOWN
+}
+
+/// What the user chose and whether a mouse button is down.
+@derive(Copy, Eq, Show)
+@repr(C)
+pub struct SwipeSetup {
+    pub fingers: u64 = 0
+    pub natural: bool = true
+    pub pressed: bool = false
+}
+
+/// The gesture so far. The host only keeps it between two samples.
+@derive(Eq, Show)
+@repr(C)
+pub struct Swipe {
+    pub start: [Touch; 4] = [Touch {}, Touch {}, Touch {}, Touch {}]
+    pub tracking: bool = false
+    /// Nothing more can come of this gesture until every finger is lifted.
+    pub over: bool = false
+}
+
+priv fn give_up(mut state: Swipe) -> i64 {
+    state.over = true
+    0
+}
+
+/// Takes every finger on the trackpad and returns 1 for the next workspace,
+/// -1 for the previous one or 0. A gesture gives at most one step. It has to
+/// go sideways with all of its fingers, and exactly as many as chosen.
+priv fn recognize(mut state: Swipe, touches: [Touch], setup: SwipeSetup) -> i64 {
+    let fingers = setup.fingers
+    // macOS also sends samples without any finger while a gesture goes on.
+    if touches.is_empty() || (fingers != 3 && fingers != 4) { return 0 }
+    let down = [touch for touch in touches if touch.phase < TOUCH_ENDED]
+    // If all fingers are new, the last gesture is over even if macOS never
+    // said so. This is also true when no finger is left.
+    if !down.any({ touch => touch.phase != TOUCH_BEGAN }) { state = Swipe {} }
+    if down.is_empty() || state.over { return 0 }
+    let cancelled = touches.any { touch => touch.phase == TOUCH_CANCELLED }
+    if setup.pressed || cancelled || down.len() > fingers { return give_up(mut state) }
+    if down.len() < fingers { return if state.tracking { give_up(mut state) } else { 0 } }
+    if !state.tracking {
+        for i in 0..fingers { state.start[i] = down[i] }
+        state.tracking = true
+        return 0
+    }
+    let sideways: Vec<i64> = []
+    let upward = 0i64
+    for touch in down {
+        let from = for i in 0..fingers {
+            if state.start[i].id == touch.id { break state.start[i] }
+        } else { return give_up(mut state) }
+        sideways.push(touch.x - from.x)
+        upward += touch.y - from.y
+    }
+    let total = 0i64
+    for dx in sideways { total += dx }
+    let goal = SWIPE_DISTANCE * fingers.to_i64()
+    if distance(total, 0) < goal || distance(total, 0) < 2 * distance(upward, 0) {
+        return if 2 * distance(upward, 0) >= goal { give_up(mut state) } else { 0 }
+    }
+    // In a pinch the thumb stays behind or comes the other way.
+    let left = total < 0
+    if sideways.any({ dx => (if left { -dx } else { dx }) < SWIPE_DISTANCE / 3 }) { return 0 }
+    state.over = true
+    // The content follows the fingers, so moving it left shows what is next.
+    if left == setup.natural { 1 } else { -1 }
+}
+
+@export("rt_swipe")
+pub fn swipe(mut state: Swipe, touches: [Touch], setup: SwipeSetup) -> i64 {
+    recognize(mut state, touches, setup)
+}

@@ -183,7 +183,9 @@ priv fn screen_target(m: Model, from: u64, target: str, wrap: bool) -> Option<u6
     .None
 }
 
-priv fn page_cycle(m: Model, page: u64, forward: bool, wrap: bool) -> Option<u64> {
+/// The workspaces of a display in the order of their names. Those without
+/// windows can be left out, except for the one to start from.
+priv fn page_cycle(m: Model, page: u64, forward: bool, wrap: bool, occupied: bool) -> Option<u64> {
     let i = m.screen(page) ?? 0
     let monitor = m.screens[i].id
     let ordered: Vec<str> = []
@@ -191,6 +193,7 @@ priv fn page_cycle(m: Model, page: u64, forward: bool, wrap: bool) -> Option<u64
         let desk = m.desks[n - 1]
         if desk.owner != 0 && desk.owner != monitor { continue }
         if desk.owner == 0 && m.policy.primary != 0 && monitor != m.policy.primary { continue }
+        if occupied && n != page && m.indices(n, true).is_empty() { continue }
         if !m.names.is_empty() { ordered.push(m.names[n - 1].clone()) }
         else { ordered.push("$n") }
     }
@@ -201,4 +204,14 @@ priv fn page_cycle(m: Model, page: u64, forward: bool, wrap: bool) -> Option<u64
     if !wrap && ((forward && at + 1 == ordered.len()) || (!forward && at == 0)) { return .None }
     let next = cycle_index(at, ordered.len(), forward)
     m.page_number(ordered[next])
+}
+
+/// Show the nearest workspace with windows on one display, which need not
+/// be the active display. There is no step past the first or last of them.
+priv fn step_workspace(mut m: Model, req: Request) -> bool {
+    let .Some(monitor) = m.monitor_index(req.screen_id) else { return false }
+    if req.args.len() != 1 || (req.args[0] != "next" && req.args[0] != "prev") { return false }
+    let page = m.screens[monitor].page
+    let .Some(target) = page_cycle(m, page, req.args[0] == "next", false, true) else { return false }
+    m.relocate(target, monitor, true)
 }

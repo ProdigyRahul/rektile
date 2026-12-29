@@ -36,6 +36,7 @@ extension Controller {
 
     func trackPointer() {
         gestures.configure(self)
+        swipes.configure(self)
         updateLauncher()
         guard isLive && focusFollowsMouse && desktop.controlsPointer else {
             pointerTask?.cancel()

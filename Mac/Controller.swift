@@ -23,6 +23,8 @@ final class Controller {
     var secureInput: SecureInput?
     var history = History()
     var busy = false
+    /// macOS refused or stopped the tap for trackpad swipes.
+    var swipesStopped = false
     var settingsIssue: String?
     var unreadableSettings: Bool { settingsIssue != nil }
     var startsAtLogin = false
@@ -65,6 +67,7 @@ final class Controller {
     @ObservationIgnored let events = DesktopEvents()
     @ObservationIgnored let edges = EdgeSnapping()
     @ObservationIgnored let gestures = PointerGestures()
+    @ObservationIgnored let swipes = TrackpadSwipes()
     @ObservationIgnored let persistent: Bool
     @ObservationIgnored var preview = PreviewDesktop(populated: false)
     @ObservationIgnored var refreshTask: Task<Void, Never>?
@@ -461,6 +464,7 @@ final class Controller {
         events.stop()
         edges.stop()
         gestures.stop()
+        swipes.stop()
         isDragging = false
         pointerTask?.cancel()
         pointerTask = nil

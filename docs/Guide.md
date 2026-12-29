@@ -26,7 +26,7 @@ macOS only lets an app move other apps' windows with your permission. The settin
 Access from before an update to 27.3 stays in place. For a new permission, 27.3 offers two options:
 
 - **Override System Protections** lets Rektile arrange every app. macOS lists what an app could do with this access, such as reading messages and seeing what you type, and you confirm each item. Rektile does none of this. [Security](../SECURITY.md) says what it uses.
-- **Choose Apps** limits Rektile to the apps you add. Set each one to **At Any Time**. With **Ask First**, macOS would ask again whenever Rektile looks at the app, so Rektile leaves it alone, like an app you did not add. Omarchy mouse gestures do not work with this option.
+- **Choose Apps** limits Rektile to the apps you add. Set each one to **At Any Time**. With **Ask First**, macOS would ask again whenever Rektile looks at the app, so Rektile leaves it alone, like an app you did not add. Omarchy mouse gestures and trackpad swipes do not work with this option.
 
 Rektile keeps tiling the apps it can reach and names the others above the workspace map. `blockedApps` in `rektile status` counts them. To add one, click ⓘ next to Rektile in the list. An app that should stay out can be set to **Ignore** in **App rules**. To switch to every app, remove Rektile from the list and add it again.
 
@@ -82,6 +82,8 @@ Rektile preserves a tile's slot while it floats. If an app enforces a minimum si
 
 **Settings → General → Focus the window under the pointer** selects a window once the pointer has moved onto it and rested for a moment. It is off by default and works with every tiling keymap. Nothing changes while a menu, dialog or another app's window covers the tile. An AeroSpace file with `focus-follows-mouse.enabled = true` turns it on by itself.
 
+**Settings → General → Swipe between workspaces** steps through workspaces with three or four fingers on the trackpad. It is off by default. A swipe goes to the next or previous workspace that has windows, on the display under the pointer, and stops at the last one. It follows the natural scrolling setting of macOS: with natural scrolling, swipe left for the next workspace. One swipe is one step, however long it is. Lift all fingers before the next one. Short or mostly vertical movements, a pinch and a pressed mouse button do nothing. If macOS uses the same number of fingers to swipe between full-screen apps, both respond. Change one of them, in Rektile or in **System Settings → Trackpad → More Gestures**. On macOS 27.3, swipes do not work with **Choose Apps**.
+
 These workspaces are separate from macOS Spaces. Each connected display shows a distinct workspace. Switching to one already visible focuses its display. Keep one native Space per display for predictable results. Native fullscreen, hidden apps and manually minimized windows are left alone, and return to their tile afterwards. A window with native tabs is one tile. Dialogs and windows of a fixed size float on their workspace. Some third-party apps expose incomplete or nonstandard Accessibility behavior.
 
 ## Command line
@@ -116,7 +118,7 @@ dist/rektile check-config "$HOME/.config/rektile/config.json"
 dist/rektile reload
 ```
 
-See [the example](../examples/config.json) for workspace names, app rules and shortcut overrides. The app validates the complete document before applying it. If the file changed since Rektile loaded it, automatic saving stops. Reload to adopt the file and discard pending in-app changes. Unknown fields, duplicate bindings, conflicting keys and out-of-range values fail validation. Gap and margin values range from 0 to 64 logical points. Main pane ratios range from 20 to 80 percent. `soloWidth`, the largest width for a single window, is 0 for no limit or 480 to 7680 points. `rektile solo-width 1600` and `rektile solo-width off` change it from a terminal. `focusFollowsMouse` is `true` or `false`.
+See [the example](../examples/config.json) for workspace names, app rules and shortcut overrides. The app validates the complete document before applying it. If the file changed since Rektile loaded it, automatic saving stops. Reload to adopt the file and discard pending in-app changes. Unknown fields, duplicate bindings, conflicting keys and out-of-range values fail validation. Gap and margin values range from 0 to 64 logical points. Main pane ratios range from 20 to 80 percent. `soloWidth`, the largest width for a single window, is 0 for no limit or 480 to 7680 points. `rektile solo-width 1600` and `rektile solo-width off` change it from a terminal. `focusFollowsMouse` is `true` or `false`. `swipeFingers` is 3, 4 or 0 for no swipes.
 
 Native app rules match exact bundle identifiers. Imported AeroSpace rules can also use ordered predicates and regular expressions. New windows can tile, float or go to a workspace. Ignored apps are excluded. Putting a rule on an already open window does not retroactively route it. Names, preferred layouts, ratios, gaps, rules and shortcut changes survive a restart. So do window order and workspace assignments. Rektile matches open windows by process and frame, and windows of an app that was reopened by app and frame, for 90 seconds after it starts. Windows that are hidden, minimized, in fullscreen or on another macOS Space keep their place until they return.
 

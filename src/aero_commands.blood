@@ -43,7 +43,7 @@ priv fn request_of(text: str) -> Option<Request> {
         flags.push(word.clone())
         match word {
             "--screen-id" => {
-                if r.verb != "place-frame" || i >= parts.len() { return .None }
+                if (r.verb != "place-frame" && r.verb != "step-workspace") || i >= parts.len() { return .None }
                 r.screen_id = std.num.parse_u64(parts[i]) ?? 0
                 if r.screen_id == 0 { return .None }
                 i += 1
@@ -179,7 +179,7 @@ priv fn send_application(mut m: Model, id: u64, target: u64, follow: bool) -> bo
 priv fn workspace_action(mut m: Model, req: Request, page: u64, id: u64) -> bool {
     let name = target_text(req.args)
     let dest = if !req.literal && (name == "next" || name == "prev") {
-        page_cycle(m, page, name == "next", req.wrap)
+        page_cycle(m, page, name == "next", req.wrap, false)
     } else { m.page_number(name) }
     let .Some(target) = dest else { return false }
     if page == target && req.fail_noop { return false }
@@ -300,6 +300,7 @@ priv fn aero_run(mut m: Model, req: Request) -> bool {
         "snap" | "place-frame" => snap_run(mut m, req, id)
         "workspace" | "send" | "follow" | "move-node-to-workspace" | "move-app-to-workspace" | "summon-workspace" =>
             workspace_action(mut m, req, page, id)
+        "step-workspace" => step_workspace(mut m, req)
         "place" => {
             if req.args.len() < 2 { return false }
             let source = std.num.parse_u64(req.args[0]) ?? 0
@@ -423,7 +424,7 @@ priv fn aero_verb(text: str) -> bool {
     match r.verb {
         "pin" | "pseudo" | "scratchpad" | "group" | "scrolling" | "snap" | "place-frame" => true
         "workspace" | "move-node-to-workspace" | "move-app-to-workspace" | "summon-workspace" |
-        "workspace-back-and-forth" | "focus-back-and-forth" | "focus-monitor" | "move-node-to-monitor" |
+        "step-workspace" | "workspace-back-and-forth" | "focus-back-and-forth" | "focus-monitor" | "move-node-to-monitor" |
         "move-workspace-to-monitor" | "fullscreen" | "focus" | "move" | "swap" | "join-with" |
         "layout" | "resize" | "balance-sizes" | "flatten-workspace-tree" | "split" | "place" => true
         _ => false

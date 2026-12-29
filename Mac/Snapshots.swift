@@ -70,6 +70,12 @@
             try render("rules")
             controller.openSettings(.general)
             try render("general-compact", width: 1024, height: 576)
+            try controller.editSettings { $0.swipeFingers = 3 }
+            controller.accessScope = .chosenApps
+            try render("general-chosen-apps", width: 1120, height: 760)
+            controller.accessScope = .allApps
+            try render("general-swipes", dark: true, width: 1120, height: 760)
+            try controller.editSettings { $0.swipeFingers = 0 }
             controller.openSettings(.rules)
             try controller.editSettings { config in
                 config.rules = [

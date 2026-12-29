@@ -12,6 +12,7 @@ extension Controller {
         guard scope != accessScope else { return }
         accessScope = scope
         gestures.configure(self)
+        swipes.configure(self)
     }
 
     /// Returns the processes to leave alone. The answers are renewed after a
