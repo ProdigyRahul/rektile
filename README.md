@@ -11,6 +11,7 @@ Automatic layouts, named workspaces and Rectangle-style snapping in one small ap
 [![Built with Blood 0.0.26](https://img.shields.io/badge/built%20with-Blood%200.0.26-dc1f3a)](https://blood-lang.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-c8142c)](LICENSE)
 ![macOS 15 or later on Apple silicon](https://img.shields.io/badge/macOS-15%2B%20on%20Apple%20silicon-555)
+[![BloodPkg](https://bloodpkg.org/badge/prodigyrahul/rektile.svg)](https://bloodpkg.org/pkg/prodigyrahul/rektile/)
 
 [Install](#install) · [Built in Blood](#built-in-blood) · [Guide](docs/Guide.md) · [Comparison](docs/Comparison.md) · [Changes](CHANGELOG.md)
 
