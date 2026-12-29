@@ -55,6 +55,17 @@ priv fn tile_members(m: Model, i: u64) -> Vec<u64> {
     if group == 0 { [i] } else { tab_members(m, group) }
 }
 
+/// How much room the tabs take. The last window needs none while the others
+/// float or are minimized. A group that is new and has one window shows them.
+priv fn bar_height(m: Model, group: u64, shown: u64) -> i64 {
+    if shown == 1 {
+        let all = 0u64
+        for client in m.clients { if client.parent == group { all += 1 } }
+        if all > 1 { return 0 }
+    }
+    m.policy.tab_bar.to_i64()
+}
+
 /// What the layout needs to know about a tile. The weight and the divider of
 /// a group are those of its first window, whichever tab is in front.
 priv fn tile_client(m: Model, i: u64) -> Client {
@@ -68,7 +79,7 @@ priv fn tile_client(m: Model, i: u64) -> Client {
         width = std.num.max(width, m.clients[j].min_width)
         height = std.num.max(height, m.clients[j].min_height)
     }
-    Client { id: m.clients[front].id, min_width: width, min_height: height + m.policy.tab_bar.to_i32(), ..first }
+    Client { id: m.clients[front].id, min_width: width, min_height: height + bar_height(m, tab_group(m, i), members.len()).to_i32(), ..first }
 }
 
 /// Exchange two tiles of which at least one is a group. As with two windows,
@@ -223,7 +234,7 @@ priv fn place_tabs(mut m: Model, group: u64, area: Rect, visible: bool) {
     let ids = tab_members(m, group)
     if ids.is_empty() { return }
     let active = tab_front(m, ids)
-    let bar = m.policy.tab_bar.to_i64()
+    let bar = bar_height(m, group, ids.len())
     let frame = if area.h > 4 * bar { Rect { y: area.y + bar, h: area.h - bar, ..area } } else { area }
     for i in ids {
         m.clients[i].frame = frame

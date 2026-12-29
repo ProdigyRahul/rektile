@@ -23,8 +23,12 @@ extension Engine {
         guard !groups.isEmpty, page > 0, page <= desks.count, desks[Int(page) - 1].zoomed == 0
         else { return [] }
         return groups.filter { $0.page == page && $0.style == 8 }.compactMap { group in
-            let members = tiles.filter { $0.parent == group.id && !$0.sleeping && !$0.floating }
-            guard let front = members.first(where: { !$0.state.concealed }) else { return nil }
+            let all = tiles.filter { $0.parent == group.id }
+            let members = all.filter { !$0.sleeping && !$0.floating }
+            // The engine leaves out the tabs while only one window is there.
+            guard members.count > 1 || all.count == 1,
+                let front = members.first(where: { !$0.state.concealed })
+            else { return nil }
             let frame = front.frame.rect
             return TabGroup(
                 id: group.id, windows: members.map(\.id), front: front.id,

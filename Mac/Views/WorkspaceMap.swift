@@ -70,22 +70,14 @@ private struct DisplayMap: View {
             if tiles.isEmpty { empty }
             ForEach(Array(tiles.enumerated()), id: \.element.id) { index, tile in
                 let bar = groups.first { $0.front == tile.id && $0.bar.height > 0 }?.bar
-                tileView(tile, bar: bar, desk: desk, distance: abs(index - foreground))
+                let depth = depth(of: tile, desk: desk, distance: abs(index - foreground))
+                tileView(tile, bar: bar, desk: desk).zIndex(depth)
+                if let group = groups.first(where: { $0.front == tile.id }) {
+                    strip(group).zIndex(depth + 0.5)
+                }
             }
             if !overlap && tiles.count > 1 && [.tall, .wide, .center].contains(effective) {
                 divider(tiles[0].frame.rect, tiles[1].frame.rect, across: effective != .wide)
-            }
-            ForEach(groups) { group in
-                let bar = map(group.bar)
-                if group.bar.height > 0 && bar.width >= 60 {
-                    TabStrip(tabs: TabStrip.Tab.all(in: group, labels: controller.labels), inset: 0) {
-                        controller.perform("raise \($0)")
-                    } release: {
-                        controller.perform("group leave --window-id \($0)")
-                    }
-                    .frame(width: bar.width - 10, height: 24)
-                    .offset(x: bar.minX + 5, y: bar.minY + 5).zIndex(2050)
-                }
             }
             if named {
                 Text(controller.workspaceTitle(screen.page)).font(.system(size: 11, weight: .medium))
@@ -153,11 +145,28 @@ private struct DisplayMap: View {
         .zIndex(2100)
     }
 
+    private func depth(of tile: Tile, desk: Workspace, distance: Int) -> Double {
+        tile.id == desk.focused ? 2000 : (tile.floating ? 1200 : 1050 - Double(distance))
+    }
+
+    /// The tabs lie on their own tile, below any window that floats over it.
+    @ViewBuilder private func strip(_ group: Engine.TabGroup) -> some View {
+        let bar = map(group.bar)
+        if group.bar.height > 0 && bar.width >= 60 {
+            TabStrip(tabs: TabStrip.Tab.all(in: group, labels: controller.labels), inset: 0) {
+                controller.perform("raise \($0)")
+            } release: {
+                controller.perform("group leave --window-id \($0)")
+            }
+            .frame(width: bar.width - 10, height: 24)
+            .offset(x: bar.minX + 5, y: bar.minY + 5)
+        }
+    }
+
     /// A group's tile includes the bar with its tabs.
-    private func tileView(_ tile: Tile, bar: CGRect?, desk: Workspace, distance: Int) -> some View {
+    private func tileView(_ tile: Tile, bar: CGRect?, desk: Workspace) -> some View {
         let frame = map(bar.map(tile.frame.rect.union) ?? tile.frame.rect)
         let selected = tile.id == model.selected
-        let depth: Double = tile.id == desk.focused ? 2000 : (tile.floating ? 1200 : 1050 - Double(distance))
         return MapTile(
             label: controller.labels[tile.id], frame: frame, canvas: size, selected: selected,
             floating: tile.floating, isTarget: target == tile.id, zoomed: desk.zoomed == tile.id,
@@ -197,7 +206,6 @@ private struct DisplayMap: View {
         .accessibilityAction { controller.perform("raise \(tile.id)") }
         .help("Click to select, double-click to focus, or drag to swap")
         .offset(x: frame.minX, y: frame.minY)
-        .zIndex(depth)
     }
 
     private func map(_ rect: CGRect) -> CGRect {

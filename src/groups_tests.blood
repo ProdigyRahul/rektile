@@ -86,6 +86,20 @@ test "a window that is not focused joins its own neighbor" {
     assert group != 0 && group == tab_group(m, m.index(4) ?? 0) && tab_group(m, m.index(1) ?? 0) == 0
 }
 
+test "the last window of a group takes the place of the tabs" {
+    let m = grouped(3, "columns")
+    let tabs = frame_of(m, 2)
+    let whole = Rect { y: tabs.y - 28, h: tabs.h + 28, ..tabs }
+    let group = tab_group(m, m.index(2) ?? 0)
+    assert m.command("float")
+    let other: Vec<u64> = [c.id for c in m.clients if c.parent == group && c.id != 2]
+    assert other.len() == 1 && frame_of(m, other[0]) == whole
+    // It comes back as a tab, and the tabs with it.
+    assert m.command("float") && frame_of(m, other[0]) == tabs
+    assert m.command("group leave --window-id 2") && m.groups.is_empty()
+    assert m.command("group toggle --window-id 2") && frame_of(m, 2).y == tabs.y
+}
+
 test "tabs without a bar use the whole tile, and a minimum counts for every tab" {
     let m = grouped(3, "columns")
     let with_bar = frame_of(m, 2)
