@@ -128,7 +128,7 @@ Every shortcut can be changed. The [guide](docs/Guide.md) has the rest, includin
 - The logo and branding are not final yet.
 - Some apps report their windows to macOS incompletely or enforce a minimum size, so a layout can need adjusting.
 - Workspaces are separate from macOS Spaces. Keep one Space per display.
-- Window positions belong to the running session. Settings, names, rules and saved layouts are kept.
+- After a restart, windows of an app you reopened are matched by app and frame, because Rektile does not read titles. Two similar windows of one app can swap places.
 
 ## Documentation
 

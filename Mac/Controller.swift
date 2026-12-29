@@ -72,6 +72,8 @@ final class Controller {
     @ObservationIgnored var memoryTask: Task<Void, Never>?
     @ObservationIgnored let memoryURL: URL
     @ObservationIgnored var savedMemory: SessionMemory?
+    /// While macOS quits every app, the layout empties step by step.
+    @ObservationIgnored var logoutUntil: ContinuousClock.Instant?
     @ObservationIgnored var expected: [ExpectedWindow] = []
     @ObservationIgnored var messageTask: Task<Void, Never>?
     @ObservationIgnored var inCallback = false
@@ -150,6 +152,7 @@ final class Controller {
         events.writes = server.writes
         events.hide = { [weak self] app in self?.handleHide(app) }
         events.change = { [weak self] reason in self?.scheduleScan(reason) }
+        events.logout = { [weak self] in self?.prepareForLogout() }
     }
 
     func resetPreview() {
@@ -239,6 +242,7 @@ final class Controller {
     }
 
     func dispatch(_ action: String, activate: Bool) throws {
+        logoutUntil = nil
         if try dispatchHostCommand(action, activate: activate) { return }
         if action.split(separator: " ").contains("--fail-if-macos-native-fullscreen"), nativeFocus != 0 {
             throw EngineError.unavailable
@@ -338,10 +342,23 @@ final class Controller {
         }
     }
 
-    func remember() async {
-        guard persistent, !isPreview, !needsStartup, let originals = await server.originals() else { return }
+    /// Save the full layout before the first app quits, and keep it unless
+    /// the logout was cancelled.
+    func prepareForLogout() {
+        guard logoutUntil.map({ $0 < .now }) != false else { return }
+        logoutUntil = .now + .seconds(600)
+        memoryTask?.cancel()
+        memoryTask = nil
+        Task { await remember(loggingOut: true) }
+    }
+
+    func remember(loggingOut: Bool = false) async {
+        guard persistent, !isPreview, !needsStartup, loggingOut || logoutUntil.map({ $0 < .now }) != false
+        else { return }
+        let (engine, labels, launches, keymap) = (engine, labels, launches, input.keymap)
+        guard let originals = await server.originals() else { return }
         let memory = SessionMemory(
-            engine: engine, keymap: input.keymap, labels: labels, originals: originals, launches: launches)
+            engine: engine, keymap: keymap, labels: labels, originals: originals, launches: launches)
         guard memory != savedMemory else { return }
         savedMemory = memory
         let url = memoryURL

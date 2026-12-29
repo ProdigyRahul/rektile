@@ -22,6 +22,7 @@ final class DesktopEvents: NSObject {
     var writes: FrameWrites?
     var change: ((Reason) -> Void)?
     var hide: ((NSRunningApplication) -> Void)?
+    var logout: (() -> Void)?
 
     func start() {
         stop()
@@ -32,6 +33,8 @@ final class DesktopEvents: NSObject {
         workspace.addObserver(
             self, selector: #selector(hidden(_:)), name: NSWorkspace.didHideApplicationNotification, object: nil
         )
+        workspace.addObserver(
+            self, selector: #selector(loggingOut), name: NSWorkspace.willPowerOffNotification, object: nil)
         for name in [
             NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification,
             NSWorkspace.didUnhideApplicationNotification,
@@ -135,6 +138,7 @@ final class DesktopEvents: NSObject {
         change?(.activation(app.processIdentifier))
     }
     @objc private func applications() { change?(.applications) }
+    @objc private func loggingOut() { logout?() }
     @objc private func screens() { change?(.screens) }
     @objc private func periodic() { change?(.periodic) }
 }

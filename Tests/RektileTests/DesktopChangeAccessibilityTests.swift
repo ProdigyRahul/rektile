@@ -204,6 +204,19 @@ extension AccessibilityTests {
         await session.end()
     }
 
+    @Test @MainActor func loggingOutKeepsTheWholeLayout() async throws {
+        let session = try await Session()
+        let app = session.app
+        app.prepareForLogout()
+        #expect(try await session.eventually { SessionMemory.read(from: app.memoryURL)?.windows.count == 3 })
+        // macOS now quits the apps one after another, and Rektile last.
+        try session.send("c")
+        #expect(try await session.eventually { app.engine.tiles.count == 2 })
+        await app.shutDown()
+        #expect(SessionMemory.read(from: app.memoryURL)?.windows.count == 3)
+        await session.end()
+    }
+
     @Test @MainActor func aRestartPutsWindowsBack() async throws {
         let session = try await Session()
         let app = session.app
