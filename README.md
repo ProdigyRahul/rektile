@@ -28,7 +28,8 @@ Automatic layouts, named workspaces and Rectangle-style snapping in one small ap
 - **Tiling and snapping together.** Let new windows arrange themselves in seven layouts, or place each one by hand with halves, thirds and corners.
 - **Keep your shortcuts.** Use the built-in keymap, switch to AeroSpace, Rectangle, Spectacle or Omarchy keys, or load your existing AeroSpace config. Rektile never changes that file.
 - **Try it first.** The app opens with sample windows. It touches your real ones only after you choose **Start tiling**.
-- **Undo anything.** Step back through layout changes, or pause to put every window back where it was.
+- **Undo layout changes.** Step back and forward, or pause to put every window back where it was.
+- **Picks up where you left off.** Workspaces, layouts and sizes come back after a restart.
 - **Private.** No network connections, screenshots or keystroke recording. Rektile does not even read window titles.
 
 ## Built in Blood
@@ -69,27 +70,29 @@ Blood is still pre-alpha, so Rektile pins the compiler version. The [engineering
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/previews/latency-dark.svg">
-  <img alt="Median time per action. Tiling 12 windows takes Rektile 20.6 ms, AeroSpace 22.0 ms and Rectangle 30.4 ms. Rektile is also fastest in the other four tasks." src="docs/previews/latency-light.svg" width="760">
+  <img alt="Median time per action. Tiling 6 windows takes Rektile 13.4 ms, AeroSpace 19.3 ms, Spaceman 21.2 ms and Rectangle 24.5 ms. Rektile is also fastest in the other four tasks." src="docs/previews/latency-light.svg" width="760">
 </picture>
 
-In the same test, Rektile used 17–19% less memory than Rectangle and 39% less than AeroSpace, with the lowest CPU time in every task. The 12-window lead over AeroSpace is small. These are controlled builds on one M4 Pro, not complete apps. [See the method, limits and raw data](docs/benchmarks/aerospace-0.23/README.md).
+In the same test, Rektile also used the least CPU time and memory in every task: 22 to 24% less memory than Rectangle, 29 to 31% less than Spaceman and 45% less than AeroSpace. With 12 windows, AeroSpace is just as fast. These are controlled builds on one M4 Pro, not complete apps. [See the method, limits and raw data](docs/benchmarks/0.5.0/README.md).
 
-| | Rektile 0.4.12 | AeroSpace 0.23.0 | Rectangle 2.0.7 |
-| --- | --- | --- | --- |
-| Automatic tiling | Yes | Yes | No |
-| Virtual workspaces | Yes | Yes | No |
-| Snapping to halves, thirds and corners | Yes | No | Yes |
-| Undo and redo | Yes | No | Restores the previous size |
-| Saved window layouts | Yes | No | No |
-| Settings window | Yes | No | Yes |
-| Command line | Yes | Yes | No |
-| Runs your scripts on events | No | Yes | No |
-| Intel Macs | No | Yes | Yes |
-| Homebrew install | No | Yes | Yes |
-| Notarized by Apple | No | No | Yes |
-| Written in | Blood and Swift | Swift | Swift |
+| | Rektile | Spaceman 0.3.11 | AeroSpace 0.23.0 | Rectangle 2.0.7 |
+| --- | --- | --- | --- | --- |
+| Automatic tiling | Yes | Yes | Yes | No |
+| Virtual workspaces | Yes | Yes | Yes | No |
+| Layout kept after a restart | Yes | Yes | Yes | Not applicable |
+| Snapping to halves, thirds and corners | Yes | No | No | Yes |
+| Undo and redo | Yes | No | No | Restores the previous size |
+| Saved window layouts | Yes | No | No | No |
+| Settings window | Yes | Yes | No | Yes |
+| Command line | Yes | Yes | Yes | No |
+| Trackpad swipes | Yes | Yes | No | No |
+| Reads window titles | No | Yes | Yes | Yes |
+| Intel Macs | No | No | Yes | Yes |
+| Homebrew install | No | Yes | Yes | Yes |
+| Notarized by Apple | No | Yes | No | Yes |
+| Written in | Blood and Swift | Rust | Swift | Swift |
 
-AeroSpace and Rectangle are both excellent and far more proven. The [full comparison](docs/Comparison.md) says when to pick which.
+All three are excellent and far more proven. Spaceman comes from Anomaly, who also make Blood. The [full comparison](docs/Comparison.md) says when to pick which.
 
 ## Install
 

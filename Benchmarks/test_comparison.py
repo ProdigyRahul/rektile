@@ -58,12 +58,12 @@ class ComparisonTests(unittest.TestCase):
                 report.validate(run, "split", 2, "Rectangle")
 
     def test_complete_report(self):
-        for version in ("three-way", "0.4.10", "0.4.11", "0.4.12", "aerospace-0.23"):
+        for version in ("three-way", "0.4.10", "0.4.11", "0.4.12", "aerospace-0.23", "0.5.0"):
             with self.subTest(version=version):
                 self.verify_report(BENCHMARKS / version)
 
     def test_readme_chart_matches_the_published_summary(self):
-        with (BENCHMARKS / "aerospace-0.23/summary.csv").open(newline="") as file:
+        with (BENCHMARKS / "0.5.0/summary.csv").open(newline="") as file:
             rows = list(csv.DictReader(file))
         for theme in chart.THEMES:
             saved = BENCHMARKS.parent / f"previews/latency-{theme}.svg"
@@ -142,7 +142,8 @@ class ComparisonTests(unittest.TestCase):
         self.verify_tables(directory, results)
         self.assertEqual((directory / "details.md").read_text(), report.markdown(results))
         packages = json.loads((directory / "packages.json").read_text())
-        self.assertEqual(set(packages), set(products))
+        # Spaceman is built from source here, without its shipped package.
+        self.assertEqual(set(packages), set(products) - {"Spaceman"})
         for item in packages.values():
             self.assertIn("arm64", item["main_architectures"])
             self.assertGreater(item["bundle_bytes"], item["main_bytes"])
