@@ -68,6 +68,29 @@ priv fn valid_observations(seen: [Observation], pages: u64) -> bool {
     true
 }
 
+/// The host cannot compare these as raw memory, because the unused bytes
+/// between their fields can hold anything.
+@export("rt_same_windows")
+pub fn same_windows(a: [Client], b: [Client]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
+@export("rt_same_desks")
+pub fn same_desks(a: [Desk], b: [Desk]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
+@export("rt_same_screens")
+pub fn same_screens(a: [Screen], b: [Screen]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
 @export("rt_validate")
 pub fn validate(input: [u8]) -> bool {
     if input.len() > 4096 { return false }

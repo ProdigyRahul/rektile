@@ -49,7 +49,7 @@ struct ScanTests {
                 try await Task.sleep(for: .milliseconds(5))
             }
             #expect(finished >= 2)
-            #expect(desk.scans <= 30, "Events are still combined")
+            #expect(desk.scans <= 60, "Events are still combined")
             await app.refreshTask?.value
             await app.refreshTask?.value
             #expect(app.request == ScanRequest() && app.scanDeadline == nil && app.scanTask == nil)

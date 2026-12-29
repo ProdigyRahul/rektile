@@ -322,8 +322,10 @@ struct Engine {
 
     /// Whether every window kept its place, for work that only follows a change.
     func arranges(like other: Engine) -> Bool {
-        session.current == other.session.current && tiles.matches(other.tiles) && groups.matches(other.groups)
-            && desks.matches(other.desks) && screens.matches(other.screens)
+        session.current == other.session.current && groups.matches(other.groups)
+            && rt_same_windows(tiles, tiles.count, other.tiles, other.tiles.count)
+            && rt_same_desks(desks, desks.count, other.desks, other.desks.count)
+            && rt_same_screens(screens, screens.count, other.screens, other.screens.count)
     }
 
     /// Whether a scan changed anything. It never touches the other parts of
