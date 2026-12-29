@@ -258,6 +258,10 @@ priv fn swap_occupants(mut m: Model, source: u64, target: u64, focused: u64) -> 
 
 pub fn Model.neighbor(m: Model, direction: Direction, tiled_only: bool) -> Option<u64> {
     let .Some(i) = m.index(m.focused()) else { return .None }
+    neighbor_of(m, i, direction, tiled_only)
+}
+
+priv fn neighbor_of(m: Model, i: u64, direction: Direction, tiled_only: bool) -> Option<u64> {
     let origin = m.clients[i]
     let best: Option<u64> = .None
     let score = std.i64.MAX

@@ -242,7 +242,7 @@ priv fn navigation(mut m: Model, req: Request, page: u64, id: u64) -> bool {
         if verb == "move" && tree_move(mut m, i, dir, false) { return true }
         if verb != "move" {
             if verb == "focus" && !req.ignore_floating && (m.clients[i].floating || m.indices(page, false).len() != m.indices(page, true).len()) {
-                if m.neighbor(dir, false) is .Some(window) { dest = m.index(window) }
+                if neighbor_of(m, i, dir, false) is .Some(window) { dest = m.index(window) }
             }
             if dest.is_none() && adjacent(m, i, dir, req.wrap && !req.cross) is .Some(other) {
                 dest = .Some(other.item.leader)

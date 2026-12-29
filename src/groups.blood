@@ -138,7 +138,7 @@ priv fn group_partner(m: Model, i: u64, args: [str], tree: bool) -> Option<u64> 
     if args[0] != "join" { return .None }
     let .Some(dir) = direction(args[1]) else { return .None }
     if !tree {
-        let .Some(id) = m.neighbor(dir, true) else { return .None }
+        let .Some(id) = neighbor_of(m, i, dir, true) else { return .None }
         return m.index(id)
     }
     if m.desks[page - 1].scrolling { return scroll_neighbor(m, page, i, dir, false) }

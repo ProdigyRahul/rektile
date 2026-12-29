@@ -78,6 +78,14 @@ test "a window can be grouped with any other one on its workspace" {
     assert m.command("place 2 5") && !m.command("group with 2 --window-id 1")
 }
 
+test "a window that is not focused joins its own neighbor" {
+    let m = fixture(4)
+    assert m.command("layout columns") && m.command("raise 1")
+    assert m.command("group join right --window-id 3")
+    let group = tab_group(m, m.index(3) ?? 0)
+    assert group != 0 && group == tab_group(m, m.index(4) ?? 0) && tab_group(m, m.index(1) ?? 0) == 0
+}
+
 test "tabs without a bar use the whole tile, and a minimum counts for every tab" {
     let m = grouped(3, "columns")
     let with_bar = frame_of(m, 2)
