@@ -103,36 +103,11 @@ private struct General: View {
                         .help(only(manual, "Centers the window when the display is wider"))
                     }
                 }
-                SettingsGroup(title: "Workspaces") { WorkspaceOptions(controller: controller) }
+                system
             }
             VStack(spacing: 22) {
-                SettingsGroup(title: "Startup") {
-                    option(
-                        "Open Rektile at login",
-                        Binding(
-                            get: { controller.startsAtLogin }, set: { controller.setLogin($0) }))
-                    Divided { option("Start tiling when Rektile opens", $autoResume) }
-                }
-                SettingsGroup(title: "System") {
-                    SettingRow(title: controller.access.pane.title) {
-                        Text(controller.accessStatus).foregroundStyle(Ink.muted)
-                        Button("Open Settings") { Accessibility.openSettings() }
-                    }
-                    Divided {
-                        SettingRow(title: "Settings file") {
-                            Button("Show in Finder") { controller.revealConfig() }
-                            Button("Reload") {
-                                if controller.perform("reload") { controller.notify("Settings reloaded.") }
-                            }
-                        }
-                        .help("~/.config/\(BuildInfo.directory)/config.json")
-                    }
-                    Divided {
-                        SettingRow(title: "Version") {
-                            Text(BuildInfo.label).foregroundStyle(Ink.muted).textSelection(.enabled)
-                        }
-                    }
-                }
+                SettingsGroup(title: "Workspaces") { WorkspaceOptions(controller: controller) }
+                startup
             }
         }
         .onAppear {
@@ -142,6 +117,39 @@ private struct General: View {
         .disabled(controller.lockedPreview)
         .toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var startup: some View {
+        SettingsGroup(title: "Startup") {
+            option(
+                "Open Rektile at login",
+                Binding(
+                    get: { controller.startsAtLogin }, set: { controller.setLogin($0) }))
+            Divided { option("Start tiling when Rektile opens", $autoResume) }
+        }
+    }
+
+    private var system: some View {
+        SettingsGroup(title: "System") {
+            SettingRow(title: controller.access.pane.title) {
+                Text(controller.accessStatus).foregroundStyle(Ink.muted)
+                Button("Open Settings") { Accessibility.openSettings() }
+            }
+            Divided {
+                SettingRow(title: "Settings file") {
+                    Button("Show in Finder") { controller.revealConfig() }
+                    Button("Reload") {
+                        if controller.perform("reload") { controller.notify("Settings reloaded.") }
+                    }
+                }
+                .help("~/.config/\(BuildInfo.directory)/config.json")
+            }
+            Divided {
+                SettingRow(title: "Version") {
+                    Text(BuildInfo.label).foregroundStyle(Ink.muted).textSelection(.enabled)
+                }
+            }
+        }
     }
 
     private func only(_ manual: Bool, _ text: String) -> String {
