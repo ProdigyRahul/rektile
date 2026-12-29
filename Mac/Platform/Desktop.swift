@@ -83,7 +83,9 @@ struct ApplicationInfo: Sendable, Equatable {
 
     var process: ProcessIdentity { ProcessIdentity(pid: pid, launched: launched) }
 
-    @MainActor static func running() -> [ApplicationInfo] {
+    /// macOS asks LaunchServices about each process, which takes about 10 ms.
+    /// The list and its items are documented as safe to read on any thread.
+    static func running() -> [ApplicationInfo] {
         NSWorkspace.shared.runningApplications.compactMap { app in
             guard app.activationPolicy == .regular, app.processIdentifier != getpid(),
                 app.isFinishedLaunching, !app.isTerminated
@@ -165,7 +167,9 @@ struct DesktopSource {
     var registersGlobalKeys = false
     var focusEmptyWorkspace: () -> Void = {}
     var displays: () -> [Display] = { Display.connected() }
-    var applications: @MainActor () async -> [ApplicationInfo] = { ApplicationInfo.running() }
+    var applications: @MainActor () async -> [ApplicationInfo] = {
+        await Task.detached(priority: .userInitiated) { ApplicationInfo.running() }.value
+    }
     var frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     /// Whether the app stopped being in front because it quit or was hidden.
     var departed: (pid_t) -> Bool = { pid in

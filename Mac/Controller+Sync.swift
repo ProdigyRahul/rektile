@@ -39,9 +39,9 @@ extension Controller {
             quietRepairs = 0
             followPointer()
         }
-        // macOS queries LaunchServices for every process on each listing,
-        // which blocks the main thread for about 10 ms. Notifications cover
-        // ordinary changes. Confirm once on the next repair, then every 32 s.
+        // macOS queries LaunchServices for every process on each listing.
+        // Notifications cover ordinary changes. Confirm once on the next
+        // repair, then every 32 s.
         if immediately || reason == .applications || reason == .screens {
             request.desktop = true
             request.applications = true

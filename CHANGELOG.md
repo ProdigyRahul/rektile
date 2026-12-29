@@ -23,7 +23,7 @@
 - Use less energy. Rektile looks for unreported changes less often while nothing happens, and not at all while the screen is locked or the displays sleep.
 - Pass clicks and scrolls on at once in the Omarchy keymap, even while Rektile is busy.
 - Keep trackpad swipes working after Rektile or the Mac was too busy for a moment. They used to stop until you paused and resumed tiling.
-- Keep shortcuts and the menu responsive while an app that doesn’t answer is opened or watched for the first time.
+- Keep shortcuts and the menu responsive while an app opens or quits, even if it doesn’t answer.
 
 ## 0.5.0 · 29 December 2026
 
