@@ -111,7 +111,7 @@ class ComparisonTests(unittest.TestCase):
         results = report.report(report.load(directory / "raw"))
         products = report.tested(directory / "raw")
         size = {case: len(report.hosts(case, products)) for case in report.CASES}
-        blocks = {2: 4, 3: 3, 4: 4}
+        blocks = {2: 4, 3: 3, 4: 4, 5: 5}
         sessions, attempts, summaries, actions, pairs = 0, 0, 0, 0, 0
         for (case, _), rounds in report.plan(directory / "raw").items():
             n, steps = size[case], len(report.CASES[case])
@@ -142,8 +142,8 @@ class ComparisonTests(unittest.TestCase):
         self.verify_tables(directory, results)
         self.assertEqual((directory / "details.md").read_text(), report.markdown(results))
         packages = json.loads((directory / "packages.json").read_text())
-        # Spaceman is built from source here, without its shipped package.
-        self.assertEqual(set(packages), set(products) - {"Spaceman"})
+        # Both versions of Spaceman are built from source here, without a shipped package.
+        self.assertEqual(set(packages), {p for p in products if "Spaceman" not in p})
         for item in packages.values():
             self.assertIn("arm64", item["main_architectures"])
             self.assertGreater(item["bundle_bytes"], item["main_bytes"])

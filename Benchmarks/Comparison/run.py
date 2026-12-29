@@ -13,6 +13,7 @@ WORK = Path(__file__).resolve().parents[2] / ".build/compare"
 HOSTS = {"AeroSpace": WORK / "Aero.app/Contents/MacOS/Aero",
          "Rectangle": WORK / "derived/Build/Products/Release/Rectangle.app/Contents/MacOS/Rectangle",
          "Spaceman": WORK / "Spaceman.app/Contents/MacOS/Spaceman",
+         "Spaceman Blood": WORK / "SpacemanBlood.app/Contents/MacOS/SpacemanBlood",
          "Rektile": WORK / "Local.app/Contents/MacOS/Local"}
 DRIVER = WORK / "Fixture.app/Contents/MacOS/Fixture"
 TESTS = [("split", 2, 30), ("snap", 1, 6), ("workspace", 2, 8), ("split", 6, 24), ("split", 12, 24), ("apps", 6, 24)]
@@ -74,7 +75,7 @@ def main():
     for block in range(1 if args.pilot else 2 * args.blocks + 2):
         for case, count, rounds in TESTS:
             hosts = [n for n in HOSTS if not (n == "Rectangle" and case == "workspace")
-                     and not (n in ("AeroSpace", "Spaceman") and case == "snap")]
+                     and not (n not in ("Rectangle", "Rektile") and case == "snap")]
             # Every product runs equally often in every position.
             if block >= math.ceil(args.blocks / len(hosts)) * len(hosts):
                 continue

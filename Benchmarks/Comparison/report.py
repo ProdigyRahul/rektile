@@ -16,8 +16,8 @@ CASES = {
              "top-right", "bottom-left", "first-third", "center-third", "last-third", "maximize"],
     "workspace": ["send", "switch", "follow-home", "follow-away", "back-home", "back-away", "follow-return"],
 }
-PRODUCTS = ("AeroSpace", "Rectangle", "Spaceman", "Rektile")
-MISSING = {"snap": ("AeroSpace", "Spaceman"), "workspace": ("Rectangle",)}
+PRODUCTS = ("AeroSpace", "Rectangle", "Spaceman", "Spaceman Blood", "Rektile")
+MISSING = {"snap": ("AeroSpace", "Spaceman", "Spaceman Blood"), "workspace": ("Rectangle",)}
 # Separate from the runner to catch missing test cases and changed plans.
 PLAN = {("split", 2): 30, ("split", 6): 24, ("split", 12): 24, ("snap", 1): 6, ("workspace", 2): 8,
         ("apps", 6): 24}
@@ -29,8 +29,8 @@ def hosts(case, products=PRODUCTS):
 
 
 def tested(folder):
-    """Reports from before Spaceman was added compare three products."""
-    return tuple(p for p in PRODUCTS if p != "Spaceman" or any(folder.glob("*-Spaceman.json")))
+    """Earlier reports compare three or four products."""
+    return tuple(p for p in PRODUCTS if "Spaceman" not in p or any(folder.glob(f"*-{p}.json")))
 
 
 def plan(folder):

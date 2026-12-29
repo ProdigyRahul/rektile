@@ -11,7 +11,8 @@ ROOT = HERE.parent.parent
 WORK = ROOT / ".build/compare"
 PINS = {"aero": ("nikitabobko/AeroSpace", "v0.23.0-Beta", "fa7f7c087344477ddf13810760977c7b93fccb6b"),
         "rectangle": ("rxhanson/Rectangle", "v2.0.7", "78d51e5aee7859a84c5bf58d1f3556162832eca9"),
-        "spaceman": ("anomalyco/spaceman", "v0.3.11", "505f93bcf6797d69080195eef094ccfe0df5bff8")}
+        "spaceman": ("anomalyco/spaceman", "v0.3.11", "505f93bcf6797d69080195eef094ccfe0df5bff8"),
+        "spaceman-blood": ("anomalyco/spaceman", "blood", "199d83e2df7e5a304e4da9517520d4d1958e1efd")}
 
 
 def run(*args, cwd=WORK):
@@ -19,10 +20,13 @@ def run(*args, cwd=WORK):
 
 
 def checkout(name):
-    repo, tag, sha = PINS[name]
+    repo, _, sha = PINS[name]
     tree = WORK / name
     if not tree.exists():
-        run("git", "clone", "--depth=1", "--branch", tag, "https://github.com/" + repo + ".git", name)
+        # By commit, because a branch moves on.
+        run("git", "init", "--quiet", name)
+        run("git", "fetch", "--quiet", "--depth=1", "https://github.com/" + repo + ".git", sha, cwd=tree)
+        run("git", "checkout", "--quiet", "FETCH_HEAD", cwd=tree)
     if sp.check_output(["git", "rev-parse", "HEAD"], cwd=tree, text=True).strip() != sha:
         raise ValueError("Incorrect source revision")
     return tree
@@ -119,6 +123,31 @@ def spaceman():
     sign(wrap("Spaceman", tree / "target/release/comparison", "app.rektile.comparison.spaceman").parent)
 
 
+def spaceman_blood():
+    """The rewrite in Blood, which its project calls a beta and has not released yet."""
+    tree = checkout("spaceman-blood")
+    native = "pkg/spaceman/macos/mac/"
+    adapt(tree, native + "internal.h", [], """
+#define CGWindowListCopyWindowInfo bench_windows
+CFArrayRef bench_windows(CGWindowListOption option, CGWindowID relative);
+#ifdef __OBJC__
+NSArray<NSRunningApplication *> *bench_apps(void);
+#endif
+""")
+    adapt(tree, native + "events.m", [
+        ("*apps = NSWorkspace.sharedWorkspace.runningApplications;", "*apps = bench_apps();")])
+    adapt(tree, native + "input.m", [
+        ("static OSStatus sm_hotkey_handler(",
+         "OSStatus bench_register(UInt32, UInt32, EventHotKeyID, EventTargetRef, OptionBits, EventHotKeyRef *);\n"
+         "static OSStatus sm_hotkey_handler("),
+        ("= RegisterEventHotKey(", "= bench_register("),
+        ("            (void)UnregisterEventHotKey(g_hotkey_refs[i]);\n", "")],
+        (HERE / "SpacemanBlood.m").read_text())
+    run("blood", "pkg", "fetch", cwd=tree)
+    run("blood", "build", "spaceman_agent.main", "-o", "comparison", "--release", cwd=tree)
+    sign(wrap("SpacemanBlood", tree / "comparison", "app.rektile.comparison.spaceman-blood").parent)
+
+
 def rektile():
     run("make", "setup", "native", cwd=ROOT)
     tree = WORK / "local"
@@ -153,4 +182,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("targets", nargs="*", default=["aero", "rectangle", "spaceman", "rektile", "fixture"])
     for target in parser.parse_args().targets:
-        {"aero": aero, "rectangle": rectangle, "spaceman": spaceman, "rektile": rektile, "fixture": fixture}[target]()
+        {"aero": aero, "rectangle": rectangle, "spaceman": spaceman, "spaceman-blood": spaceman_blood, "rektile": rektile, "fixture": fixture}[target]()
