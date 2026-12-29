@@ -16,7 +16,8 @@ struct PlanEditor: View {
 
     private func appName(_ bundle: String) -> String {
         if bundle.isEmpty { return "Focused window" }
-        return controller.labels.values.first { $0.bundleID == bundle }?.name ?? bundle
+        return controller.labels.values.first { $0.bundleID == bundle }?.name
+            ?? InstalledApplication.name(of: bundle)
     }
 
     private func commit(_ save: Bool) {
@@ -56,6 +57,10 @@ struct PlanEditor: View {
                             Divider()
                             ForEach(bundles, id: \.self) { bundle in
                                 Button(appName(bundle)) { add(bundle) }
+                            }
+                            Divider()
+                            Button("Other app…") {
+                                if let bundle = InstalledApplication.choose(prompt: "Add") { add(bundle) }
                             }
                         } label: {
                             Image(systemName: "plus").frame(width: 18)
@@ -245,7 +250,7 @@ private struct PlanDiagram: View {
                         x: CGFloat(frame.x - area.x) * scale, y: CGFloat(frame.y - area.y) * scale,
                         width: max(1, CGFloat(frame.w) * scale), height: max(1, CGFloat(frame.h) * scale))
                     MapTile(
-                        label: controller.labels.values.first { $0.bundleID == entry.bundle }, frame: box,
+                        label: label(entry.bundle), frame: box,
                         canvas: canvas, selected: position == selected, floating: false, isTarget: false,
                         zoomed: false
                     )
@@ -259,6 +264,12 @@ private struct PlanDiagram: View {
         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .frame(width: Self.size.width, height: Self.size.height)
         .accessibilityElement(children: .ignore).accessibilityLabel("Placement preview")
+    }
+
+    private func label(_ bundle: String) -> WindowLabel? {
+        if bundle.isEmpty { return nil }
+        return controller.labels.values.first { $0.bundleID == bundle }
+            ?? WindowLabel(id: 0, name: InstalledApplication.name(of: bundle), bundleID: bundle, pid: 0)
     }
 
     private static let size = CGSize(width: 252, height: 145)

@@ -69,7 +69,7 @@ final class Controller {
     var permissionGranted: Bool { access.trusted() }
     var configURL: URL { store.url }
 
-    @ObservationIgnored let desktop: DesktopSource
+    @ObservationIgnored var desktop: DesktopSource
     @ObservationIgnored let store: SettingsStore
     @ObservationIgnored let server: WindowServer
     @ObservationIgnored let hotkeys = Hotkeys()
@@ -134,6 +134,8 @@ final class Controller {
         }
     }
     @ObservationIgnored var lifting = FloatLifting()
+    /// Waits for the apps that a saved layout opens.
+    @ObservationIgnored var planTask: Task<Void, Never>?
     @ObservationIgnored var checkedRefusal = false
     @ObservationIgnored var repairTicks = 0
     /// Repairs since the last event or the last one that found any news.
@@ -156,7 +158,8 @@ final class Controller {
     init(
         store: SettingsStore = .standard, support: URL = SettingsStore.support, persistent: Bool = true,
         desktop: DesktopSource = .init(
-            controlsPointer: true, registersGlobalKeys: true, focusEmptyWorkspace: { NSApp.activate() })
+            controlsPointer: true, registersGlobalKeys: true, focusEmptyWorkspace: { NSApp.activate() },
+            open: InstalledApplication.open)
     ) throws {
         self.desktop = desktop
         self.store = store
@@ -515,6 +518,7 @@ final class Controller {
         swipes.stop()
         indicator.stop()
         outline.stop()
+        planTask?.cancel()
         isDragging = false
         pointerTask?.cancel()
         pointerTask = nil

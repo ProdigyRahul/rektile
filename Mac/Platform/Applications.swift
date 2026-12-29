@@ -101,6 +101,15 @@ struct InstalledApplication: Sendable, Equatable {
         ]
     }
 
+    static func open(_ bundleID: String) async throws {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            throw SettingsError("\(bundleID) isn’t installed.")
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        _ = try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+    }
+
     static func name(of bundleID: String) -> String {
         let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
         return url?.deletingPathExtension().lastPathComponent ?? bundleID

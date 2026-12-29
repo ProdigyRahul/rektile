@@ -171,4 +171,81 @@ extension AccessibilityTests {
         app.events.stop()
         app.hotkeys.stop()
     }
+
+    @Test @MainActor func aSavedLayoutOpensTheAppItNeeds() async throws {
+        try #require(Accessibility.trusted)
+        let path = try #require(ProcessInfo.processInfo.environment["REKTILE_FIXTURE"])
+        @MainActor final class Apps {
+            var running: [(process: Process, bundle: String)] = []
+            func start(_ path: String, as bundle: String) throws {
+                let process = Process()
+                process.executableURL = URL(fileURLWithPath: path)
+                process.standardInput = Pipe()
+                try process.run()
+                running.append((process, bundle))
+            }
+        }
+        let apps = Apps()
+        defer { for app in apps.running where app.process.isRunning { app.process.terminate() } }
+        try apps.start(path, as: "one")
+        let first = apps.running[0].process.processIdentifier
+        for _ in 0..<80 where AXUIElement.application(first).windows?.count != 4 {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let display = try #require(Display.connected().first)
+        let app = try Controller(
+            store: SettingsStore(directory: folder), support: folder,
+            desktop: DesktopSource(
+                displays: { [display] },
+                applications: {
+                    apps.running.map {
+                        ApplicationInfo(
+                            pid: $0.process.processIdentifier, name: $0.bundle, bundleID: $0.bundle,
+                            launched: 1,
+                            hidden: false)
+                    }
+                }, frontmost: { first }, activate: { _ in }))
+        var opened: [String] = []
+        app.desktop.open = { bundle in
+            opened.append(bundle)
+            try await Task.sleep(for: .milliseconds(500))
+            try apps.start(path, as: bundle)
+            for _ in 0..<20 {
+                try await Task.sleep(for: .milliseconds(50))
+                app.scheduleScan(.applications)
+            }
+        }
+        app.start()
+        func awake() -> Int { app.engine.tiles.filter { !$0.sleeping }.count }
+        for _ in 0..<120 where awake() != 3 { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .milliseconds(300))
+        var plan = WindowPlan(name: "Desk", targets: [PlanEntry(bundle: "one"), PlanEntry(bundle: "two")])
+        plan.targets[0].placement = .init(anchor: .left, width: "50%", height: "100%")
+        plan.targets[1].placement = .init(anchor: .right, width: "50%", height: "100%")
+        try app.savePlan(plan)
+        // A link never opens an app, and moves nothing without it.
+        let before = app.engine.tiles.map(\.frame.rect)
+        #expect(throws: (any Error).self) { try app.applyPlan(named: "Desk", activate: false, opens: false) }
+        #expect(opened.isEmpty && app.engine.tiles.map(\.frame.rect) == before)
+        try app.dispatch("window-plan Desk", activate: false)
+        #expect(app.message == "Opening two…")
+        for _ in 0..<150 where app.planTask != nil { try await Task.sleep(for: .milliseconds(40)) }
+        await app.writeTask?.value
+        #expect(opened == ["two"] && awake() == 6 && app.absentApps(in: plan).isEmpty)
+        func placed(_ bundle: String, _ anchor: PlacementSpec) -> Bool {
+            guard let area = app.engine.currentScreen?.area,
+                let wanted = anchor.frame(in: area, original: area),
+                let pid = apps.running.first(where: { $0.bundle == bundle })?.process.processIdentifier
+            else { return false }
+            return AXUIElement.application(pid).windows?.contains {
+                $0.snapshot()?.rect.approximatelyEquals(wanted.rect, tolerance: 2) == true
+            } == true
+        }
+        #expect(placed("one", plan.targets[0].placement) && placed("two", plan.targets[1].placement))
+        await app.shutDown()
+        app.events.stop()
+        app.hotkeys.stop()
+    }
 }

@@ -44,7 +44,7 @@ With the Rectangle or Spectacle keymap, **Snapping → Suggest windows for the r
 
 With **Resize windows beside a snapped one with it** under **Snapping → Options**, dragging the border between snapped windows, or repeating a shortcut to change the size, resizes all windows along that line.
 
-Use **Snapping → New** to create a placement or capture the current layout. The [Raycast comparison](reference/Raycast.md) lists the matching commands, the grid picker, saved layouts, privacy choices and remaining differences. See the [measured results](benchmarks/README.md) and [test protocol](../Benchmarks/README.md) for the paired Mac comparison and Blood performance data.
+Use **Snapping → New** to create a placement or capture the current layout. A layout opens apps that have no window yet, waits up to 12 seconds for them and then arranges everything in one step. Nothing moves if a window is still missing. The [Raycast comparison](reference/Raycast.md) lists the matching commands, the grid picker, saved layouts, privacy choices and remaining differences. See the [measured results](benchmarks/README.md) and [test protocol](../Benchmarks/README.md) for the paired Mac comparison and Blood performance data.
 
 ## Keyboard controls
 

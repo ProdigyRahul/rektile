@@ -200,6 +200,8 @@ struct DesktopSource {
     var activate: (pid_t) -> Void = { pid in
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     }
+    /// Opens an app by its bundle identifier, behind the others.
+    var open: ((String) async throws -> Void)?
     /// Whether a display is still plugged in. macOS moves the windows of a
     /// lost display before AppKit reports the change.
     var isConnected: (Display) -> Bool = {

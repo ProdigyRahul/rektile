@@ -156,8 +156,24 @@ extension Controller {
         }
     }
 
-    func applyPlan(_ plan: WindowPlan, activate: Bool) throws {
+    /// Apps in a layout that have no window, on any workspace.
+    func absentApps(in plan: WindowPlan) -> [String] {
+        let present = Set(engine.tiles.filter { !$0.sleeping }.compactMap { labels[$0.id]?.bundleID })
+        var absent: [String] = []
+        for bundle in plan.targets.map(\.bundle)
+        where !bundle.isEmpty && !present.contains(bundle) && !absent.contains(bundle) { absent.append(bundle) }
+        return absent
+    }
+
+    /// `opens` is false for links. Those come from outside of Rektile.
+    func applyPlan(_ plan: WindowPlan, activate: Bool, opens: Bool = true) throws {
         guard !busy && (isPreview || isLive) else { throw EngineError.unavailable }
+        planTask?.cancel()
+        let absent = opens && isLive ? absentApps(in: plan) : []
+        if !absent.isEmpty, let open = desktop.open {
+            openApps(absent, for: plan, activate: activate, with: open)
+            return
+        }
         let original = engine
         let actions = try plan.actions(in: original, labels: labels)
         var staged = original
@@ -173,9 +189,38 @@ extension Controller {
         onChange?()
     }
 
-    func applyPlan(named name: String, activate: Bool) throws {
+    private func openApps(
+        _ bundles: [String], for plan: WindowPlan, activate: Bool,
+        with open: @escaping (String) async throws -> Void
+    ) {
+        notify("Opening \(bundles.map(InstalledApplication.name).formatted(.list(type: .and)))…")
+        planTask = Task { [weak self] in
+            for bundle in bundles {
+                do { try await open(bundle) } catch {
+                    self?.notify("\(InstalledApplication.name(of: bundle)) couldn’t be opened.")
+                    return
+                }
+            }
+            // An app may take seconds to start, and then open its windows
+            // one after another.
+            var settled = 0
+            for _ in 0..<60 where settled < 10 {
+                try? await Task.sleep(for: .milliseconds(200))
+                guard let self, !Task.isCancelled, self.isLive else { return }
+                if (try? plan.actions(in: self.engine, labels: self.labels)) != nil { break }
+                settled = self.absentApps(in: plan).isEmpty ? settled + 1 : 0
+            }
+            guard let self, !Task.isCancelled, self.isLive else { return }
+            self.planTask = nil
+            do { try self.applyPlan(plan, activate: activate, opens: false) } catch {
+                self.notify(error.localizedDescription)
+            }
+        }
+    }
+
+    func applyPlan(named name: String, activate: Bool, opens: Bool = true) throws {
         guard let plan = savedPlans.first(where: { $0.id.uuidString == name || $0.name == name })
         else { throw SettingsError("No layout or placement has that name.") }
-        try applyPlan(plan, activate: activate)
+        try applyPlan(plan, activate: activate, opens: opens)
     }
 }

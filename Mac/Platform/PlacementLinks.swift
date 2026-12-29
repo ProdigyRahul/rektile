@@ -90,7 +90,7 @@ extension Controller {
         else { throw SettingsError("The focused window changed. No windows were moved.") }
         switch link {
         case .custom(let spec): try dispatch("place-frame custom " + spec.arguments, activate: false)
-        case .saved(let name): try applyPlan(named: name, activate: false)
+        case .saved(let name): try applyPlan(named: name, activate: false, opens: false)
         case .action(let action): try dispatch("place-frame " + action, activate: false)
         }
     }

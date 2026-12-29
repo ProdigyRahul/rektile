@@ -47,7 +47,7 @@ In the Rektile column, prefix each command with `rektile`. Open **Snapping** to 
 | Add visible windows | **+ → Add visible windows** in the layout editor | Updates existing entries with matching app and occurrence. |
 | Duplicate | **… → Duplicate** on saved entries or **Duplicate as custom placement** on fixed built-ins | A duplicate is a draft until saved. |
 | Apply and undo | Click a saved entry, invoke its shortcut, or call `window-plan NAME` | Rektile validates every app and screen first. Successful model edits share one Undo. Individual macOS applications can still refuse an Accessibility write. |
-| Launch arguments | No layout-triggered execution | Quicklinks, files, URLs, command arguments and automatic launching of missing apps are outside the layout format. |
+| Launching | Opens the apps a layout needs | Quicklinks, files, URLs and command arguments are outside the layout format. A link never opens an app. |
 | Other windows | Manual profiles leave unmatched windows alone | No implicit close/minimize policy. Automatic profiles reflow any remaining tiles. |
 | Custom links | Optional links for existing saved layouts and one-time geometry | Disabled by default. A live session and a matching focused window are required. |
 | Synchronization | Local profile file | No account or cloud service. Layouts may be copied with the profile file. |
