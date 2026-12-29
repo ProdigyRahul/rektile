@@ -9,6 +9,8 @@ struct Habits: Codable, Equatable, Sendable {
     struct Arrival {
         let bundleID: String
         let opened: UInt32
+        /// It has a fixed size, for example, so no rule can tile it.
+        let floatsAnyway: Bool
         let date: ContinuousClock.Instant
     }
 
@@ -81,7 +83,8 @@ extension Controller {
                 let bundleID = labels[window.id]?.bundleID, !bundleID.isEmpty
             else { continue }
             arrivals[window.id] = .init(
-                bundleID: bundleID, opened: Habits.code(page: tile.page, floating: tile.floating), date: now)
+                bundleID: bundleID, opened: Habits.code(page: tile.page, floating: tile.floating),
+                floatsAnyway: window.floating, date: now)
         }
         for (id, arrival) in arrivals {
             let open = engine.tiles.first { $0.id == id }
@@ -89,6 +92,7 @@ extension Controller {
             arrivals[id] = nil
             // A borrowed window is on its way back. A rule already decides for its app.
             guard let tile = open ?? prior.tiles.first(where: { $0.id == id }), tile.loan.page == 0,
+                tile.floating || !arrival.floatsAnyway,
                 !config.rules.contains(where: { $0.bundleID == arrival.bundleID })
             else { continue }
             let known = habits

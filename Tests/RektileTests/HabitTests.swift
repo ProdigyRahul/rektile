@@ -13,10 +13,12 @@ struct HabitTests {
     }
 
     /// Opens a window, runs a command on it and looks again when it has settled.
-    private func open(_ id: UInt64, in app: Controller, then command: String?, closes: Bool = false) throws {
+    private func open(
+        _ id: UInt64, in app: Controller, then command: String?, closes: Bool = false, floats: Bool = false
+    ) throws {
         let name = "com.apple.Notes"
         let window = ObservedWindow(
-            id: id, frame: Frame(x: 100, y: 100, w: 500, h: 400), route: 0, app: 77, floating: false,
+            id: id, frame: Frame(x: 100, y: 100, w: 500, h: 400), route: 0, app: 77, floating: floats,
             sleeping: false, opened: true, ruled: false, min_width: 0, min_height: 0)
         let old = app.engine
         let others = old.tiles.map { tile in
@@ -88,6 +90,17 @@ struct HabitTests {
         #expect(asked.count == 2 && app.arrivals.isEmpty)
     }
 
+    @Test func onlyARuleThatWorksIsSuggested() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = try controller()
+        // These float by themselves, whatever a rule says.
+        for id in 901...904 { try open(UInt64(id), in: app, then: "float", floats: true) }
+        #expect(app.suggestedRules.isEmpty && app.habits == Habits())
+        app.engine.policy.float_new = true
+        for id in 911...913 { try open(UInt64(id), in: app, then: "float") }
+        #expect(app.suggestedRules.map(\.behavior) == [.tile])
+    }
+
     @Test func theQuestionNeverTakesTheKeyboardAndLeaves() async throws {
         let app = try Controller(persistent: false)
         let question = RuleSuggestion()
@@ -118,7 +131,9 @@ extension AccessibilityTests {
         try app.dispatch("float", activate: false)
         await app.writeTask?.value
         app.learnHabits(since: app.engine, seen: app.lastSeen, now: .now + Controller.settling)
-        #expect(app.arrivals.isEmpty && app.habits.apps.values.map { $0 } == [1 | 4])
+        let onceAndFloating: UInt32 = 1 | 4
+        #expect(app.arrivals.isEmpty && app.habits.apps.count == 1)
+        #expect(app.habits.apps.first?.value == onceAndFloating)
         await session.end()
     }
 }
