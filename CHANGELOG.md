@@ -1,44 +1,50 @@
 # Changes
 
-## Unreleased
+## 0.6.0 · 29 December 2026
 
-- Redesign the window. The map shows every connected display where it stands on your desk, and you can drag windows between them. Layouts sit in a toolbar below it, spacing and window controls beside it.
-- Open Shortcuts, Snapping, App rules and General from the sidebar. Shortcuts and placements use two columns, so far more of them fit on one screen.
-- Show the number of windows in a workspace's layout icon, and list empty workspaces in one compact row.
-- Move the selected window to another workspace from the inspector.
-- See every workspace at once with **All workspaces**. Press a workspace's key to go there, click a window to focus it, or drag it to another workspace. It has no key until you record one, and it needs no screen recording permission.
-- Switch to a recent window on any workspace with **Recent windows**. Hold its modifiers, press the key until you reach the window, and let go. A quick press returns to the last window. It has no key until you record one.
+**New**
+
+- A redesigned window. The map shows every connected display where it stands on your desk, and you can drag windows between them. Layouts sit in a toolbar below it. Shortcuts, Snapping, App rules and General open from the sidebar.
+- **All workspaces** shows every workspace at once. Press a workspace's key to go there, click a window to focus it, or drag it to another workspace. It needs no screen recording permission.
+- **Recent windows** switches to a window on any workspace. Hold its modifiers, press the key until you reach the window, and let go. Like All workspaces, it has no key until you record one.
 - The Center layout keeps the main window in the middle of a wide display, with the others at both sides. Dragging either divider keeps it centered.
-- Fill the rest of the screen after a snap. Rektile shows the other windows in the free space, and the one you choose takes it. Works with the Rectangle and Spectacle keymaps. Off by default, under Snapping.
-- Turn off Rektile's shortcuts while a certain app is in front, such as a remote desktop or a game. Add the app under App rules and open its menu.
-- Type @, € or ł with the right ⌥ key while the left one drives Rektile. Turn it on in Shortcuts if your keymap uses ⌥ alone.
 - Split a wide display into two to four areas. Each one has its own workspace, and every command, shortcut and swipe treats it like a display. Choose the split in General.
-- Remember one arrangement for each set of displays. When you dock or undock, every window returns to its workspace, tile and size from the last time those displays were connected. Undo returns to the arrangement before that. Off by default.
-- Hold a workspace key to look at that workspace, and release it to return to the window you came from. A short press still switches, with no delay. Off by default.
-- Drag a window from anywhere with ⌃⌘, right-drag to resize it, and scroll through workspaces, now with every keymap. Turn it on in Shortcuts. It stays on in the Omarchy keymap.
+- Fill the rest of the screen after a snap. Rektile shows the other windows in the free space, and the one you choose takes it. For the Rectangle and Spectacle keymaps, off by default.
+- Resize a snapped window, with the mouse or by repeating its shortcut, and the windows beside it make room. Off by default, under Snapping → Options.
+- Remember one arrangement for each set of displays. When you dock or undock, every window returns to its workspace, tile and size from the last time those displays were connected. Off by default.
+- Hold a workspace key to look at that workspace, and release it to return. A short press still switches, with no delay. Off by default.
+- Drag a window from anywhere with ⌃⌘, right-drag to resize it, and scroll through workspaces, now with every keymap. Turn it on in Shortcuts.
+- Type @, € or ł with the right ⌥ key while the left one drives Rektile. Turn it on in Shortcuts if your keymap uses ⌥ alone.
+- Turn off Rektile's shortcuts while a certain app is in front, such as a remote desktop or a game. Open the app's menu under App rules.
+
+**Better**
+
 - Place the windows of different apps at the same time. An app that is slow or frozen no longer holds up the others.
+- Tile new windows without delay while another app keeps moving or resizing its own window.
+- Use less energy. Rektile looks for unreported changes less often while nothing happens, and not at all while the screen is locked or the displays sleep.
+- Free the memory for app icons soon after Quick Actions or the workspace name has disappeared.
 - Drag a snapped window away to give it back the size it had before.
-- Keep saved layouts and snapping settings when the AeroSpace file they were used with no longer loads. The next change used to erase them.
+- Move the selected window to another workspace from the inspector.
+- Use a function key such as F13 as a shortcut without modifiers, and import AeroSpace files that do. A key that Rektile cannot use is skipped with a warning instead of rejecting the whole file.
+- Step through more than nine workspaces in number order, so 2 comes before 10. The Omarchy keymap keeps 0 after 9.
 - Number displays from left to right in saved layouts with every keymap.
+
+**Fixed**
+
+- Leave windows out of the Dock when an app freezes while you switch workspaces. Rektile could minimize one of them, or jump back to the other workspace once the app woke up.
+- Place windows correctly while VoiceOver or a similar tool is running. Apps used to animate each move and stop halfway.
+- Keep saved layouts and snapping settings when the AeroSpace file they were used with no longer loads. The next change used to erase them.
+- Keep trackpad swipes working after Rektile or the Mac was too busy for a moment. They used to stop until you paused and resumed tiling.
+- Pass clicks and scrolls on at once while mouse gestures are on, and keep shortcuts and the menu responsive, even if an app doesn't answer.
+- Keep pinned windows visible when their display is unplugged, and a scratchpad window in the scratchpad when you drag it to another display.
+- Return to the last used window in every keymap when the one in use closes or leaves.
 - Keep Float, Tile or Ignore from an app rule when the keymap lacks the rule's workspace.
 - Apply the current snap gap after undo and redo.
+- Overlap windows with `layout accordion vertical` in the native keymap, and report a resize that changes nothing instead of adding an empty undo step.
+- Step from an empty workspace to its neighbor with `workspace --stdin next|prev`.
 - Keep pop-up buttons readable when macOS changes between dark and light while the window is open.
 - Leave the arrows, Return and Escape to an input method while it composes a word in Quick Actions.
 - Show the file that has the problem, which can be the AeroSpace file, instead of always the settings file.
-- Step from an empty workspace to its neighbor with `workspace --stdin next|prev`.
-- Tile new windows without delay while another app keeps moving or resizing its own window.
-- Use a function key such as F13 as a shortcut without modifiers, and import AeroSpace files that do. A key that Rektile cannot use is skipped with a warning instead of rejecting the whole file.
-- Step through more than nine workspaces in number order, so 2 comes before 10. The Omarchy keymap keeps 0 after 9.
-- Keep pinned windows visible when their display is unplugged. They join the active display.
-- Keep a scratchpad window in the scratchpad when you drag it to another display.
-- Overlap windows with `layout accordion vertical` in the native keymap, and report a resize that changes nothing instead of adding an empty undo step.
-- Free the memory for app icons soon after Quick Actions or the workspace name has disappeared.
-- Use less energy. Rektile looks for unreported changes less often while nothing happens, and not at all while the screen is locked or the displays sleep.
-- Pass clicks and scrolls on at once while mouse gestures are on, even if Rektile is busy.
-- Place windows correctly while VoiceOver or a similar tool is running. Apps used to animate each move and stop halfway.
-- Leave windows out of the Dock when an app freezes while you switch workspaces. Rektile could minimize one of them, or jump back to the other workspace once the app woke up.
-- Keep trackpad swipes working after Rektile or the Mac was too busy for a moment. They used to stop until you paused and resumed tiling.
-- Keep shortcuts and the menu responsive while an app opens or quits, even if it doesn’t answer.
 
 ## 0.5.0 · 29 December 2026
 
