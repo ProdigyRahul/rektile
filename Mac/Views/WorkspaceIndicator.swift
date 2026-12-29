@@ -124,24 +124,26 @@ final class WorkspaceIndicator {
         hiding?.cancel()
         let panel = prepare(summary, on: display, primaryTop: top)
         // This also ends a fade that is still running.
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0
-            panel.animator().alphaValue = 1
-        }
+        Self.fade(panel, to: 1, seconds: 0)
         panel.orderFrontRegardless()
         panel.invalidateShadow()
         hiding = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                await NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.16
-                    panel.animator().alphaValue = 0
-                }
+                Self.fade(panel, to: 0, seconds: 0.16)
+                try? await Task.sleep(for: .milliseconds(160))
                 guard !Task.isCancelled else { return }
             }
             panel.orderOut(nil)
             self?.hiding = nil
+        }
+    }
+
+    private static func fade(_ panel: NSPanel, to alpha: CGFloat, seconds: TimeInterval) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = seconds
+            panel.animator().alphaValue = alpha
         }
     }
 

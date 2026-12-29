@@ -150,10 +150,12 @@ struct ExpectedWindow: Sendable {
     }
 
     func offset(_ rect: CGRect) -> CGFloat {
-        [window.original, window.home, window.frame].map {
-            abs($0.minX - rect.minX) + abs($0.minY - rect.minY) + abs($0.width - rect.width)
-                + abs($0.height - rect.height)
-        }.min() ?? 0
+        func difference(_ saved: CGRect) -> CGFloat {
+            let position = abs(saved.minX - rect.minX) + abs(saved.minY - rect.minY)
+            let size = abs(saved.width - rect.width) + abs(saved.height - rect.height)
+            return position + size
+        }
+        return min(difference(window.original), difference(window.home), difference(window.frame))
     }
 
     /// A floating window returns to its place, unless it was moved while
