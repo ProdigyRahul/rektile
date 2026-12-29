@@ -109,21 +109,32 @@ class ComparisonTests(unittest.TestCase):
 
     def verify_report(self, directory):
         results = report.report(report.load(directory / "raw"))
-        self.assertEqual(len(results["sessions"]), 43)
-        self.assertEqual(len(results["summary"]), 13)
-        self.assertEqual(len(results["actions"]), 56)
-        self.assertEqual(len(results["pairs"]), 55)
+        products = report.tested(directory / "raw")
+        size = {case: len(report.hosts(case, products)) for case in report.CASES}
+        blocks = {2: 4, 3: 3, 4: 4}
+        sessions, attempts, summaries, actions, pairs = 0, 0, 0, 0, 0
+        for (case, _), rounds in report.PLAN.items():
+            n, steps = size[case], len(report.CASES[case])
+            sessions += n * blocks[n]
+            attempts += n * blocks[n] * steps * rounds
+            summaries += n
+            actions += n * steps
+            pairs += 5 * n * (n - 1) // 2
+        self.assertEqual([len(results[k]) for k in ("sessions", "summary", "actions", "pairs")],
+                         [sessions, summaries, actions, pairs])
+        if len(products) == 3:
+            self.assertEqual((sessions, attempts), (43, 2428))
         for row in results["pairs"]:
-            self.assertEqual(row["blocks"], 3 if row["case"] == "split" else 4)
+            self.assertEqual(row["blocks"], blocks[size[row["case"]]])
             self.assertLessEqual(row["second_lower"], row["valid"])
         for case in ("split", "snap", "workspace"):
-            for product in report.hosts(case):
+            for product in report.hosts(case, products):
                 subset = [s for s in results["sessions"] if s["case"] == case and s["product"] == product]
                 for window_count in {s["windows"] for s in subset}:
                     positions = [s["position"] for s in subset if s["windows"] == window_count]
-                    self.assertEqual(sorted(positions), [1, 2, 3] if case == "split" else [1, 1, 2, 2])
-        self.assertEqual(sum(row["attempts"] for row in results["summary"]), 2428)
-        self.assertEqual(sum(row["attempts"] for row in results["actions"]), 2428)
+                    self.assertEqual(sorted(positions), sorted([*range(1, size[case] + 1)] * (blocks[size[case]] // size[case])))
+        self.assertEqual(sum(row["attempts"] for row in results["summary"]), attempts)
+        self.assertEqual(sum(row["attempts"] for row in results["actions"]), attempts)
         for row in results["summary"]:
             self.assertEqual(row["attempts"], row["successes"] + row["failed"])
             self.assertLessEqual(row["p50_ms"], row["p95_ms"])
@@ -131,7 +142,7 @@ class ComparisonTests(unittest.TestCase):
         self.verify_tables(directory, results)
         self.assertEqual((directory / "details.md").read_text(), report.markdown(results))
         packages = json.loads((directory / "packages.json").read_text())
-        self.assertEqual(set(packages), set(report.PRODUCTS))
+        self.assertEqual(set(packages), set(products))
         for item in packages.values():
             self.assertIn("arm64", item["main_architectures"])
             self.assertGreater(item["bundle_bytes"], item["main_bytes"])

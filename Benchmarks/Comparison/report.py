@@ -15,14 +15,20 @@ CASES = {
              "top-right", "bottom-left", "first-third", "center-third", "last-third", "maximize"],
     "workspace": ["send", "switch", "follow-home", "follow-away", "back-home", "back-away", "follow-return"],
 }
-PRODUCTS = ("AeroSpace", "Rectangle", "Rektile")
+PRODUCTS = ("AeroSpace", "Rectangle", "Spaceman", "Rektile")
+MISSING = {"snap": ("AeroSpace", "Spaceman"), "workspace": ("Rectangle",)}
 # Separate from the runner to catch missing test cases and changed plans.
 PLAN = {("split", 2): 30, ("split", 6): 24, ("split", 12): 24, ("snap", 1): 6, ("workspace", 2): 8}
 MIB = 1024 ** 2
 
 
-def hosts(case):
-    return {"snap": ("Rectangle", "Rektile"), "workspace": ("AeroSpace", "Rektile")}.get(case, PRODUCTS)
+def hosts(case, products=PRODUCTS):
+    return tuple(p for p in products if p not in MISSING.get(case, ()))
+
+
+def tested(folder):
+    """Reports from before Spaceman was added compare three products."""
+    return tuple(p for p in PRODUCTS if p != "Spaceman" or any(folder.glob("*-Spaceman.json")))
 
 
 def quantile(values, fraction):
@@ -69,9 +75,11 @@ def load(folder, blocks=3):
     check(blocks > 0, "Need at least one block")
     received = set(folder.glob("*.json"))
     runs = []
+    everyone = tested(folder)
     for (case, count) in PLAN:
-        products = hosts(case)
-        for block in range(blocks + (blocks % 2 if len(products) == 2 else 0)):
+        products = hosts(case, everyone)
+        # Every product runs equally often in every position.
+        for block in range(math.ceil(blocks / len(products)) * len(products)):
             start = block % len(products)
             for order, app in enumerate(products[start:] + products[:start]):
                 path = folder / f"{block}-{case}-{count}-{app}.json"
@@ -144,8 +152,9 @@ def report(runs):
     # spread of paired block medians instead of treating individual events
     # within the same session as independent observations.
     pair_rows = []
+    products = tuple(p for p in PRODUCTS if any(run["product"] == p for run in runs))
     for case, count in PLAN:
-        for left, right in combinations(hosts(case), 2):
+        for left, right in combinations(hosts(case, products), 2):
             for metric in ("p50_ms", "p95_ms", "cpu_ms", "idle_footprint_mib", "startup_ms"):
                 def by_block(app):
                     return {s["block"]: s[metric] for s in sessions
@@ -179,6 +188,7 @@ def markdown(data):
         return {"split": f"{row['windows']} windows", "snap": "Snaps", "workspace": "Workspaces"}[row["case"]]
 
     summary = data["summary"]
+    products = tuple(p for p in PRODUCTS if any(r["product"] == p for r in summary))
     table("Completion and latency in milliseconds",
           ["Task", "Manager", "Passed", "Exact", "Median", "p95", "p99", "First change"],
           [[task(r), r["product"], f"{r['successes']}/{r['attempts']}", r["exact"],
@@ -205,11 +215,11 @@ def markdown(data):
         matrix = {(r["action"], r["product"]): r for r in rows}
         values = []
         for action in CASES[case]:
-            entries = [matrix[action, product] for product in hosts(case)]
+            entries = [matrix[action, product] for product in hosts(case, products)]
             values.append([action, str(entries[0]["attempts"]), *[
                 fmt(r["p50_ms"]) + " / " + fmt(r["p95_ms"]) for r in entries]])
         table(task(rows[0]) + " by action, median / p95 in milliseconds",
-              ["Action", "Per manager", *hosts(case)], values)
+              ["Action", "Per manager", *hosts(case, products)], values)
     return "\n".join(sections).rstrip() + "\n"
 
 

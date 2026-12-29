@@ -1,6 +1,6 @@
-# Three-way Mac window benchmark
+# Mac window manager benchmark
 
-[Current results](../../docs/benchmarks/aerospace-0.23/README.md) · [0.4.12 results](../../docs/benchmarks/0.4.12/README.md) · [0.4.11 results](../../docs/benchmarks/0.4.11/README.md) · [0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.23.0-Beta](https://github.com/nikitabobko/AeroSpace/tree/fa7f7c087344477ddf13810760977c7b93fccb6b) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9)
+[Current results](../../docs/benchmarks/0.5.0/README.md) · [0.4.12 with AeroSpace 0.23.0](../../docs/benchmarks/aerospace-0.23/README.md) · [0.4.12 results](../../docs/benchmarks/0.4.12/README.md) · [0.4.11 results](../../docs/benchmarks/0.4.11/README.md) · [0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.23.0-Beta](https://github.com/nikitabobko/AeroSpace/tree/fa7f7c087344477ddf13810760977c7b93fccb6b) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9) · [Spaceman 0.3.11](https://github.com/anomalyco/spaceman/tree/505f93bcf6797d69080195eef094ccfe0df5bff8)
 
 ## What runs
 
@@ -10,6 +10,7 @@ These are **controlled source builds**. Each product's normal app entry point is
 
 - [AeroSpace adapter](Aero.swift) runs the upstream startup refresh and light sessions, including native AX operations and scheduled refreshes. Its two discovery paths accept only the fixture's PID. The [build script](build.py) shows the temporary source edits. It selects zero gaps and persistent workspaces 1 and 2 with no user hooks.
 - [Rectangle adapter](Rectangle.swift) calls the upstream WindowManager for individual snap actions and MultiWindowManager for tiling. It supplies only the child-visible AX windows and the matching Core Graphics records from the parent. Both band limits equal the tested window count, so each action requests one row or column of all windows.
+- [Spaceman adapter](Spaceman.rs) starts the upstream agent with its own event loop and wake-up path, the Columns layout, no gaps, and no menu bar icon, overlay or trackpad swipes. It [sends the action](SpacemanPort.rs) that a delivered shortcut would send. The edits in the build script limit its window and application lists to the fixture and skip registering shortcuts. It needs Rust 1.100.
 - [Rektile adapter](Rektile.swift) starts the ordinary Controller with a temporary settings store and the fixture as the only application. The automatic sessions use two persistent workspaces and zero gaps. The snap sessions select the manual Rectangle profile. The release Blood library, native observation, placement and recovery journal remain active.
 
 The installed versions of AeroSpace and Rektile and the checksum-verified official Rectangle ZIP are used separately for the [package comparison](packages.py). That step inspects file metadata and signatures only.
@@ -22,7 +23,7 @@ The reports up to 0.4.12 used AeroSpace 0.20.3-Beta. To repeat one of them, use 
 
 ## Reproduce
 
-Use an unlocked Apple Silicon Mac with one display, Xcode, Python 3.10+, Git and an already-authorized test runner. Keep the Mac available for the whole test. The fixture will repeatedly bring its blank windows forward. Use a clean checkout, leave background applications in the same state between sessions and avoid typing during the run. A 1,728 × 996 point usable area at 2× scale matches the recorded run.
+Use an unlocked Apple Silicon Mac with one display, Xcode, Python 3.10+, Git, Rust 1.100 and an already-authorized test runner. Keep the Mac available for the whole test. The fixture will repeatedly bring its blank windows forward. Use a clean checkout, leave background applications in the same state between sessions and avoid typing during the run. A 1,728 × 996 point usable area at 2× scale matches the recorded run.
 
 ```sh
 make setup
@@ -33,24 +34,24 @@ python3 -B Benchmarks/Comparison/report.py .build/compare/results --out .build/c
 python3 -B Benchmarks/Comparison/chart.py .build/compare/tables/summary.csv --out .build/compare/tables
 ```
 
-The build uses the pinned upstream revisions and their build dependencies. It builds everything in `.build/compare`. Each benchmark run starts a new host with an isolated home directory. The first build needs network access. For a partial build, select one or more of `aero rectangle rektile fixture` after `build.py`. Use `--resume` only when continuing the same run with unchanged code and machine settings. It preserves completed sessions. Use a fresh directory after a code change. If the display would sleep during the test, run the measurement command under `caffeinate -di`. A lost-focus session stops without writing results. Resume only when the Mac is available again.
+The build uses the pinned upstream revisions and their build dependencies. It builds everything in `.build/compare`. Each benchmark run starts a new host with an isolated home directory. The first build needs network access. For a partial build, select one or more of `aero rectangle spaceman rektile fixture` after `build.py`. Use `--resume` only when continuing the same run with unchanged code and machine settings. It preserves completed sessions. Use a fresh directory after a code change. If the display would sleep during the test, run the measurement command under `caffeinate -di`. A session that loses focus writes no results. The runner starts it again from the beginning up to six times and lists it in `interruptions.txt` next to the raw results.
 
-Compare installed package sizes separately with `python3 -B Benchmarks/Comparison/packages.py .build/compare/packages.json`. The defaults expect AeroSpace 0.23.0-Beta and Rektile 0.4.12. Pass `--aerospace-version` or `--rektile-version` for other releases. Use `--aerospace` or `--rektile` to provide a different path. Sizes sum ordinary files, excluding symbolic links.
+Compare installed package sizes separately with `python3 -B Benchmarks/Comparison/packages.py .build/compare/packages.json`. The defaults expect AeroSpace 0.23.0-Beta and Rektile 0.5.0. Pass `--aerospace-version` or `--rektile-version` for other releases. Use `--aerospace` or `--rektile` to provide a different path. Sizes sum ordinary files, excluding symbolic links.
 
 ## Protocol
 
-The full protocol has 43 sessions, each with a fresh manager process, an untimed action cycle, three seconds of idle sampling before and after the workload, and one measured block. Order rotates for the three-way test. In paired tests the first product alternates. Each product occupies every position equally often for a given workload.
+The full protocol has 65 sessions, each with a fresh manager process, an untimed action cycle, three seconds of idle sampling before and after the workload, and one measured block. The order rotates, so for a given workload each product runs equally often in every position.
 
 | Workload | Products | Sessions per product | Actions per session | Measured total |
 | --- | --- | ---: | ---: | ---: |
-| Two windows, rows and columns | All three | 3 | 60 | 540 |
-| Six windows, rows and columns | All three | 3 | 48 | 432 |
-| Twelve windows, rows and columns | All three | 3 | 48 | 432 |
+| Two windows, rows and columns | All four | 4 | 60 | 960 |
+| Six windows, rows and columns | All four | 4 | 48 | 768 |
+| Twelve windows, rows and columns | All four | 4 | 48 | 768 |
 | One window, 12 snap actions | Rectangle, Rektile | 4 | 72 | 576 |
-| Two windows, 7 workspace actions | AeroSpace, Rektile | 4 | 56 | 448 |
+| Two windows, 7 workspace actions | AeroSpace, Spaceman, Rektile | 3 | 56 | 504 |
 
 - **Split** starts with columns and alternates rows and columns. The driver checks every target slot on the same visible screen, ignoring which application-specific tree order filled it.
-- **Snap** cycles through left, right, top and bottom halves, the four corners, three thirds and maximize. These are manual frame requests. AeroSpace has different window-management semantics.
+- **Snap** cycles through left, right, top and bottom halves, the four corners, three thirds and maximize. These are manual frame requests. AeroSpace and Spaceman have different window-management semantics.
 - **Workspace** sends the selected window to 2, visits it, follows it to 1 and back to 2, alternates workspaces twice and follows the window home. The driver checks the identity of the key window, visible geometry and whether the other window is parked. Rectangle has no corresponding virtual workspace commands.
 
 Each host launches after one second at ≥75% system CPU idle with normal memory pressure and nominal or fair thermal state. Load failures can retry before measurement. The offline validator checks both endpoint pressure readings, both thermal readings, action order, session counts, counters and successful geometry. The load check is per session, not continuous. Repeated runs on one Mac are too few for a precise population confidence interval. Use the per-session range and the paired results to assess sensitivity to order.
@@ -62,7 +63,7 @@ The timer starts immediately before writing to the command pipe. AppKit move/res
 ## Check the committed data without opening any windows
 
 ```sh
-python3 -B Benchmarks/Comparison/report.py docs/benchmarks/three-way/raw --out .build/compare/offline
+python3 -B Benchmarks/Comparison/report.py docs/benchmarks/0.5.0/raw --out .build/compare/offline
 python3 -B -m unittest discover -s Benchmarks -p 'test_*.py'
 ```
 

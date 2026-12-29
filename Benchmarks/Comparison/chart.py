@@ -6,7 +6,7 @@ from pathlib import Path
 
 TASKS = [("split", "2", "Tile 2 windows"), ("split", "6", "Tile 6 windows"), ("split", "12", "Tile 12 windows"),
          ("snap", "1", "Snap one window"), ("workspace", "2", "Switch workspaces and move windows")]
-ORDER = ("Rektile", "AeroSpace", "Rectangle")
+ORDER = ("Rektile", "Spaceman", "AeroSpace", "Rectangle")
 THEMES = {
     "light": dict(ink="#191919", soft="#666666", rule="#c2c2c2", accent="#c8142c", rest="#b5b5b5"),
     "dark": dict(ink="#efefef", soft="#9c9c9c", rule="#474747", accent="#f03a4c", rest="#6e6e6e"),

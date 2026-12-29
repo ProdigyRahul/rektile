@@ -10,7 +10,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 WORK = ROOT / ".build/compare"
 PINS = {"aero": ("nikitabobko/AeroSpace", "v0.23.0-Beta", "fa7f7c087344477ddf13810760977c7b93fccb6b"),
-        "rectangle": ("rxhanson/Rectangle", "v2.0.7", "78d51e5aee7859a84c5bf58d1f3556162832eca9")}
+        "rectangle": ("rxhanson/Rectangle", "v2.0.7", "78d51e5aee7859a84c5bf58d1f3556162832eca9"),
+        "spaceman": ("anomalyco/spaceman", "v0.3.11", "505f93bcf6797d69080195eef094ccfe0df5bff8")}
 
 
 def run(*args, cwd=WORK):
@@ -90,6 +91,34 @@ def rectangle():
     sign(folder.parent)
 
 
+def spaceman():
+    tree = checkout("spaceman")
+    shutil.copyfile(HERE / "SpacemanPort.rs", tree / "src/app/comparison.rs")
+    (tree / "src/bin").mkdir(exist_ok=True)
+    shutil.copyfile(HERE / "Spaceman.rs", tree / "src/bin/comparison.rs")
+    adapt(tree, "Cargo.toml", [('  "NSString",\n', '  "NSString",\n  "NSTimer",\n')])
+    # Like the other hosts: no menu bar item, link handler or quit prompt.
+    adapt(tree, "src/app.rs", [("mod commands;", "mod commands;\npub mod comparison;")] + [
+        (f"= {name}::install(self.actions_sender.clone())", "= Ok::<(), String>(())")
+        for name in ("termination", "url_handler", "status_item")])
+    # Shortcuts are planned but never registered, and no key press is observed.
+    adapt(tree, "src/app/app_loop/input.rs", [("if self.keys.is_some() {", "if true {")])
+    adapt(tree, "src/hotkeys.rs", [
+        ("        let mut registration = ptr::null_mut();",
+         "        if id < u32::MAX {\n            return Ok(());\n        }\n"
+         "        let mut registration = ptr::null_mut();")])
+    # Every window and application list keeps only the fixture's process.
+    parent = "unsafe { libc::getppid() }"
+    adapt(tree, "src/macos/ax.rs", [
+        (".filter(|(_, _, layer)| matches!(layer, 0 | 3))",
+         f".filter(|(pid, _, layer)| *pid == {parent} && matches!(layer, 0 | 3))"),
+        ("        };\n        if !is_modal_rescue_layer(layer)",
+         f"        }};\n        if pid != {parent} || !is_modal_rescue_layer(layer)")])
+    adapt(tree, "src/macos/events.rs", [("                (pid > 0\n", f"                (pid == {parent}\n")])
+    run("cargo", "build", "--release", "--locked", "--bin", "comparison", cwd=tree)
+    sign(wrap("Spaceman", tree / "target/release/comparison", "app.rektile.comparison.spaceman").parent)
+
+
 def rektile():
     run("make", "setup", "native", cwd=ROOT)
     tree = WORK / "local"
@@ -122,6 +151,6 @@ COMMON = (HERE / "Host.swift").read_text() + "\n"
 if __name__ == "__main__":
     WORK.mkdir(parents=True, exist_ok=True)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("targets", nargs="*", default=["aero", "rectangle", "rektile", "fixture"])
+    parser.add_argument("targets", nargs="*", default=["aero", "rectangle", "spaceman", "rektile", "fixture"])
     for target in parser.parse_args().targets:
-        {"aero": aero, "rectangle": rectangle, "rektile": rektile, "fixture": fixture}[target]()
+        {"aero": aero, "rectangle": rectangle, "spaceman": spaceman, "rektile": rektile, "fixture": fixture}[target]()
