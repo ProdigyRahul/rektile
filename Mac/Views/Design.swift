@@ -284,10 +284,12 @@ struct ScrollingPage<Content: View>: View {
     var body: some View {
         GeometryReader { page in
             ScrollView {
-                content.frame(width: page.size.width, alignment: .leading).padding(.bottom, 20)
+                content.frame(width: page.size.width, alignment: .leading)
+                    .padding(.leading, 2).padding(.bottom, 20)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .scrollBounceBehavior(.basedOnSize).frame(width: page.size.width + 19)
+            // Two points for the shadow of a button at the left edge.
+            .scrollBounceBehavior(.basedOnSize).frame(width: page.size.width + 21).offset(x: -2)
         }
     }
 }
