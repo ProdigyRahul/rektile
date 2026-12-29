@@ -3,26 +3,28 @@ import ApplicationServices
 import Foundation
 import os
 
-/// AX observers can deliver multiple events before a single placement
-/// returns. Only compare identity while a verified write is in progress.
-/// The lock never spans IPC. All AX reads and writes stay on WindowServer.
+/// AX observers can deliver multiple events before a placement returns.
+/// Only compare identity between a request and the check of its result.
+/// The lock never spans IPC.
 final class FrameWrites: Sendable {
-    private let active = OSAllocatedUnfairLock<AXUIElement?>(uncheckedState: nil)
+    private let active = OSAllocatedUnfairLock<[AXUIElement]>(uncheckedState: [])
 
-    func set(_ element: AXUIElement?) {
-        active.withLockUnchecked { $0 = element }
+    func begin(_ element: AXUIElement) {
+        active.withLockUnchecked { $0.append(element) }
+    }
+
+    func end(_ element: AXUIElement) {
+        active.withLockUnchecked { list in list.removeAll { CFEqual($0, element) } }
     }
 
     func contains(_ element: AXUIElement) -> Bool {
-        active.withLockUnchecked { current in
-            guard let current else { return false }
-            return CFEqual(current, element)
-        }
+        active.withLockUnchecked { list in list.contains { CFEqual($0, element) } }
     }
 }
 
-/// Keep all Accessibility IPC on a single serial worker so a slow
-/// target cannot block rendering, keyboard shortcuts or the menu bar.
+/// Keep all Accessibility IPC away from the main thread so a slow target
+/// cannot block rendering, keyboard shortcuts or the menu bar. Scans and
+/// placements take turns. Within a placement each app has its own thread.
 actor WindowServer {
     nonisolated let writes = FrameWrites()
     private nonisolated let queue = DispatchSerialQueue(
@@ -420,43 +422,63 @@ actor WindowServer {
         return inventory
     }
 
-    private func hide(_ entry: Tracked, at expected: ParkedFrame, displays: [Display]) -> Bool {
-        let element = entry.element
-        if entry.resumeFrame == nil { entry.resumeFrame = entry.managedFrame }
-        entry.requested = nil
-        entry.adjusted = nil
-        var marker = expected
-        entry.movedByRektile = true
-        // This move is measured below, so its own echo carries no news.
-        writes.set(element)
-        defer { writes.set(nil) }
-        let moved = element.position(expected.parked.origin)
-        let snapshot = element.snapshot() ?? entry.last
-        entry.last = snapshot
-        marker.parked = snapshot.rect
-        // Some apps or screen configurations clamp off-screen positions.
-        // Minimize only that window, and remember that we own the change.
-        let exposed = displays.contains {
-            let part = $0.bounds.intersection(snapshot.rect)
-            return !part.isNull && part.width > 8 && part.height > 8
+    /// Park windows of one app. All of them leave the screen before any is
+    /// checked. Returns whether each one is hidden.
+    private nonisolated func hide(_ windows: [(entry: Tracked, expected: ParkedFrame)], displays: [Display])
+        -> [Bool]
+    {
+        let moved = windows.map { entry, expected in
+            if entry.resumeFrame == nil { entry.resumeFrame = entry.managedFrame }
+            entry.requested = nil
+            entry.adjusted = nil
+            entry.movedByRektile = true
+            // This move is measured below, so its own echo carries no news.
+            writes.begin(entry.element)
+            return entry.element.position(expected.parked.origin)
         }
-        if !moved || exposed {
-            marker.minimized = element.setFlag(kAXMinimizedAttribute, true)
-            if !marker.minimized {
-                entry.parked = marker
-                return false
+        return zip(windows, moved).map { window, moved in
+            let entry = window.entry
+            let element = entry.element
+            defer { writes.end(element) }
+            var marker = window.expected
+            let snapshot = element.snapshot() ?? entry.last
+            entry.last = snapshot
+            marker.parked = snapshot.rect
+            // Some apps or screen configurations clamp off-screen positions.
+            // Minimize only that window, and remember that we own the change.
+            let exposed = displays.contains {
+                let part = $0.bounds.intersection(snapshot.rect)
+                return !part.isNull && part.width > 8 && part.height > 8
             }
-            entry.last = WindowSnapshot(rect: snapshot.rect, minimized: true, fullscreen: false)
+            if !moved || exposed {
+                marker.minimized = element.setFlag(kAXMinimizedAttribute, true)
+                if !marker.minimized {
+                    entry.parked = marker
+                    return false
+                }
+                entry.last = WindowSnapshot(rect: snapshot.rect, minimized: true, fullscreen: false)
+            }
+            entry.parked = marker
+            return true
         }
-        entry.parked = marker
-        return true
     }
 
-    private func show(_ entry: Tracked, at frame: CGRect, visible: CGRect?, tiled: Bool) -> Bool {
+    /// A request that an app received but whose result nobody has read yet.
+    private enum Request {
+        case tile(CGRect)
+        case frame(accepted: Bool)
+    }
+
+    private enum Answer {
+        case settled(Bool)
+        case asked(Request)
+    }
+
+    private nonisolated func ask(_ entry: Tracked, for frame: CGRect, visible: CGRect?, tiled: Bool) -> Answer {
         let element = entry.element
         if entry.parked?.minimized == true {
             if element.flag(kAXMinimizedAttribute) && !element.setFlag(kAXMinimizedAttribute, false) {
-                return false
+                return .settled(false)
             }
             if let actual = element.snapshot() { entry.last = actual }
         }
@@ -465,72 +487,121 @@ actor WindowServer {
             adjusted.approximatelyEquals(current)
         {
             entry.resumeFrame = nil
-            return true
+            return .settled(true)
         }
-        if !current.approximatelyEquals(frame) {
-            // Some apps accept a frame and undo it a moment later. Accept
-            // what such an app insists on instead of asking forever.
-            let again = entry.parked == nil && entry.requested == frame
-            entry.bounces = again && .now - entry.requestedAt < .seconds(1) ? entry.bounces + 1 : 0
-            entry.requestedAt = .now
-            let resized = !current.offsetBy(dx: frame.minX - current.minX, dy: frame.minY - current.minY)
-                .approximatelyEquals(frame)
-            if entry.bounces > (resized ? 3 : 8) {
-                entry.adjusted = current
-                entry.resumeFrame = nil
-                return true
-            }
-            writes.set(element)
-            defer { writes.set(nil) }
-            entry.movedByRektile = true
-            var measured: WindowSnapshot?
-            var placed = false
-            if tiled, entry.parked == nil, let visible, visible.contains(current), visible.contains(frame),
-                (current.width - frame.width) * (current.height - frame.height) < 0
-            {
-                measured = element.reshapeTile(frame, from: current, in: visible)
-                placed = measured != nil
-            } else if entry.floats {
-                // A dialog of a fixed size keeps it, even if it is too large.
-                if element.settable(kAXSizeAttribute) == true {
-                    placed = element.place(frame, from: current, visible: visible)
-                } else {
-                    placed = element.position(frame.origin)
-                }
-                measured = element.snapshot()
-                if let measured, !measured.minimized, !measured.fullscreen { placed = true }
-            } else {
-                placed = element.place(frame, from: current, visible: visible)
-            }
-            measured = measured ?? element.snapshot()
-            // macOS can limit a window to the height of the display that it
-            // is leaving. Once it has arrived, the full size fits.
-            if tiled, let visible, !visible.contains(current), let short = measured?.rect,
-                visible.contains(short.origin),
-                frame.width - short.width > 24 || frame.height - short.height > 24
-            {
-                placed = element.place(frame, from: short, visible: visible)
-                measured = element.snapshot()
-            }
-            // A busy app can apply a request after its reply timed out. Trust
-            // the measured frame, and record it even if the request failed.
-            let arrived =
-                measured.map {
-                    !$0.minimized && !$0.fullscreen && $0.rect.approximatelyEquals(frame)
-                } ?? false
-            guard placed || arrived else {
-                entry.last = measured ?? entry.last
-                return false
-            }
-            let result = measured ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)
-            entry.last = result
-            if entry.parked != nil, let visible, !visible.intersects(result.rect) { return false }
-            entry.requested = frame
-            entry.adjusted = result.rect
+        if current.approximatelyEquals(frame) {
+            entry.parked = nil
+            entry.resumeFrame = nil
+            return .settled(true)
         }
+        // Some apps accept a frame and undo it a moment later. Accept
+        // what such an app insists on instead of asking forever.
+        let again = entry.parked == nil && entry.requested == frame
+        entry.bounces = again && .now - entry.requestedAt < .seconds(1) ? entry.bounces + 1 : 0
+        entry.requestedAt = .now
+        let resized = !current.offsetBy(dx: frame.minX - current.minX, dy: frame.minY - current.minY)
+            .approximatelyEquals(frame)
+        if entry.bounces > (resized ? 3 : 8) {
+            entry.adjusted = current
+            entry.resumeFrame = nil
+            return .settled(true)
+        }
+        writes.begin(element)
+        entry.movedByRektile = true
+        if tiled, entry.parked == nil, let visible, visible.contains(current), visible.contains(frame),
+            (current.width - frame.width) * (current.height - frame.height) < 0
+        {
+            element.requestTile(frame, from: current, in: visible)
+            return .asked(.tile(visible))
+        }
+        // A dialog of a fixed size keeps it, even if it is too large.
+        if entry.floats && element.settable(kAXSizeAttribute) != true {
+            return .asked(.frame(accepted: element.position(frame.origin)))
+        }
+        return .asked(.frame(accepted: element.place(frame, from: current, visible: visible)))
+    }
+
+    /// Check what became of a request, and correct it if necessary.
+    private nonisolated func settle(
+        _ entry: Tracked, _ request: Request, for frame: CGRect, visible: CGRect?, tiled: Bool
+    ) -> Bool {
+        let element = entry.element
+        defer { writes.end(element) }
+        var measured = element.snapshot()
+        var placed: Bool
+        switch request {
+        case .tile(let area):
+            let tile = element.settleTile(frame, at: measured, in: area)
+            placed = tile != nil
+            measured = tile ?? element.snapshot()
+        case .frame(let accepted):
+            placed = accepted || (entry.floats && measured.map { !$0.minimized && !$0.fullscreen } ?? false)
+        }
+        // macOS can limit a window to the height of the display that it
+        // is leaving. Once it has arrived, the full size fits.
+        if tiled, let visible, !visible.contains(entry.last.rect), let short = measured?.rect,
+            visible.contains(short.origin),
+            frame.width - short.width > 24 || frame.height - short.height > 24
+        {
+            placed = element.place(frame, from: short, visible: visible)
+            measured = element.snapshot()
+        }
+        // A busy app can apply a request after its reply timed out. Trust
+        // the measured frame, and record it even if the request failed.
+        let arrived =
+            measured.map {
+                !$0.minimized && !$0.fullscreen && $0.rect.approximatelyEquals(frame)
+            } ?? false
+        guard placed || arrived else {
+            entry.last = measured ?? entry.last
+            return false
+        }
+        let result = measured ?? WindowSnapshot(rect: frame, minimized: false, fullscreen: false)
+        entry.last = result
+        if entry.parked != nil, let visible, !visible.intersects(result.rect) { return false }
+        entry.requested = frame
+        entry.adjusted = result.rect
         entry.parked = nil
         entry.resumeFrame = nil
         return true
+    }
+
+    /// Apps answer independently, so each gets a thread of its own and a
+    /// slow one delays only its own windows. An entry is never shared: the
+    /// windows of one app stay together and in order.
+    private nonisolated func perApp<Item, Result>(
+        _ items: [Item], _ entry: (Item) -> Tracked, _ body: @escaping ([Item]) -> Result
+    ) -> [Result] {
+        var groups: [[Item]] = []
+        var positions: [pid_t: Int] = [:]
+        for item in items {
+            let pid = entry(item).owner.pid
+            if let position = positions[pid] {
+                groups[position].append(item)
+            } else {
+                positions[pid] = groups.count
+                groups.append([item])
+            }
+        }
+        guard groups.count > 1 else { return groups.map(body) }
+        var results = [Result?](repeating: nil, count: groups.count)
+        results.withUnsafeMutableBufferPointer { results in
+            let work = Work(groups: groups, results: results, body: body)
+            DispatchQueue.concurrentPerform(iterations: groups.count) { work.run($0) }
+        }
+        return results.compactMap { $0 }
+    }
+
+    /// Each thread reads its own group and writes its own result, and the
+    /// actor waits for all of them.
+    private struct Work<Item, Result>: @unchecked Sendable {
+        let groups: [[Item]]
+        let results: UnsafeMutableBufferPointer<Result?>
+        let body: ([Item]) -> Result
+
+        func run(_ index: Int) {
+            autoreleasepool { results[index] = body(groups[index]) }
+        }
     }
 
     struct Report: Sendable {
@@ -542,15 +613,41 @@ actor WindowServer {
         var limitsChanged = false
     }
 
-    private func place(_ tile: Tile, _ entry: Tracked, screens: [WorkArea], report: inout Report) {
-        let usable = screens.first(where: { $0.page == tile.page })?.area.rect
-        if !show(entry, at: tile.frame.rect, visible: usable, tiled: !tile.floating) {
-            report.refused.insert(entry.owner.name)
-        } else if (!tile.floating || tile.snap.page != 0)
-            && entry.learnLimits(requested: tile.frame.rect, actual: entry.last.rect)
-        {
-            report.limitsChanged = true
+    private func place(_ windows: [(tile: Tile, entry: Tracked)], screens: [WorkArea], report: inout Report) {
+        let areas = Dictionary(screens.map { ($0.page, $0.area.rect) }, uniquingKeysWith: { first, _ in first })
+        let parts = perApp(windows, \.entry) { self.placeApp($0, areas: areas) }
+        for part in parts {
+            report.refused.formUnion(part.refused)
+            report.limitsChanged = report.limitsChanged || part.limitsChanged
         }
+    }
+
+    /// Send every request before reading any result. The last window arrives
+    /// sooner, because it no longer waits for the others to be checked.
+    private nonisolated func placeApp(_ windows: [(tile: Tile, entry: Tracked)], areas: [UInt64: CGRect])
+        -> Report
+    {
+        var report = Report()
+        let answers = windows.map { tile, entry in
+            ask(entry, for: tile.frame.rect, visible: areas[tile.page], tiled: !tile.floating)
+        }
+        for ((tile, entry), answer) in zip(windows, answers) {
+            let frame = tile.frame.rect
+            let shown =
+                switch answer {
+                case .settled(let shown): shown
+                case .asked(let request):
+                    settle(entry, request, for: frame, visible: areas[tile.page], tiled: !tile.floating)
+                }
+            if !shown {
+                report.refused.insert(entry.owner.name)
+            } else if (!tile.floating || tile.snap.page != 0)
+                && entry.learnLimits(requested: frame, actual: entry.last.rect)
+            {
+                report.limitsChanged = true
+            }
+        }
+        return report
     }
 
     /// A repair follows a scan, so it leaves out apps that just failed to
@@ -561,20 +658,17 @@ actor WindowServer {
         var report = Report()
         guard !Task.isCancelled, !displays.isEmpty else { return report }
         let visible = model.visiblePages
-        var hiding: [(Tracked, ParkedFrame)] = []
-        var arranging: [(Int, Tracked)] = []
-        var resumed = false
+        var hiding: [(entry: Tracked, expected: ParkedFrame)] = []
+        var returning: [(tile: Tile, entry: Tracked)] = []
+        var arranging: [(tile: Tile, entry: Tracked)] = []
         var reconcile = false
-        for (index, tile) in model.tiles.enumerated() where !tile.sleeping {
+        for tile in model.tiles where !tile.sleeping {
             guard let entry = entries[tile.id], !(repair && entry.stalled) else { continue }
             if visible.contains(tile.page) && !tile.state.concealed {
                 if entry.parked != nil {
-                    // Unpark before hiding the outgoing page. The previous
-                    // journal stays on disk while old markers are in use.
-                    place(tile, entry, screens: model.screens, report: &report)
-                    if entry.parked == nil { resumed = true }
+                    returning.append((tile, entry))
                 } else {
-                    arranging.append((index, entry))
+                    arranging.append((tile, entry))
                 }
                 continue
             }
@@ -591,31 +685,34 @@ actor WindowServer {
             }
             hiding.append((entry, entry.record(at: corner)))
         }
+        // Unpark before hiding the outgoing page. The previous journal stays
+        // on disk while old markers are in use.
+        place(returning, screens: model.screens, report: &report)
+        let resumed = returning.contains { $0.entry.parked == nil }
         if !hiding.isEmpty {
             do {
                 let prior = entries.values.compactMap(\.parked)
                 // One atomic commit covers the remaining parked windows
                 // and every upcoming move, including a change of display.
-                try journal.save(pendingRecovery + prior + hiding.map { $0.1 })
+                try journal.save(pendingRecovery + prior + hiding.map(\.expected))
                 report.journalWrites += 1
             } catch {
                 report.recoveryError = true
                 return report
             }
         }
-        for (entry, expected) in hiding {
-            if !hide(entry, at: expected, displays: displays) { report.refused.insert(entry.owner.name) }
-            if entry.parked != expected { reconcile = true }
+        let refused = perApp(hiding, \.entry) { group in
+            zip(group, self.hide(group, displays: displays)).filter { !$0.1 }.map { $0.0.entry.owner.name }
         }
+        report.refused.formUnion(refused.joined())
+        if hiding.contains(where: { $0.entry.parked != $0.expected }) { reconcile = true }
         if reconcile || (resumed && hiding.isEmpty) {
             do {
                 try persist()
                 report.journalWrites += 1
             } catch { report.recoveryError = true }
         }
-        for (index, entry) in arranging {
-            place(model.tiles[index], entry, screens: model.screens, report: &report)
-        }
+        place(arranging, screens: model.screens, report: &report)
         if focus, let entry = entries[model.selected], entry.parked == nil {
             report.focusPID = entry.owner.pid
             if !entry.element.raise() { report.refused.insert(entry.owner.name) }

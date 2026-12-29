@@ -206,9 +206,9 @@ extension AXUIElement {
     }
 
     /// Reshaping a tile on one display often grows one axis and shrinks
-    /// the other. Try the final origin and size directly. If the app
-    /// clamps either, retry from the measured frame with staged placement.
-    func reshapeTile(_ target: CGRect, from current: CGRect, in area: CGRect) -> WindowSnapshot? {
+    /// the other. Ask for the final origin and size directly, and leave it
+    /// to `settleTile` to check them.
+    func requestTile(_ target: CGRect, from current: CGRect, in area: CGRect) {
         // Moving a full-height window down first can pin it against the
         // Dock. Shrink its height first, or move up before growth.
         let shrinkAtDock = target.height < current.height && target.maxY >= area.maxY - 1
@@ -221,7 +221,12 @@ extension AXUIElement {
         } else if current.origin == target.origin || position(target.origin) {
             resize(target.size)
         }
-        guard let actual = snapshot(), !actual.minimized, !actual.fullscreen else { return nil }
+    }
+
+    /// If the app clamped the origin or the size, retry from the measured
+    /// frame with staged placement. Returns nil if the window isn't usable.
+    func settleTile(_ target: CGRect, at actual: WindowSnapshot?, in area: CGRect) -> WindowSnapshot? {
+        guard let actual, !actual.minimized, !actual.fullscreen else { return nil }
         if actual.rect.approximatelyEquals(target) { return actual }
         guard place(target, from: actual.rect, visible: area) else { return nil }
         return snapshot()
