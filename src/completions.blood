@@ -44,7 +44,7 @@ priv fn candidates(before: [str]) -> Candidates {
         "focus-monitor" | "move-node-to-monitor" | "move-workspace-to-monitor" => .Words(words_of("left right up down next prev main"))
         "list-windows" | "list-workspaces" => .Words(words_of("--all --focused --json --count --format"))
         "list-apps" | "list-monitors" => .Words(words_of("--json --count --format"))
-        "subscribe" => .Words(words_of("--all --no-send-initial"))
+        "subscribe" => .Words(words_of("--all --no-send-initial focus-changed focused-workspace-changed focused-monitor-changed layout-changed mode-changed window-detected window-moved window-closed binding-triggered"))
         "reload-config" => .Words(words_of("--dry-run"))
         "preview" => .Words(words_of("tall wide center columns rows grid split accordion"))
         "completions" => .Words(words_of("zsh bash fish"))

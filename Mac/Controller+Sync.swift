@@ -695,7 +695,7 @@ extension Controller {
             data["bindings"] = currentShortcuts.filter { $0.keys != "off" }.count
             data["snapEdges"] = input.snapEdges
             data["skippedSnapKeys"] = snapLayer.skipped
-            data["layout"] = engine.workspace.scrolling ? "scrolling" : engine.arrangement.name
+            data["layout"] = engine.layoutName
             data["effectiveLayout"] = engine.effective.name
             data["focused"] = engine.selected
             data["displays"] = engine.screens.map {

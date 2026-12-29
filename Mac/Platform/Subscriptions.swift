@@ -16,7 +16,9 @@ final class Subscriptions {
         var window: UInt64
         var monitor: Int
         var mode: String
-        var windows: Set<UInt64>
+        var layout: String
+        /// The workspace of every window.
+        var windows: [UInt64: String]
         @MainActor init(_ controller: Controller) {
             let engine = controller.engine
             page = controller.workspaceKey
@@ -24,13 +26,15 @@ final class Subscriptions {
             window = engine.selected
             monitor = (engine.screens.firstIndex { $0.page == engine.page } ?? 0) + 1
             mode = controller.bindingMode
-            windows = Set(engine.tiles.map(\.id))
+            layout = engine.layoutName
+            windows = Dictionary(
+                engine.tiles.map { ($0.id, engine.key($0.page)) }, uniquingKeysWith: { first, _ in first })
         }
     }
 
     static let events: Set<String> = [
         "focus-changed", "focused-monitor-changed", "focused-workspace-changed", "mode-changed",
-        "window-detected", "binding-triggered",
+        "window-detected", "window-moved", "window-closed", "layout-changed", "binding-triggered",
     ]
     private var clients: [Int32: Client] = [:]
     private var previous: State?
@@ -81,6 +85,9 @@ final class Subscriptions {
     }
 
     private func report(_ state: State, old: State?, only: Int32? = nil) {
+        for (id, page) in (old?.windows ?? [:]).sorted(by: { $0.key < $1.key }) where state.windows[id] == nil {
+            emit("window-closed", ["windowId": id, "workspace": page], only: only)
+        }
         if old?.monitor != state.monitor {
             emit("focused-monitor-changed", ["workspace": state.page, "monitorId": state.monitor], only: only)
         }
@@ -93,21 +100,25 @@ final class Subscriptions {
         if old?.window != state.window || old?.page != state.page {
             emit("focus-changed", ["workspace": state.page, "windowId": state.window], only: only)
         }
-        if let old, let controller {
-            for id in state.windows.subtracting(old.windows).sorted() {
-                guard let app = controller.labels[id],
-                    let tile = controller.engine.tiles.first(where: { $0.id == id })
-                else { continue }
+        if old?.layout != state.layout || old?.page != state.page {
+            emit("layout-changed", ["workspace": state.page, "layout": state.layout], only: only)
+        }
+        guard let old, let controller else { return }
+        for (id, page) in state.windows.sorted(by: { $0.key < $1.key }) where old.windows[id] != page {
+            if let before = old.windows[id] {
+                emit(
+                    "window-moved", ["windowId": id, "workspace": page, "prevWorkspace": before], only: only)
+            } else if let app = controller.labels[id] {
                 emit(
                     "window-detected",
                     [
-                        "windowId": id, "workspace": controller.engine.key(tile.page),
-                        "appBundleId": app.bundleID, "appName": app.name,
+                        "windowId": id, "workspace": page, "appBundleId": app.bundleID, "appName": app.name,
                     ], only: only)
             }
         }
     }
 
+    /// Nothing here contains a window title.
     private func emit(_ name: String, _ fields: [String: Any], only: Int32? = nil) {
         var object = fields
         object["_event"] = name

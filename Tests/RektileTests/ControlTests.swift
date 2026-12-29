@@ -85,6 +85,9 @@ private func runCLI(_ command: [String], socket: String) async throws -> (Int32,
     let count = try await runCLI(["config", "--get", "mode.main.binding", "--keys"], socket: socket)
     #expect(count.1.split(whereSeparator: \.isNewline).count == 77)
 
+    let known = try await runCLI(["complete", "subscribe"], socket: socket)
+    #expect(Subscriptions.events.isSubset(of: Set(known.1.split(separator: "\n").map(String.init))))
+
     let client = Process()
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent()
@@ -102,6 +105,16 @@ private func runCLI(_ command: [String], socket: String) async throws -> (Int32,
     try #require(events.count == 1)
     let sent = try await runCLI(["trigger-binding", "--mode", "main", "alt-a"], socket: socket)
     #expect(sent.0 == 0 && manager.workspaceKey == "A")
+    try manager.dispatch("workspace 1", activate: false)
+    try manager.dispatch("layout rows", activate: false)
+    try manager.dispatch("place 2 A", activate: false)
+    let left = manager.engine.tiles.filter { $0.id != 3 }.map { tile in
+        ObservedWindow(
+            id: tile.id, frame: tile.frame, route: 0, app: tile.app, floating: tile.floating,
+            sleeping: tile.sleeping, min_width: 0, min_height: 0)
+    }
+    try manager.engine.observe(left, areas: manager.displays.map(\.workArea), active: manager.engine.selected)
+    events.refresh()
     try await Task.sleep(for: .milliseconds(80))
     server.stop()
     for _ in 0..<100 {
@@ -113,5 +126,9 @@ private func runCLI(_ command: [String], socket: String) async throws -> (Int32,
     #expect(lines.contains("focused-workspace-changed"))
     #expect(lines.contains("binding-triggered"))
     #expect(lines.contains("\"workspace\":\"A\""))
+    #expect(lines.contains(#"{"_event":"layout-changed","layout":"rows","workspace":"1"}"#))
+    #expect(
+        lines.contains(#"{"_event":"window-moved","prevWorkspace":"1","windowId":2,"workspace":"A"}"#))
+    #expect(lines.contains(#"{"_event":"window-closed","windowId":3,"workspace":"1"}"#))
     #expect(events.count == 0)
 }

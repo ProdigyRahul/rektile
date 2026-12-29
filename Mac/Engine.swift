@@ -242,6 +242,8 @@ struct Engine {
     var selected: UInt64 { workspace.focused }
     var arrangement: Arrangement { arrangement(for: page) }
     var effective: Arrangement { Arrangement(rawValue: workspace.effective) ?? arrangement }
+    /// As scripts know it.
+    var layoutName: String { workspace.scrolling ? "scrolling" : arrangement.name }
     func arrangement(for page: UInt64) -> Arrangement {
         guard page > 0 && page <= desks.count else { return .tall }
         let layout = desks[Int(page) - 1].layout

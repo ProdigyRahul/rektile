@@ -149,6 +149,24 @@ rt="$HOME/Applications/Rektile.app/Contents/Helpers/rektile"
 "$rt" list-windows --all --format '%{app-name} %{workspace}'
 ```
 
+`rektile subscribe` prints a line of JSON for every change, which suits menu bar tools and scripts. Name the events you want or pass `--all`. It starts with the current state, unless you add `--no-send-initial`. The fields never include a window title.
+
+| Event | Fields |
+| --- | --- |
+| `focus-changed` | `windowId`, `workspace` |
+| `focused-workspace-changed` | `workspace`, `prevWorkspace` |
+| `focused-monitor-changed` | `monitorId`, `workspace` |
+| `layout-changed` | `layout`, `workspace` |
+| `mode-changed` | `mode` |
+| `window-detected` | `windowId`, `workspace`, `appBundleId`, `appName` |
+| `window-moved` | `windowId`, `workspace`, `prevWorkspace` |
+| `window-closed` | `windowId`, `workspace` |
+| `binding-triggered` | `mode`, `binding` |
+
+```sh
+rektile subscribe focused-workspace-changed layout-changed
+```
+
 With `rektile` on your `PATH`, the Tab key completes commands, snap actions, workspace names and saved layouts. Add one line to the settings of your shell:
 
 ```sh
