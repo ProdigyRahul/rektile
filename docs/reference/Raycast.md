@@ -65,7 +65,7 @@ rektile window-plan 'Writing desk'
 rektile undo
 ```
 
-Enable links from **Snapping → Options** if another app should be able to request window placement. A link may reference an existing layout by name or use explicit dimensions. Links never run the CLI. The Debug build uses the scheme `rektile-debug`.
+Turn on **Let links place windows** under **Snapping → Options** if another app should be able to request window placement. A link may reference an existing layout by name or use explicit dimensions. Links never run the CLI. The Debug build uses the scheme `rektile-debug`.
 
 ```text
 rektile://window?action=left-half

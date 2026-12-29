@@ -30,14 +30,16 @@
             editor.isReleasedWhenClosed = false
             editor.orderFront(nil)
             try render("layout-editor", width: 610, height: 510, panel: editor)
-            let options = NSHostingView(
-                rootView: SnapOptionsView(controller: controller, draft: controller.input.snapping))
-            editor.contentView = options
-            editor.setContentSize(options.fittingSize)
-            try render(
-                "snapping-options", width: Int(options.fittingSize.width),
-                height: Int(options.fittingSize.height), panel: editor)
-            editor.close()
+            func renderOptions(_ name: String, dark: Bool = false) throws {
+                let options = NSHostingView(
+                    rootView: SnapOptionsView(controller: controller, draft: controller.input.snapping))
+                editor.contentView = options
+                editor.setContentSize(options.fittingSize)
+                try render(
+                    name, dark: dark, width: Int(options.fittingSize.width),
+                    height: Int(options.fittingSize.height), panel: editor)
+            }
+            try renderOptions("snapping-options")
             try render("workspace-dark", dark: true)
             let panel = QuickPanel(controller: controller)
             panel.alphaValue = 0
@@ -244,6 +246,8 @@
             try controller.selectProfile(.rectangle)
             controller.perform("snap tile-all")
             try render("rectangle", width: 1024, height: 576)
+            try renderOptions("snapping-options-dark", dark: true)
+            editor.close()
             while controller.engine.visibleTiles.count < 6 { controller.changePreviewCount(1) }
             controller.perform("snap left-half")
             for dark in [false, true] {

@@ -11,6 +11,7 @@
 **Better**
 
 - With Rektile's own shortcuts, focusing left, right, up or down goes on to the display that lies there, or to the next area of a split display, once there is no window left on this one.
+- The options for snapping are sorted into groups and look like the other settings.
 - The marked place for a dragged window has the color of the rest of the app.
 
 **Fixed**
