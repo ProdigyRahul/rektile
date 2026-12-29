@@ -163,7 +163,7 @@ struct DesktopSource {
     var registersGlobalKeys = false
     var focusEmptyWorkspace: () -> Void = {}
     var displays: () -> [Display] = { Display.connected() }
-    var applications: () -> [ApplicationInfo] = { ApplicationInfo.running() }
+    var applications: @MainActor () async -> [ApplicationInfo] = { ApplicationInfo.running() }
     var frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     /// Whether the app stopped being in front because it quit or was hidden.
     var departed: (pid_t) -> Bool = { pid in

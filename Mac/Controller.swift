@@ -74,8 +74,15 @@ final class Controller {
     @ObservationIgnored let indicator = WorkspaceIndicator()
     @ObservationIgnored let persistent: Bool
     @ObservationIgnored var preview = PreviewDesktop(populated: false)
+    /// The latest scan. It waits for its deadline, then for the one before it.
     @ObservationIgnored var refreshTask: Task<Void, Never>?
-    @ObservationIgnored var frameScanPending = false
+    @ObservationIgnored var scanDeadline: ContinuousClock.Instant?
+    /// The scan that is reading windows. Events must not cancel it, or a
+    /// steady stream of them would keep every scan from finishing.
+    @ObservationIgnored var scanTask: Task<Void, Never>?
+    /// What the next scan has to look at, and what the running one took over.
+    @ObservationIgnored var request = ScanRequest.everything
+    @ObservationIgnored var reading: ScanRequest?
     @ObservationIgnored var permissionTask: Task<Void, Never>?
     @ObservationIgnored var writeTask: Task<Void, Never>?
     @ObservationIgnored var placingFocus = false
@@ -93,6 +100,8 @@ final class Controller {
     /// them only once, so keep them for the next one.
     @ObservationIgnored var returnedHomes: [UInt64: CGRect] = [:]
     @ObservationIgnored var draggedFrom: (window: UInt64, frame: CGRect)?
+    /// Scans in a row that newer events have made out of date.
+    @ObservationIgnored var outdatedScans = 0
     @ObservationIgnored var lostDisplayScans = 0
     @ObservationIgnored var changedSpace = false
     @ObservationIgnored var messageTask: Task<Void, Never>?
@@ -103,17 +112,12 @@ final class Controller {
     @ObservationIgnored var pointerTask: Task<Void, Never>?
     @ObservationIgnored var shortcutDepth = 0
     @ObservationIgnored var revision: UInt64 = 0
-    @ObservationIgnored var activatedPID: pid_t?
     /// The app in front, and the one that was in front before it.
     @ObservationIgnored var frontPID: pid_t?
     @ObservationIgnored var previousPID: pid_t?
     @ObservationIgnored var returnedFocus: UInt64 = 0
     /// The selected window, once macOS has reported it as focused.
     @ObservationIgnored var confirmedFocus: UInt64 = 0
-    @ObservationIgnored var wantsFocus = false
-    @ObservationIgnored var refreshInventory = true
-    @ObservationIgnored var refreshApplications = true
-    @ObservationIgnored var refreshWindows = true
     @ObservationIgnored var checkedRefusal = false
     @ObservationIgnored var repairTicks = 0
     @ObservationIgnored var unlistedPID: pid_t?
@@ -489,11 +493,8 @@ final class Controller {
         bindingMode = "main"
         conflicts = []
         secureInput = nil
-        wantsFocus = false
-        activatedPID = nil
-        refreshInventory = true
-        refreshApplications = true
-        refreshWindows = true
+        request = .everything
+        reading = nil
         checkedRefusal = false
         unlistedPID = nil
         knownApps = []
@@ -504,9 +505,10 @@ final class Controller {
         installedApps = []
         permissionTask?.cancel()
         refreshTask?.cancel()
+        scanTask?.cancel()
+        scanDeadline = nil
         memoryTask?.cancel()
         memoryTask = nil
-        frameScanPending = false
         writeTask?.cancel()
         placingFocus = false
         cancelPendingShortcuts()

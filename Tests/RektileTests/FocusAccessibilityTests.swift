@@ -61,7 +61,7 @@ extension AccessibilityTests {
             }
         }
         await scan(.structure, immediately: true)
-        #expect(!app.refreshWindows)
+        #expect(!app.request.windows)
         let selected = app.engine.selected
         let tile = try #require(app.engine.selectedTile?.frame.rect)
         let element = try #require(windows.first { $0.snapshot()?.rect.approximatelyEquals(tile) == true })
@@ -78,7 +78,7 @@ extension AccessibilityTests {
         try displace()
         for reason in [DesktopEvents.Reason.focus, .activation(pid)] {
             await scan(reason)
-            #expect(!app.wantsFocus && app.activatedPID == nil)
+            #expect(!app.request.focus && app.request.activated == nil)
             #expect(element.snapshot()?.rect.origin == displaced.origin)
         }
         // A frame event is not lost when a focus event replaces its scan.

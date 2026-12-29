@@ -370,7 +370,7 @@ extension AccessibilityTests {
         for _ in 0..<12 { controller.scheduleScan(.frame) }
         #expect(controller.refreshTask == pending && !pending.isCancelled)
         await controller.refreshTask?.value
-        #expect(!controller.frameScanPending)
+        #expect(controller.scanDeadline == nil)
         await controller.writeTask?.value
         #expect(screenReads == counts.0 && appReads == counts.1)
         controller.scheduleScan(.screens)

@@ -1,6 +1,36 @@
 import AppKit
 
+/// What has changed since the last scan. A scan takes this over, and gives it
+/// back if its result cannot be used.
+struct ScanRequest: Equatable {
+    /// Displays, and applications that have to be observed.
+    var desktop = false
+    var applications = false
+    var windows = false
+    var focus = false
+    var activated: pid_t?
+
+    static let everything = Self(desktop: true, applications: true, windows: true)
+
+    mutating func add(_ other: Self) {
+        desktop = desktop || other.desktop
+        applications = applications || other.applications
+        windows = windows || other.windows
+        focus = focus || other.focus
+        activated = activated ?? other.activated
+    }
+
+    mutating func dropFocus() { (focus, activated) = (false, nil) }
+}
+
 extension Controller {
+    private enum Outcome {
+        case done
+        /// Nothing was learned. The next event or repair asks again.
+        case postponed
+        case retry(DesktopEvents.Reason)
+    }
+
     func scheduleScan(_ reason: DesktopEvents.Reason, immediately: Bool = false) {
         guard isLive else { return }
         if reason == .periodic { refreshProfileIfNeeded() }
@@ -8,108 +38,118 @@ extension Controller {
         // which blocks the main thread for about 10 ms. Notifications cover
         // ordinary changes. Confirm once on the next repair, then every 32 s.
         if immediately || reason == .applications || reason == .screens {
-            refreshInventory = true
-            refreshApplications = true
+            request.desktop = true
+            request.applications = true
             repairTicks = 0
         } else if reason == .structure {
-            refreshInventory = true
+            request.desktop = true
         } else if reason == .periodic {
-            refreshInventory = true
+            request.desktop = true
             repairTicks += 1
-            if repairTicks == 1 || repairTicks.isMultiple(of: 8) { refreshApplications = true }
+            if repairTicks == 1 || repairTicks.isMultiple(of: 8) { request.applications = true }
         }
         if case .activation(let pid) = reason {
-            activatedPID = pid
+            request.activated = pid
             if frontPID != pid { (previousPID, frontPID) = (frontPID, pid) }
-            wantsFocus = true
+            request.focus = true
             if unlistedPID == pid { unlistedPID = nil }
         } else if reason == .focus {
-            wantsFocus = true
+            request.focus = true
         } else {
-            refreshWindows = true
+            request.windows = true
         }
         if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 {
             if let point = CGEvent(source: nil)?.location {
                 dragPath = (isDragging ? dragPath?.start ?? point : point, point)
             }
             isDragging = true
+            // Its placement would pull the window out of the user's hand.
+            scanTask?.cancel()
             edges.begin(self)
         }
-        if immediately { wantsFocus = true }
-        // One layout can generate dozens of AX move/resize events. Keep
-        // the first deadline instead of cancelling one task per notification.
-        if reason == .frame && !immediately && frameScanPending { return }
-        frameScanPending = reason == .frame && !immediately
-        let delay = immediately ? 0 : (reason == .screens ? 240 : wantsFocus ? 30 : 85)
-        refreshTask?.cancel()
-        refreshTask = Task { [weak self] in
-            if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
-            while !Task.isCancelled && NSEvent.pressedMouseButtons & 1 != 0 {
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-            guard !Task.isCancelled else { return }
-            self?.frameScanPending = false
-            await self?.scan()
+        if immediately { request.focus = true }
+        // One layout can generate dozens of AX events. A scan that is still
+        // waiting covers them all, and none of them can put it off.
+        let delay = immediately ? 0 : (reason == .screens ? 240 : request.focus ? 30 : 85)
+        let deadline = ContinuousClock.now + .milliseconds(delay)
+        if let scanDeadline, scanDeadline <= deadline, reason != .screens { return }
+        scanDeadline = deadline
+        if refreshTask != scanTask { refreshTask?.cancel() }
+        refreshTask = Task { [weak self, running = scanTask] in
+            if delay > 0 { try? await Task.sleep(until: deadline) }
+            await running?.value
+            await self?.startScan()
         }
     }
 
-    private func scan() async {
-        guard isLive else { return }
+    private func startScan() async {
+        repeat {
+            while !Task.isCancelled && NSEvent.pressedMouseButtons & 1 != 0 {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            // Only read focus once the last requested placement has settled.
+            // A delayed frame notification can arrive while the AX actor is
+            // busy, and a drag can begin.
+            if request.focus { await writeTask?.value }
+        } while !Task.isCancelled && NSEvent.pressedMouseButtons & 1 != 0
+        guard isLive, !Task.isCancelled else { return }
+        scanTask = refreshTask
+        scanDeadline = nil
+        let wanted = request
+        reading = wanted
+        request = ScanRequest()
+        let outcome = await scan(wanted)
+        if case .done = outcome { outdatedScans = 0 } else if let reading { request.add(reading) }
+        reading = nil
+        if case .retry(let reason) = outcome { scheduleScan(reason) }
+        scanTask = nil
+    }
+
+    private func scan(_ wanted: ScanRequest) async -> Outcome {
         guard permissionGranted else {
             pause()
             notify("Tiling paused. Allow Rektile again in \(access.pane.path).")
-            return
-        }
-        // Only read focus once the last requested placement has settled.
-        // A delayed frame notification can arrive while the AX actor is busy.
-        if wantsFocus {
-            await writeTask?.value
-            guard isLive, !Task.isCancelled else { return }
+            return .done
         }
         // Screen and application topology change on explicit notifications.
         // Coalescing a later frame event must not discard a pending refresh.
-        let full = refreshInventory || displays.isEmpty
+        let full = wanted.desktop || displays.isEmpty
         let screens = full ? desktop.displays() : displays
-        guard !screens.isEmpty else { return }
+        guard !screens.isEmpty else { return .postponed }
         // macOS moves the windows of a lost display right away, and AppKit
         // drops the display a moment later. Do not take that for a choice.
         if screens.count > 1, lostDisplayScans < 10, !screens.allSatisfy(desktop.isConnected) {
             lostDisplayScans += 1
-            scheduleScan(.screens)
-            return
+            return .retry(.screens)
         }
         lostDisplayScans = 0
         let frontmost = desktop.frontmost()
         // An accessory app such as a launcher is never listed. Look it up
         // once per activation, not again for each event while it is in front.
         let refreshApps =
-            refreshApplications || knownApps.isEmpty
+            wanted.applications || knownApps.isEmpty
             || (frontmost.map { pid in
                 pid != getpid() && pid != unlistedPID && !knownApps.contains(where: { $0.pid == pid })
             } ?? false)
         // Most focus events only echo a window that Rektile just raised.
         // Ask for that one window before reading every window again.
-        if !refreshWindows, !full, !refreshApps, fullscreen.isEmpty, let frontmost,
+        if !wanted.windows, !full, !refreshApps, fullscreen.isEmpty, let frontmost,
             !events.unobserved.contains(frontmost), !blockedApps.contains(where: { $0.pid == frontmost }),
-            activatedPID == nil || activatedPID == frontmost
+            wanted.activated == nil || wanted.activated == frontmost
         {
             let requested = revision
             let focused = await server.visibleFocus(in: frontmost)
-            guard isLive, !Task.isCancelled else { return }
-            guard requested == revision else {
-                scheduleScan(.structure)
-                return
-            }
+            guard isLive, !Task.isCancelled else { return .postponed }
+            guard requested == revision else { return .retry(.structure) }
             if let focused, focused == engine.selected {
                 confirmedFocus = focused
                 returnedFocus = 0
-                wantsFocus = false
-                activatedPID = nil
-                return
+                return .done
             }
         }
         let currentRevision = revision
-        let apps = refreshApps ? desktop.applications() : knownApps
+        let apps = refreshApps ? await desktop.applications() : knownApps
+        guard isLive, !Task.isCancelled else { return .postponed }
         let blocked = blockedProcesses(in: apps, renew: refreshApps)
         if refreshApps || full {
             let ignored = Set(config.rules.filter { $0.behavior == .ignore }.map(\.bundleID))
@@ -126,31 +166,42 @@ extension Controller {
         let result = await server.scan(
             apps: apps.map { blocked.contains($0.pid) ? $0.leftAlone : $0 }, frontmost: frontmost,
             rules: ownRules, displays: screens)
-        guard isLive, !Task.isCancelled else { return }
+        guard isLive else { return .postponed }
         returnedHomes.merge(result.returned) { $1 }
         if isDragging, draggedFrom == nil, let before = result.activeBefore {
             draggedFrom = (result.active, before)
         }
-        guard currentRevision == revision else {
-            scheduleScan(.structure)
-            return
+        guard !Task.isCancelled else { return .postponed }
+        guard currentRevision == revision else { return .retry(.structure) }
+        guard !result.unavailable else { return .postponed }
+        // A newer focus event can contradict what was read, and a window can
+        // still be on its way when the mouse button goes up. These events
+        // have asked for the next scan, but do not wait for ever for one
+        // that is up to date.
+        if outdatedScans < 2, request.focus || (isDragging && request.windows) {
+            outdatedScans += 1
+            return .postponed
         }
-        // Pending flags stay set for the first repair after unlocking.
-        guard !result.unavailable else { return }
+        // Arrange the windows then, and still leave the focus to that scan.
+        var wanted = wanted
+        if request.focus {
+            request.activated = request.activated ?? wanted.activated
+            wanted.dropFocus()
+        }
         do {
             let prior = engine
-            var activeID = (wantsFocus || isDragging) ? result.active : 0
+            var activeID = (wanted.focus || isDragging) ? result.active : 0
             // Switching apps can reveal a parked window. An ordinary AX
             // focus echo or a notification from a different PID cannot. Nor
             // can macOS picking the next app after one quit or was hidden.
-            if let pid = activatedPID, pid == frontmost, result.parkedFocus != 0,
+            if let pid = wanted.activated, pid == frontmost, result.parkedFocus != 0,
                 result.labels[result.parkedFocus]?.pid == pid, !(previousPID.map(desktop.departed) ?? false)
             {
                 activeID = result.parkedFocus
             }
             // Leaving a window that is still there for a hidden one of the
             // same app is a choice too, from its Window menu for example.
-            if activeID == 0, wantsFocus, result.parkedFocus != 0, frontmost == frontPID,
+            if activeID == 0, wanted.focus, result.parkedFocus != 0, frontmost == frontPID,
                 confirmedFocus != 0, confirmedFocus == prior.selected,
                 result.labels[confirmedFocus]?.pid == frontmost,
                 result.seen.contains(where: { $0.id == confirmedFocus && !$0.sleeping })
@@ -167,11 +218,9 @@ extension Controller {
             // Ask once, since an app may refuse to give up its focus, and
             // not while the notice about a newly chosen app is on its way.
             let strayFocus =
-                wantsFocus && result.parkedFocus != 0 && activeID != result.parkedFocus
+                wanted.focus && result.parkedFocus != 0 && activeID != result.parkedFocus
                 && returnedFocus != result.parkedFocus && frontmost == frontPID
             if strayFocus || result.parkedFocus == 0 { returnedFocus = result.parkedFocus }
-            wantsFocus = false
-            activatedPID = nil
             if full { engine.assign(screens, pins: aero?.pins ?? []) }
             let ordered = aero == nil ? screens : screens.sortedForTiling
             var observed = result.seen
@@ -193,14 +242,13 @@ extension Controller {
             try routeNewWindows(&observed, labels: result.labels, areas: areas, screens: screens)
             engine.policy.float_new = config.floatNewWindows
             try engine.observe(observed, areas: areas, active: activeID)
-            confirmedFocus = result.active == engine.selected ? result.active : 0
+            if !request.focus { confirmedFocus = result.active == engine.selected ? result.active : 0 }
             if labels != result.labels { labels = result.labels }
             if nativeFocus != result.nativeFocus { nativeFocus = result.nativeFocus }
             if fullscreen != result.fullscreen { fullscreen = result.fullscreen }
             if refreshApps {
                 knownApps = apps
                 launches = Dictionary(apps.map { ($0.pid, $0.launched) }, uniquingKeysWith: { $1 })
-                refreshApplications = false
                 unlistedPID = frontmost.flatMap { pid in
                     pid == getpid() || apps.contains { $0.pid == pid } ? nil : pid
                 }
@@ -208,8 +256,6 @@ extension Controller {
                 if unlistedPID != nil { repairTicks = 0 }
             }
             if full { displays = screens }
-            refreshInventory = false
-            refreshWindows = false
             history.invalidateIfNeeded(prior, engine)
             if isDragging {
                 isDragging = false
@@ -231,12 +277,18 @@ extension Controller {
             }
             if !prior.screens.isEmpty { followMonitor(from: prior.currentScreen?.id) }
             let refocus =
-                strayFocus || returnedHidden || engine.page != prior.page
-                || (engine.effective == .accordion && prior.selected != engine.selected)
+                !request.focus
+                && (strayFocus || returnedHidden || engine.page != prior.page
+                    || (engine.effective == .accordion && prior.selected != engine.selected))
             apply(focus: refocus, repair: true)
             if !engine.arranges(like: prior) { rememberSoon() }
             onChange?()
-        } catch { notify(error.localizedDescription) }
+            return .done
+        } catch {
+            notify(error.localizedDescription)
+            reading?.dropFocus()
+            return .postponed
+        }
     }
 
     static func dragged(from original: CGRect, to frame: CGRect) -> Bool {
@@ -331,8 +383,8 @@ extension Controller {
         placingFocus = focus
         if focus {
             // A new explicit selection supersedes pending observer events.
-            wantsFocus = false
-            activatedPID = nil
+            request.dropFocus()
+            reading?.dropFocus()
         }
         writeTask?.cancel()
         let model = engine
@@ -372,7 +424,7 @@ extension Controller {
         // An activation received after this write was submitted is a
         // newer selection. Let its pending scan reveal the chosen window
         // instead of reactivating the app from the preceding placement.
-        if let activatedPID, desktop.frontmost() == activatedPID { return }
+        if let pid = request.activated ?? reading?.activated, desktop.frontmost() == pid { return }
         if let pid = report.focusPID, desktop.frontmost() != pid { desktop.activate(pid) }
         if let pid = report.parkedFocusPID, engine.selected == 0 && desktop.frontmost() == pid {
             desktop.focusEmptyWorkspace()

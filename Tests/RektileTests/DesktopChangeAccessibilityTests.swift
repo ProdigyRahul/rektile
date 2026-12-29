@@ -411,6 +411,10 @@ extension AccessibilityTests {
         let parked = try #require(
             session.windows.first { $0.snapshot().map { $0.rect.minX > session.bounds.maxX - 8 } == true })
         #expect(parked.raise())
+        // macOS reports the main and the focused window. The second event can
+        // arrive while the first one is being looked into.
+        for _ in 0..<2000 where app.reading == nil { try await Task.sleep(for: .microseconds(100)) }
+        app.scheduleScan(.focus)
         #expect(try await session.eventually { app.engine.page == 2 && app.engine.selected == moved })
         await app.writeTask?.value
         #expect(session.arranged())
