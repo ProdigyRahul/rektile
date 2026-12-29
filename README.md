@@ -9,7 +9,7 @@ Automatic layouts, named workspaces and Rectangle-style snapping in one small ap
 
 [![Verify](https://github.com/ProdigyRahul/rektile/actions/workflows/ci.yml/badge.svg)](https://github.com/ProdigyRahul/rektile/actions/workflows/ci.yml)
 [![Built with Blood 0.0.26](https://img.shields.io/badge/built%20with-Blood%200.0.26-dc1f3a)](https://blood-lang.org/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-e8472b)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-c8142c)](LICENSE)
 ![macOS 15 or later on Apple silicon](https://img.shields.io/badge/macOS-15%2B%20on%20Apple%20silicon-555)
 
 [Install](#install) · [Built in Blood](#built-in-blood) · [Guide](docs/Guide.md) · [Comparison](docs/Comparison.md) · [Changes](CHANGELOG.md)
@@ -125,6 +125,7 @@ Every shortcut can be changed. The [guide](docs/Guide.md) has the rest, includin
 ## Good to know
 
 - Rektile is young. Expect rough edges, and please report them.
+- The logo and branding are not final yet.
 - Some apps report their windows to macOS incompletely or enforce a minimum size, so a layout can need adjusting.
 - Workspaces are separate from macOS Spaces. Keep one Space per display.
 - Window positions belong to the running session. Settings, names, rules and saved layouts are kept.

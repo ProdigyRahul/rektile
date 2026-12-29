@@ -5,6 +5,7 @@
 - Build with Blood 0.0.26. That release refuses to open a project that asks for an older compiler, so `make setup` failed on a Mac with the current Blood.
 - Release the project under the MIT license, with a shorter README, a user guide, and contributing and security guidelines.
 - Compare features and performance with the current AeroSpace 0.23.0-Beta and Rectangle 2.0.7.
+- Change the accent, app icon and sample wallpaper from orange to blood red.
 
 ## 0.4.12 · 29 December 2026
 

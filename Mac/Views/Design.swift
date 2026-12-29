@@ -1,8 +1,8 @@
 import SwiftUI
 
 enum Ink {
-    static let accent = adaptive(0xCA3D24, 0xFF785D)
-    static let mark = adaptive(0xE6472A, 0xFF6949)
+    static let accent = adaptive(0xB01024, 0xFF5461)
+    static let mark = adaptive(0xC8142C, 0xF03A4C)
     static let surface = adaptive(0xFFFFFF, 0x1A1A1A)
     static let sidebar = adaptive(0xF5F5F4, 0x141414)
     static let text = adaptive(0x202020, 0xF4F4F4)
@@ -11,7 +11,7 @@ enum Ink {
     static let hover = adaptive(0xEFEFEE, 0x2B2B2B)
     static let selected = adaptive(0xE7E7E5, 0x333333)
     static let input = adaptive(0xF5F5F4, 0x262626)
-    static let selectedLayout = adaptive(0xFDEDE8, 0x472B24)
+    static let selectedLayout = adaptive(0xFBEAEB, 0x4C1A21)
     static let rule = adaptive(0xE8E8E7, 0x343434)
     static let canvas = adaptive(0xEBEBEA, 0x252525)
 

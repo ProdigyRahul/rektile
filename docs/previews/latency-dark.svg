@@ -10,7 +10,7 @@ text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-
 <text x="0" y="36" class="s">Milliseconds until every window is in place. Shorter is better.</text>
 <text x="0" y="70" class="h">Tile 2 windows</text>
 <text x="82" y="93" class="n b">Rektile</text>
-<path d="M92 82h110.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-110.0z" fill="#f0593e"/>
+<path d="M92 82h110.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-110.0z" fill="#f03a4c"/>
 <text x="214.0" y="93" class="v b">5.8 ms</text>
 <text x="82" y="113" class="n">AeroSpace</text>
 <path d="M92 102h153.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-153.0z" fill="#6e6e6e"/>
@@ -21,7 +21,7 @@ text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-
 <path d="M91.5 79V139" stroke="#474747"/>
 <text x="0" y="174" class="h">Tile 6 windows</text>
 <text x="82" y="197" class="n b">Rektile</text>
-<path d="M92 186h152.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-152.7z" fill="#f0593e"/>
+<path d="M92 186h152.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-152.7z" fill="#f03a4c"/>
 <text x="256.7" y="197" class="v b">8.0 ms</text>
 <text x="82" y="217" class="n">AeroSpace</text>
 <path d="M92 206h216.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-216.2z" fill="#6e6e6e"/>
@@ -32,7 +32,7 @@ text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-
 <path d="M91.5 183V243" stroke="#474747"/>
 <text x="0" y="278" class="h">Tile 12 windows</text>
 <text x="82" y="301" class="n b">Rektile</text>
-<path d="M92 290h401.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-401.3z" fill="#f0593e"/>
+<path d="M92 290h401.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-401.3z" fill="#f03a4c"/>
 <text x="505.3" y="301" class="v b">20.6 ms</text>
 <text x="82" y="321" class="n">AeroSpace</text>
 <path d="M92 310h428.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-428.4z" fill="#6e6e6e"/>
@@ -43,7 +43,7 @@ text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-
 <path d="M91.5 287V347" stroke="#474747"/>
 <text x="0" y="382" class="h">Snap one window</text>
 <text x="82" y="405" class="n b">Rektile</text>
-<path d="M92 394h31.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-31.6z" fill="#f0593e"/>
+<path d="M92 394h31.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-31.6z" fill="#f03a4c"/>
 <text x="135.6" y="405" class="v b">1.8 ms</text>
 <text x="82" y="425" class="n">Rectangle</text>
 <path d="M92 414h94.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-94.2z" fill="#6e6e6e"/>
@@ -51,7 +51,7 @@ text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-
 <path d="M91.5 391V431" stroke="#474747"/>
 <text x="0" y="466" class="h">Switch workspaces and move windows</text>
 <text x="82" y="489" class="n b">Rektile</text>
-<path d="M92 478h114.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-114.6z" fill="#f0593e"/>
+<path d="M92 478h114.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-114.6z" fill="#f03a4c"/>
 <text x="218.6" y="489" class="v b">6.0 ms</text>
 <text x="82" y="509" class="n">AeroSpace</text>
 <path d="M92 498h205.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-205.1z" fill="#6e6e6e"/>

@@ -8,8 +8,8 @@ TASKS = [("split", "2", "Tile 2 windows"), ("split", "6", "Tile 6 windows"), ("s
          ("snap", "1", "Snap one window"), ("workspace", "2", "Switch workspaces and move windows")]
 ORDER = ("Rektile", "AeroSpace", "Rectangle")
 THEMES = {
-    "light": dict(ink="#191919", soft="#666666", rule="#c2c2c2", accent="#e8472b", rest="#b5b5b5"),
-    "dark": dict(ink="#efefef", soft="#9c9c9c", rule="#474747", accent="#f0593e", rest="#6e6e6e"),
+    "light": dict(ink="#191919", soft="#666666", rule="#c2c2c2", accent="#c8142c", rest="#b5b5b5"),
+    "dark": dict(ink="#efefef", soft="#9c9c9c", rule="#474747", accent="#f03a4c", rest="#6e6e6e"),
 }
 WIDTH, LABEL, RIGHT = 760, 92, 70
 TOP, HEAD, BAR, GAP, SPACE = 58, 24, 14, 6, 20

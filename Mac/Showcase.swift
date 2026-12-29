@@ -163,8 +163,8 @@
                 RoundedRectangle(cornerRadius: 26, style: .continuous).fill(
                     LinearGradient(
                         colors: dark
-                            ? [tone(0x1E0705), tone(0x6E160B), tone(0xC6331A)]
-                            : [tone(0xB92D14), tone(0xE6472A), tone(0xFF8A55)],
+                            ? [tone(0x1C0408), tone(0x620B18), tone(0xB01024)]
+                            : [tone(0x8A0C1C), tone(0xC8142C), tone(0xDA303C)],
                         startPoint: .bottomLeading, endPoint: .topTrailing))
             }
         }

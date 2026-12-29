@@ -28,20 +28,20 @@ func drawIcon(_ pixels: Int) throws -> Data {
     shadow.shadowOffset = CGSize(width: 0, height: -10 * scale)
     shadow.shadowColor = NSColor.black.withAlphaComponent(0.22)
     shadow.set()
-    color(198, 48, 18).setFill()
+    color(158, 14, 32).setFill()
     outer.fill()
     NSGraphicsContext.restoreGraphicsState()
 
-    NSGradient(colors: [color(185, 45, 20), color(238, 66, 32), color(255, 126, 70)])?
+    NSGradient(colors: [color(138, 12, 28), color(200, 20, 44), color(218, 48, 60)])?
         .draw(in: outer, angle: 63)
     NSColor.white.withAlphaComponent(0.32).setStroke()
     outer.lineWidth = 4
     outer.stroke()
 
     let panes: [(NSRect, NSColor)] = [
-        (NSRect(x: 232, y: 245, width: 286, height: 534), color(255, 250, 243)),
-        (NSRect(x: 555, y: 530, width: 237, height: 249), color(255, 233, 207)),
-        (NSRect(x: 555, y: 245, width: 237, height: 249), color(255, 207, 169)),
+        (NSRect(x: 232, y: 245, width: 286, height: 534), color(255, 249, 248)),
+        (NSRect(x: 555, y: 530, width: 237, height: 249), color(250, 230, 228)),
+        (NSRect(x: 555, y: 245, width: 237, height: 249), color(241, 204, 202)),
     ]
     for (frame, fill) in panes {
         let lower = NSBezierPath(roundedRect: frame.offsetBy(dx: 0, dy: -12), xRadius: 56, yRadius: 56)
