@@ -837,7 +837,7 @@ extension WindowServer {
                     let pid = entry.owner.pid
                     let launch = entry.owner.launched
                     didApply = await MainActor.run {
-                        guard let app = NSRunningApplication(processIdentifier: pid),
+                        guard let app = NSRunningApplication.find(pid),
                             app.launchDate?.timeIntervalSince1970 == launch
                         else { return false }
                         return app.terminate()

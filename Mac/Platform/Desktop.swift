@@ -106,6 +106,19 @@ struct ApplicationInfo: Sendable, Equatable {
     }
 }
 
+extension NSRunningApplication {
+    /// The app with this process, or nil once it has quit. For up to a
+    /// millisecond after any process quits, macOS finds no app by its number.
+    /// Its list of apps is complete even then.
+    static func find(
+        _ pid: pid_t, byNumber: (pid_t) -> NSRunningApplication? = { .init(processIdentifier: $0) }
+    ) -> NSRunningApplication? {
+        guard pid > 0, Accessibility.isRunning(pid) else { return nil }
+        return byNumber(pid)
+            ?? NSWorkspace.shared.runningApplications.first { $0.processIdentifier == pid }
+    }
+}
+
 struct WindowLabel: Equatable, Sendable, Identifiable {
     let id: UInt64
     let name: String
@@ -133,7 +146,7 @@ struct WindowLabel: Equatable, Sendable, Identifiable {
         let key = "\(pid)/\(bundleID)" as NSString
         if let cached = Self.icons.object(forKey: key) { return cached }
         let icon: NSImage?
-        if pid > 0, let image = NSRunningApplication(processIdentifier: pid)?.icon {
+        if pid > 0, let image = NSRunningApplication.find(pid)?.icon {
             icon = image
         } else if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             icon = NSWorkspace.shared.icon(forFile: app.path)
@@ -192,13 +205,11 @@ struct DesktopSource {
     var frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     /// Whether the app stopped being in front because it quit or was hidden.
     var departed: (pid_t) -> Bool = { pid in
-        guard Accessibility.isRunning(pid), let app = NSRunningApplication(processIdentifier: pid) else {
-            return true
-        }
+        guard let app = NSRunningApplication.find(pid) else { return true }
         return app.isTerminated || app.isHidden
     }
     var activate: (pid_t) -> Void = { pid in
-        NSRunningApplication(processIdentifier: pid)?.activate(options: [])
+        NSRunningApplication.find(pid)?.activate(options: [])
     }
     /// Opens an app by its bundle identifier, behind the others.
     var open: ((String) async throws -> Void)?

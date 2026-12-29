@@ -14,7 +14,7 @@ struct SecureInput: Equatable {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
         // Not a documented key. Without it the notice has no name.
         let pid = (session?["kCGSSessionSecureInputPID"] as? NSNumber)?.int32Value ?? 0
-        guard pid > 0, pid != getpid(), let app = NSRunningApplication(processIdentifier: pid),
+        guard pid > 0, pid != getpid(), let app = NSRunningApplication.find(pid),
             app.bundleIdentifier != "com.apple.loginwindow"
         else { return Self() }
         return Self(app: app.localizedName)

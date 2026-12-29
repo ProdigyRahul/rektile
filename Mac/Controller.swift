@@ -630,7 +630,7 @@ final class Controller {
         guard let pid = frontPID, config.rules.contains(where: { !$0.shortcuts }) else { return false }
         let bundle =
             knownApps.first { $0.pid == pid }?.bundleID
-            ?? NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+            ?? NSRunningApplication.find(pid)?.bundleIdentifier
         return config.rules.contains { !$0.shortcuts && $0.bundleID == bundle }
     }
 

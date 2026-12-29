@@ -113,7 +113,7 @@ extension Controller {
     {
         let owner = model.screens.first { $0.page == tile.page }?.id ?? model.desks[Int(tile.page) - 1].owner
         let monitor = screens.first { $0.id == owner }
-        let app = label.pid > 0 ? NSRunningApplication(processIdentifier: label.pid) : nil
+        let app = label.pid > 0 ? NSRunningApplication.find(label.pid) : nil
         return profile.match([
             "app-name": label.name, "app-bundle-id": label.bundleID, "app-pid": String(label.pid),
             "app-bundle-path": app?.bundleURL?.path ?? "", "app-exec-path": app?.executableURL?.path ?? "",

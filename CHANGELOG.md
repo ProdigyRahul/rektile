@@ -16,6 +16,7 @@
 
 **Fixed**
 
+- Bringing an app to the front no longer fails when another process quits in the same moment.
 - Places for a dragged window no longer appear while you drag its border to resize it.
 - The last window of a tab group no longer keeps an empty row of tabs while the others float or are minimized, and tabs on the map stay below floating windows.
 

@@ -95,7 +95,7 @@ extension Controller {
 
     private func applicationRow(_ tile: Tile) -> Row {
         let label = labels[tile.id]
-        let app = (label?.pid ?? 0) > 0 ? NSRunningApplication(processIdentifier: label?.pid ?? 0) : nil
+        let app = (label?.pid ?? 0) > 0 ? NSRunningApplication.find(label?.pid ?? 0) : nil
         return [
             "app-name": label?.name ?? "Window", "app-bundle-id": label?.bundleID ?? "",
             "app-pid": String(label?.pid ?? 0), "app-is-hidden": String(app?.isHidden ?? false),

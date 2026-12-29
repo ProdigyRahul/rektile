@@ -29,6 +29,16 @@ struct DesktopEventsTests {
         try #require(condition())
     }
 
+    @Test func anAppIsFoundWhileMacOSForgetsItsNumber() throws {
+        let app = try #require(NSWorkspace.shared.runningApplications.first { $0.processIdentifier > 0 })
+        let found = NSRunningApplication.find(app.processIdentifier, byNumber: { _ in nil })
+        #expect(found?.processIdentifier == app.processIdentifier)
+        #expect(NSRunningApplication.find(0) == nil)
+        let process = try Process.run(URL(filePath: "/usr/bin/true"), arguments: [])
+        process.waitUntilExit()
+        #expect(NSRunningApplication.find(process.processIdentifier, byNumber: { _ in app }) == nil)
+    }
+
     @Test func aBusyAppDoesNotHoldUpTheMainThread() async throws {
         let apps = Apps()
         let events = DesktopEvents()
