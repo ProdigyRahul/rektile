@@ -22,7 +22,7 @@ priv fn valid_state(m: Model) -> bool {
         if !screen.area.valid() || screen.id == 0 || !ids.insert(screen.id) { return false }
     }
     for desk in m.desks {
-        if desk.columns < 1 || desk.columns > 4 || desk.layout > LAYOUT_COUNT || desk.ratio < 20 || desk.ratio > 80 || desk.next_axis > 2 { return false }
+        if desk.columns < 1 || desk.columns > 4 || desk.layout > LAST_LAYOUT || desk.ratio < 20 || desk.ratio > 80 || desk.next_axis > 2 { return false }
     }
     if !m.names.is_empty() && m.names.len() != m.desks.len() { return false }
     if m.policy.padding < 0 || m.policy.padding > 4096 { return false }

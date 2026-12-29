@@ -18,14 +18,14 @@ Automatic layouts, named workspaces and Rectangle-style snapping in one small ap
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/previews/workspace-dark.webp">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/previews/workspace-light.webp">
   <source media="(prefers-color-scheme: dark)" srcset="docs/previews/demo-dark.webp">
-  <img alt="Sample windows in Rektile change from Tall to Wide, Columns, Rows and Grid with one shortcut, then move, float and switch workspace" src="docs/previews/demo-light.webp">
+  <img alt="Sample windows in Rektile change from Tall to Wide, Center, Columns, Rows and Grid with one shortcut, then move, float and switch workspace" src="docs/previews/demo-light.webp">
 </picture>
 
 </div>
 
 ## Why Rektile
 
-- **Tiling and snapping together.** Let new windows arrange themselves in seven layouts, or place each one by hand with halves, thirds and corners.
+- **Tiling and snapping together.** Let new windows arrange themselves in eight layouts, or place each one by hand with halves, thirds and corners.
 - **Keep your shortcuts.** Use the built-in keymap, switch to AeroSpace, Rectangle, Spectacle or Omarchy keys, or load your existing AeroSpace config. Rektile never changes that file.
 - **Try it first.** The app opens with sample windows. It touches your real ones only after you choose **Start tiling**.
 - **Undo layout changes.** Step back and forward, or pause to put every window back where it was.
@@ -40,8 +40,9 @@ This is the heart of [`src/layout.blood`](src/layout.blood):
 
 ```rust
 match style {
-    .Tall | .Wide => {
-        let across = style is .Tall
+    .Center if n > 2 => center(mut result, box, gap, desk.ratio, clients)
+    .Tall | .Wide | .Center => {
+        let across = style != .Wide
         let (primary, rest) = pair(box, across, gap, desk.ratio)
         result.push(primary)
         line(mut result, rest, !across, gap, clients[1..n])
@@ -55,7 +56,7 @@ match style {
 
 - **It takes almost no time.** The engine works out a new layout for 12 windows in about 0.3 µs on an M4 Pro. The rest of each action is macOS and your apps moving the windows.
 - **One engine everywhere.** The live desktop, the preview and the `rektile` command share the same Blood code. Swift calls it through a generated C header, and its tests also run on Linux.
-- **Tested on every push.** The engine has 90 tests. Eleven of them use random input and run with 1,024 seeds each.
+- **Tested on every push.** The engine has 119 tests. Twelve of them use random input and run with 1,024 seeds each.
 
 Blood is still pre-alpha, so Rektile pins the compiler version. The [engineering notes](docs/Engineering.md) explain how the two languages fit together.
 

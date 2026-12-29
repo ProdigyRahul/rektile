@@ -1,9 +1,12 @@
 namespace rektile
 
-pub const LAYOUT_COUNT: u64 = 7
+/// Every layout in the order that people see. Code 7 is the vertical
+/// accordion of nested containers, so it never appears here.
+pub const LAYOUTS: [u64; 8] = [0, 1, 8, 2, 3, 4, 5, 6]
+pub const LAST_LAYOUT: u64 = 8
 
 @derive(Copy, Eq, Show)
-pub enum Layout { Tall, Wide, Columns, Rows, Grid, Split, Accordion }
+pub enum Layout { Tall, Wide, Center, Columns, Rows, Grid, Split, Accordion }
 
 pub fn Layout.from_code(code: u64) -> Layout {
     match code {
@@ -13,6 +16,7 @@ pub fn Layout.from_code(code: u64) -> Layout {
         4 => .Grid
         5 => .Split
         6 => .Accordion
+        8 => .Center
         _ => .Tall
     }
 }
@@ -26,6 +30,7 @@ pub fn Layout.code(layout: Layout) -> u64 {
         .Grid => 4
         .Split => 5
         .Accordion => 6
+        .Center => 8
     }
 }
 
@@ -38,12 +43,13 @@ pub fn Layout.name(layout: Layout) -> str {
         .Grid => "grid"
         .Split => "split"
         .Accordion => "accordion"
+        .Center => "center"
     }
 }
 
 pub fn Layout.parse(name: str) -> Option<Layout> {
-    for i in 0..LAYOUT_COUNT {
-        let layout = Layout.from_code(i)
+    for code in LAYOUTS {
+        let layout = Layout.from_code(code)
         if layout.name() == name { return .Some(layout) }
     }
     .None
@@ -96,6 +102,19 @@ priv fn line(mut out: Vec<Rect>, box: Rect, across: bool, gap: i64, clients: [Cl
 priv fn pair(box: Rect, across: bool, gap: i64, ratio: i64) -> (Rect, Rect) {
     let axis = track(box, across, 2, gap, 100)
     (axis.part(0, 0, ratio), axis.part(1, ratio, 100 - ratio))
+}
+
+/// The main window in the middle and the others beside it, the right side
+/// first. Two windows share the display as in the tall layout.
+priv fn center_split(count: u64) -> u64 { 1 + count / 2 }
+
+priv fn center(mut out: Vec<Rect>, box: Rect, gap: i64, ratio: i64, clients: [Client]) {
+    let n = clients.len()
+    let axis = track(box, true, 3, gap, 200)
+    let middle = center_split(n)
+    out.push(axis.part(1, 100 - ratio, 2 * ratio))
+    line(mut out, axis.part(2, 100 + ratio, 100 - ratio), false, gap, clients[1..middle])
+    line(mut out, axis.part(0, 0, 100 - ratio), false, gap, clients[middle..n])
 }
 
 priv fn grid_count(n: u64) -> u64 {
@@ -172,8 +191,9 @@ pub fn frames(box: Rect, desk: Desk, clients: [Client], gap: i64) -> Vec<Rect> {
     let result: Vec<Rect> = Vec.with_capacity(n)
     let style = Layout.from_code(desk.layout)
     match style {
-        .Tall | .Wide => {
-            let across = style is .Tall
+        .Center if n > 2 => center(mut result, box, gap, desk.ratio, clients)
+        .Tall | .Wide | .Center => {
+            let across = style != .Wide
             let (primary, rest) = pair(box, across, gap, desk.ratio)
             result.push(primary)
             line(mut result, rest, !across, gap, clients[1..n])

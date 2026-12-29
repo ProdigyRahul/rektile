@@ -10,7 +10,7 @@ priv fn sample(count: u64) -> Vec<Client> {
 
 test "layouts cover empty and singleton desktops" {
     let area = Rect { w: 1920, h: 1080 }
-    for code in 0..LAYOUT_COUNT {
+    for code in LAYOUTS {
         let desk = Desk { layout: code }
         assert frames(area, desk, [], 10).is_empty()
         let tiles = sample(1)
@@ -71,7 +71,7 @@ test "all layouts keep frames positive and contained under extreme spacing" (see
     let w = (seed % 100 + 1).to_i64()
     let area = Rect { x: -408, y: -85, w, h: (seed % 53 + 1).to_i64() }.inset(10)
     let tiles = sample(1 + seed % 19)
-    for code in 0..LAYOUT_COUNT {
+    for code in LAYOUTS {
         let plan = frames(area, Desk { layout: code }, tiles, 64)
         assert plan.len() == tiles.len()
         for r in plan {
@@ -181,4 +181,44 @@ test "a tab group that fills a workspace is limited like one window" {
     assert lone_width(m, 1) == 600
     assert m.command("group focus next")
     assert lone_width(m, 2) == 600
+}
+
+test "the center layout keeps the main window in the middle" {
+    let area = Rect { x: -100, y: 20, w: 5120, h: 1400 }
+    let desk = Desk { layout: 8, ratio: 50 }
+    assert frames(area, desk, sample(2), 10) == frames(area, Desk { ratio: 50 }, sample(2), 10)
+    for n in 3u64..8 {
+        let plan = frames(area, desk, sample(n), 10)
+        let (main, middle) = (plan[0], center_split(n))
+        let left = main.x - area.x
+        let right = area.x + area.w - main.x - main.w
+        assert std.num.max(left, right) - std.num.min(left, right) <= 1 && main.h == area.h
+        for i in 1..n { assert if i < middle { plan[i].x == main.x + main.w + 10 } else { plan[i].x == area.x } }
+    }
+}
+
+test "both dividers of the center layout follow the pointer" {
+    let m = Model.new(Rect { w: 5120, h: 1440 })
+    let seen: Vec<Observation> = []
+    for id in 1u64..5 { seen.push(Observation { id, frame: Rect { w: 600, h: 400 } }) }
+    m.observe(seen, 1)
+    assert m.command("layout center") && m.command("ratio 50")
+    let ids = m.indices(1, false)
+    let (first, last) = (m.clients[ids[0]].frame, m.clients[ids[3]].frame)
+    // A right edge pulled outward moves the left edge as far the other way.
+    assert pull_edge(mut m, ids[0], true, true, 200)
+    m.arrange()
+    let wide = m.clients[ids[0]].frame
+    assert std.num.max(wide.x + wide.w, first.x + first.w + 200) - std.num.min(wide.x + wide.w, first.x + first.w + 200) <= 26
+    assert pull_edge(mut m, ids[3], true, true, first.x - wide.x)
+    m.arrange()
+    assert m.clients[ids[0]].frame == first && m.clients[ids[3]].frame == last
+    assert !pull_edge(mut m, ids[1], true, true, 50) && !pull_edge(mut m, ids[3], true, false, 50)
+    assert pull_edge(mut m, ids[1], false, true, 100)
+    for ratio in [30i64, 50, 71] {
+        assert m.command("ratio $ratio")
+        let main = m.clients[ids[0]].frame
+        assert m.command("divider ${main.x + main.w + m.session.gap / 2}")
+        assert m.desks[0].ratio == ratio
+    }
 }

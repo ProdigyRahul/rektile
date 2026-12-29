@@ -302,7 +302,7 @@ test "a dialog above a zoomed window leaves the zoom alone" {
 }
 
 test "pin and scratchpad work in every native layout" {
-    for code in 0..LAYOUT_COUNT {
+    for code in LAYOUTS {
         let m = fixture(3)
         assert m.command("layout ${Layout.from_code(code).name()}")
         assert m.command("focus --window-id 2")

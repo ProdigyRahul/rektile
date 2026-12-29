@@ -17,7 +17,7 @@ Compared on 29 December 2026: Rektile 0.5.0, [Spaceman 0.3.11](https://github.co
 | --- | --- | --- | --- | --- |
 | **Tiling** | | | | |
 | Tiles new windows automatically | Yes | Yes | Yes | No, arranges on request |
-| Layouts | Tall, Wide, Columns, Rows, Grid, Split and Accordion, plus a scrolling strip in AeroSpace-style keymaps | Dwindle, Columns and a full-screen stack | Nested tiles and accordion | Rows, columns, grids and cascade on request |
+| Layouts | Tall, Wide, Center, Columns, Rows, Grid, Split and Accordion, plus a scrolling strip in AeroSpace-style keymaps | Dwindle, Columns and a full-screen stack | Nested tiles and accordion | Rows, columns, grids and cascade on request |
 | Nested splits | Yes | Yes | Yes | No |
 | Virtual workspaces | Yes, with any name | Yes, 1–10 and A–Z | Yes, with any name | No |
 | Multiple displays | Yes | Yes | Yes | Yes |

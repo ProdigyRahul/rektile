@@ -56,7 +56,7 @@ The default modifier is **Control–Option** (⌃⌥). Change the preset or clic
 | ⌃⌥ ⇧ 1–9 | Send the focused window without following it |
 | ⌃⌥ Esc | Return to the previous workspace |
 | ⌃⌥ . / ⇧ . | Focus the next display or send a window there |
-| ⌃⌥ / | Cycle Tall, Wide, Columns, Rows, Grid, Split and Accordion |
+| ⌃⌥ / | Cycle Tall, Wide, Center, Columns, Rows, Grid, Split and Accordion |
 | ⌃⌥ R / B | Rotate the layout or balance tile sizes |
 | ⌃⌥ = / − | Grow or shrink the selected tile |
 | ⌃⌥ `\` / ⇧ `\` | Split to the right or below |
@@ -80,7 +80,7 @@ macOS Secure Input keeps typing private, for example in a password field. While 
 
 ## Layout behavior
 
-Drag a window's border to resize its tile, or its title bar onto another tile to swap them. Tall and Wide split off a primary pane. Drag its divider in the map to resize or double-click for a 50–50 split. Columns and Rows support weighted sizes. Grid fills the final row and follows the long axis of the display. Split keeps a binary divider tree. Use **Join** in Quick Actions to group the selection with a neighbor, then rotate or resize the pair independently. Accordion stacks windows with exposed edges.
+Drag a window's border to resize its tile, or its title bar onto another tile to swap them. Tall and Wide split off a primary pane. Center keeps it in the middle, with the other windows at both sides. Drag its divider in the map to resize or double-click for a 50–50 split. Columns and Rows support weighted sizes. Grid fills the final row and follows the long axis of the display. Split keeps a binary divider tree. Use **Join** in Quick Actions to group the selection with a neighbor, then rotate or resize the pair independently. Accordion stacks windows with exposed edges.
 
 Rektile preserves a tile's slot while it floats. If an app enforces a minimum size, Rektile redistributes space and can reduce gutters. When a layout cannot fit, the preview indicates a temporary Grid or Accordion fallback. The requested layout returns when it fits again. A window larger than the entire usable display can still exceed its bounds.
 

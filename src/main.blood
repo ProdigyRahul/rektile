@@ -29,7 +29,7 @@ Usage
   rektile mode NAME | trigger-binding --mode NAME KEY | reload-config [--dry-run]
   rektile subscribe [--all|EVENT...] [--no-send-initial]
   rektile eval EXPRESSION | echo -- TEXT | test VARIABLE = VALUE | exec-and-forget SCRIPT
-  rektile layout tall|wide|columns|rows|grid|split|accordion
+  rektile layout tall|wide|center|columns|rows|grid|split|accordion
   rektile layout tiles|accordion horizontal vertical | layout floating tiling
   rektile focus left|down|up|right|next|prev
   rektile move|join left|down|up|right

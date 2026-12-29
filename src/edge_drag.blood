@@ -95,8 +95,24 @@ priv fn pull_edge(mut m: Model, index: u64, across: bool, forward: bool, delta: 
     let box = reserved(m, page, canvas(m, m.screens[si], ids.len() <= 1), 0).area
     let layout = Layout.from_code(desk.layout)
     match layout {
-        .Tall | .Wide => {
-            if (layout is .Tall) != across {
+        .Center if ids.len() > 2 => {
+            let middle = center_split(ids.len())
+            let right = slot > 0 && slot < middle
+            if !across {
+                if slot == 0 { return false }
+                let side = if right { ids[1..middle] } else { ids[middle..ids.len()] }
+                return pull_weight(mut m, side, if right { slot - 1 } else { slot - middle }, across, forward, delta)
+            }
+            if slot > 0 && right == forward { return false }
+            // The main window stays in the middle, so both of its edges move.
+            let growth = if slot == 0 && forward || right { delta } else { -delta }
+            let main = m.clients[ids[0]].frame.w
+            let room = main + m.clients[ids[1]].frame.w + m.clients[ids[middle]].frame.w - 3
+            m.desks[page - 1].ratio = std.num.clamp(nearest(100 * (main - 1 + 2 * growth), room), 20, 80)
+            m.desks[page - 1].ratio != desk.ratio
+        }
+        .Tall | .Wide | .Center => {
+            if (layout != .Wide) != across {
                 if slot == 0 { return false }
                 return pull_weight(mut m, ids[1..ids.len()], slot - 1, across, forward, delta)
             }

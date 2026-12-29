@@ -34,6 +34,16 @@ struct LayoutGlyph: View {
             let below = CGRect(
                 x: 0, y: main.maxY + gap, width: size.width, height: size.height - main.maxY - gap)
             return [main] + even(count - 1, in: below, across: true, gap: gap)
+        case .center:
+            if count == 2 { return panes(.tall, count: 2, in: size) }
+            let width = size.width * 0.46
+            let side = (size.width - width) / 2 - gap
+            let middle = 1 + count / 2
+            let right = CGRect(x: size.width - side, y: 0, width: side, height: size.height)
+            let left = CGRect(x: 0, y: 0, width: side, height: size.height)
+            return [CGRect(x: side + gap, y: 0, width: width, height: size.height)]
+                + even(middle - 1, in: right, across: false, gap: gap)
+                + even(count - middle, in: left, across: false, gap: gap)
         case .columns: return even(count, in: all, across: true, gap: gap)
         case .rows: return even(count, in: all, across: false, gap: gap)
         case .grid:

@@ -51,7 +51,7 @@ In the Rektile column, prefix each command with `rektile`. Open **Snapping** to 
 | Other windows | Manual profiles leave unmatched windows alone | No implicit close/minimize policy. Automatic profiles reflow any remaining tiles. |
 | Custom links | Optional links for existing saved layouts and one-time geometry | Disabled by default. A live session and a matching focused window are required. |
 | Synchronization | Local profile file | No account or cloud service. Layouts may be copied with the profile file. |
-| Adjacent window resizing | Drag the main divider in Tall or Wide. Use `resize` for nested groups. | Does not implement Windows Snap Assist dividers in macOS. |
+| Adjacent window resizing | Drag the main divider in Tall, Wide or Center. Use `resize` for nested groups. | Does not implement Windows Snap Assist dividers in macOS. |
 
 ## Examples
 

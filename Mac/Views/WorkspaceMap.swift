@@ -70,8 +70,8 @@ private struct DisplayMap: View {
             ForEach(Array(tiles.enumerated()), id: \.element.id) { index, tile in
                 tileView(tile, desk: desk, distance: abs(index - foreground))
             }
-            if !overlap && tiles.count > 1 && (effective == .tall || effective == .wide) {
-                divider(tiles[0].frame.rect, tiles[1].frame.rect, across: effective == .tall)
+            if !overlap && tiles.count > 1 && [.tall, .wide, .center].contains(effective) {
+                divider(tiles[0].frame.rect, tiles[1].frame.rect, across: effective != .wide)
             }
             if named {
                 Text(controller.workspaceTitle(screen.page)).font(.system(size: 11, weight: .medium))

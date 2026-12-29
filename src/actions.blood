@@ -57,7 +57,7 @@ priv fn rotate(mut m: Model) -> bool {
     let page = m.session.current
     match Layout.from_code(m.desks[page - 1].layout) {
         .Tall => set_layout(mut m, Layout.Wide.code())
-        .Wide => set_layout(mut m, Layout.Tall.code())
+        .Wide | .Center => set_layout(mut m, Layout.Tall.code())
         .Columns => set_layout(mut m, Layout.Rows.code())
         .Rows => set_layout(mut m, Layout.Columns.code())
         .Split => {
@@ -92,7 +92,7 @@ priv fn resize(mut m: Model, delta: i64) -> bool {
     if ids.len() < 2 || m.clients[i].floating { return false }
     let slot = ids.index_of(i) ?? 0
     match Layout.from_code(desk.layout) {
-        .Tall | .Wide => {
+        .Tall | .Wide | .Center => {
             let change = if slot == 0 { delta } else { -delta }
             m.desks[page - 1].ratio = std.num.clamp(desk.ratio + change, 20, 80)
         }
@@ -118,15 +118,22 @@ priv fn place_divider(mut m: Model, offset: i64) -> bool {
     let page = m.session.current
     let desk = m.desks[page - 1]
     let layout = Layout.from_code(desk.layout)
-    if !(layout is .Tall | .Wide) || desk.layout != desk.effective || desk.zoomed != 0 { return false }
-    if m.indices(page, false).len() < 2 { return false }
+    if !(layout is .Tall | .Wide | .Center) || desk.layout != desk.effective || desk.zoomed != 0 { return false }
+    let count = m.indices(page, false).len()
+    if count < 2 { return false }
     let .Some(i) = m.screen(page) else { return false }
     let area = m.screens[i].area
-    let size = if layout is .Tall { area.w } else { area.h }
+    let size = if layout is .Wide { area.h } else { area.w }
     let available = size - 2 * m.session.margin - m.session.gap - 2
     if available <= 0 { return false }
     let local = offset - m.session.margin - m.session.gap / 2 - 1
     let ratio = (100 * local + available / 2) / available
+    // The divider at the right of the main window moves both of its sides.
+    if layout is .Center && count > 2 {
+        let room = available - m.session.gap - 1
+        if room <= 0 { return false }
+        ratio = nearest(100 * (2 * local - available), room)
+    }
     m.desks[page - 1].ratio = std.num.clamp(ratio, 20, 80)
     true
 }
@@ -170,7 +177,11 @@ priv fn execute(mut m: Model, cmd: Command) -> bool {
             m.desks[page - 1].zoomed = if desk.zoomed == 0 { focused } else { 0 }
         }
         .Layout(layout) => set_layout(mut m, layout.code())
-        .Cycle => set_layout(mut m, (desk.layout + 1) % LAYOUT_COUNT)
+        .Cycle => {
+            let next = 0u64
+            for i in 0..LAYOUTS.len() - 1 { if LAYOUTS[i] == desk.layout { next = i + 1 } }
+            set_layout(mut m, LAYOUTS[next])
+        }
         .Split(axis) => orient(mut m, axis)
         .Rotate => return rotate(mut m)
         .Resize(delta) => return resize(mut m, delta)

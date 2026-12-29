@@ -234,7 +234,7 @@ struct ToolButton<Glyph: View>: View {
                 Text(title).font(.system(size: 11, weight: .medium)).lineLimit(1)
                     .foregroundStyle(selected ? Ink.text : Ink.muted)
             }
-            .frame(minWidth: 58).padding(.horizontal, 5).frame(height: 50)
+            .frame(minWidth: 50).padding(.horizontal, 3).frame(height: 50)
         }
         .buttonStyle(QuietButton(selected: selected, radius: 9))
         .accessibilityAddTraits(selected ? .isSelected : [])

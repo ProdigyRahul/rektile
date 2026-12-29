@@ -79,12 +79,19 @@ priv fn max_lower(clients: [Client], across: bool) -> i64 {
 
 priv fn adjust_bands(mut plan: Vec<Rect>, box: Rect, layout: Layout, gap: i64, clients: [Client]) -> bool {
     let n = clients.len()
-    let across = if layout is .Grid { box.h > box.w } else { layout is .Tall | .Rows }
+    let across = if layout is .Grid { box.h > box.w } else { layout is .Tall | .Rows | .Center }
     let size = if layout is .Grid { grid_count(n) } else { n }
     let offset = 0u64
     let bands: Vec<Band> = []
+    if layout is .Center && n > 2 {
+        let middle = center_split(n)
+        for (start, end) in [(middle, n), (0u64, 1u64), (1u64, middle)] {
+            bands.push(Band { start, end, lower: max_lower(clients[start..end], true), ideal: plan[start].w })
+        }
+        offset = n
+    }
     while offset < n {
-        let primary = (layout is .Tall | .Wide) && offset == 0
+        let primary = (layout is .Tall | .Wide | .Center) && offset == 0
         let end = if primary { 1u64 } else { std.num.min(n, offset + size) }
         let lower = max_lower(clients[offset..end], across)
         bands.push(Band { start: offset, end, lower, ideal: span(plan[offset], across) })

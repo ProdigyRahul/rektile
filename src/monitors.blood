@@ -36,7 +36,7 @@ priv fn bind_page(mut m: Model, i: u64, page: u64) {
     m.desks[page - 1].owner = screen.id
     if m.desks[page - 1].automatic {
         let vertical = screen.area.h > screen.area.w
-        let accordion = m.desks[page - 1].layout >= 6
+        let accordion = m.desks[page - 1].layout is 6 | 7
         m.desks[page - 1].layout = if accordion {
             if vertical { 7 } else { 6 }
         } else {

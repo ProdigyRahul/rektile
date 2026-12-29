@@ -9,7 +9,11 @@ typealias ObservedWindow = rektile_Observation
 typealias Workspace = rektile_Desk
 
 enum Arrangement: UInt64, CaseIterable, Codable, Identifiable, Sendable {
-    case tall, wide, columns, rows, grid, split, accordion
+    case tall, wide
+    // The engine uses 7 for a vertical accordion.
+    case center = 8
+    case columns = 2
+    case rows, grid, split, accordion
 
     var id: UInt64 { rawValue }
     var name: String { String(describing: self) }
@@ -19,6 +23,7 @@ enum Arrangement: UInt64, CaseIterable, Codable, Identifiable, Sendable {
         switch self {
         case .tall: "One large window on the left"
         case .wide: "One large window on top"
+        case .center: "One large window in the middle"
         case .columns: "Side by side"
         case .rows: "Top to bottom"
         case .grid: "An even grid that fills the display"

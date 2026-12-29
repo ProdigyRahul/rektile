@@ -24,6 +24,7 @@
                 $0.changePreviewCount(1)
             },
             .press("/", text: "Next layout: Wide", command: "cycle"),
+            .press("/", text: "Center", command: "cycle"),
             .press("/", text: "Columns", command: "cycle"),
             .press("/", text: "Rows", command: "cycle"),
             .press("/", text: "Grid", command: "cycle"),

@@ -34,7 +34,7 @@ struct Inspector: View {
             .frame(height: 22)
             metric("Gaps", value: model.session.gap, command: "gap", help: "Space between windows")
             metric("Edges", value: model.session.margin, command: "margin", help: "Space at the screen edges")
-            if [.tall, .wide].contains(model.arrangement) {
+            if [.tall, .wide, .center].contains(model.arrangement) {
                 metric(
                     "Main", value: model.workspace.ratio, command: "ratio", range: 20...80, suffix: "%",
                     help: "Share of the main window")

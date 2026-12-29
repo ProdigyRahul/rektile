@@ -152,6 +152,8 @@
             controller.changePreviewCount(1)
             controller.perform("layout grid")
             try render("grid", dark: true, width: 1024, height: 576)
+            controller.perform("layout center")
+            try render("center", width: 1000, height: 576)
             controller.perform("layout accordion")
             try render("accordion")
             controller.resetPreview()

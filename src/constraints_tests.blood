@@ -94,7 +94,7 @@ test "constrained frames remain inside the display for arbitrary minimums" (seed
         c.min_width = ((seed % 1200 + c.id * 131) % 940).to_i32()
         c.min_height = ((seed % 900 + c.id * 67) % 670).to_i32()
     }
-    for style in 0..LAYOUT_COUNT {
+    for style in LAYOUTS {
         let (plan, actual) = fit(area, Desk { layout: style }, clients, (seed % 40).to_i64())
         assert fits(plan, clients)
         for i in 0..plan.len() {
