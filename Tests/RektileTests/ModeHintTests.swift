@@ -13,7 +13,7 @@ struct ModeHintTests {
         let hint = ModeHint(app)
         #expect(hint.name == "Service" && hint.keys.count == app.currentShortcuts.count)
         #expect(hint.keys.contains { $0.id == "escape" } && hint.keys.allSatisfy { !$0.title.isEmpty })
-        let hints = ModeHints()
+        let hints = ModeHints(alpha: 0)
         hints.show(app)
         let panel = try #require(hints.panel)
         #expect(!panel.canBecomeKey && !panel.canBecomeMain && panel.ignoresMouseEvents)

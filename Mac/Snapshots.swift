@@ -139,10 +139,9 @@
                 let owner = try Controller(persistent: false)
                 try owner.selectProfile(keymap)
                 try owner.enterMode(mode)
-                let hints = ModeHints()
+                let hints = ModeHints(alpha: 0)
                 hints.show(owner)
                 guard let panel = hints.panel else { continue }
-                panel.alphaValue = 0
                 let (width, height) = (Int(panel.frame.width), Int(panel.frame.height))
                 try render("mode-" + mode, dark: keymap == .omarchy, width: width, height: height, panel: panel)
                 hints.stop()
@@ -153,11 +152,10 @@
                 "com.apple.Stickies": Habits.code(page: 0, floating: true) | 3,
                 "com.apple.mail": Habits.code(page: 2, floating: false) | 3,
             ]
-            let question = RuleSuggestion()
+            let question = RuleSuggestion(alpha: 0)
             for dark in [false, true] {
                 question.show(controller.suggestedRules[dark ? 1 : 0], for: controller)
                 guard let panel = question.panel else { break }
-                panel.alphaValue = 0
                 try render(
                     dark ? "rule-question-dark" : "rule-question", dark: dark, width: Int(panel.frame.width),
                     height: Int(panel.frame.height), panel: panel)

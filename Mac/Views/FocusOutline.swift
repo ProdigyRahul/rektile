@@ -9,11 +9,6 @@ import AppKit
         case always
     }
 
-    private final class Panel: NSPanel {
-        override var canBecomeKey: Bool { false }
-        override var canBecomeMain: Bool { false }
-    }
-
     /// What macOS shows, which can differ from what an app was asked for.
     struct Target: Equatable, Sendable {
         let number: Int
@@ -46,7 +41,7 @@ import AppKit
     /// How far the line reaches below the window, to meet its round corners.
     private static let overlap: CGFloat = 6
 
-    private var panel: Panel?
+    private var panel: OverlayPanel?
     private var shown: (id: UInt64, frame: CGRect)?
     private var task: Task<Void, Never>?
     var windowNumber: Int? { panel.flatMap { $0.isVisible ? $0.windowNumber : nil } }
@@ -121,19 +116,9 @@ import AppKit
         panel?.orderOut(nil)
     }
 
-    private func makePanel() -> Panel {
-        let panel = Panel(
-            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Focus outline"
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
-        panel.ignoresMouseEvents = true
-        panel.animationBehavior = .none
-        panel.level = .normal
-        panel.collectionBehavior = [.transient, .ignoresCycle, .fullScreenNone]
+    private func makePanel() -> OverlayPanel {
+        let panel = OverlayPanel(
+            "Focus outline", level: .normal, behavior: [.transient, .ignoresCycle, .fullScreenNone])
         // The shadow of the window falls on the line. Use the brighter red.
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.contentView = Line()

@@ -99,18 +99,9 @@ final class ZoneOverlay {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(
-            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Drop zones"
-        panel.isReleasedWhenClosed = false
-        panel.alphaValue = alpha
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.ignoresMouseEvents = true
-        panel.animationBehavior = .none
-        panel.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle, .fullScreenAuxiliary]
-        panel.level = .floating
+        let panel = OverlayPanel(
+            "Drop zones", level: .floating, behavior: [.canJoinAllSpaces, .ignoresCycle, .fullScreenAuxiliary],
+            alpha: alpha)
         let content = NSView()
         content.wantsLayer = true
         panel.contentView = content

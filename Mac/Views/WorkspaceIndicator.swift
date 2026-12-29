@@ -56,14 +56,9 @@ final class WorkspaceIndicator {
     /// None of Rektile's other windows is at this level.
     nonisolated static let level = NSWindow.Level.statusBar
 
-    private final class Panel: NSPanel {
-        override var canBecomeKey: Bool { false }
-        override var canBecomeMain: Bool { false }
-    }
-
     /// The name of the workspace each display showed at the last check.
     private var last: [UInt64: String]?
-    private var panel: Panel?
+    private var panel: OverlayPanel?
     private var hiding: Task<Void, Never>?
     lazy var present: (WorkspaceSummary, Display) -> Void = { [weak self] in self?.show($0, on: $1) }
 
@@ -155,17 +150,12 @@ final class WorkspaceIndicator {
         }
     }
 
-    private func makePanel() -> Panel {
-        let panel = Panel(
-            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isReleasedWhenClosed = false
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
+    private func makePanel() -> OverlayPanel {
+        let panel = OverlayPanel(
+            "Workspace name", level: Self.level,
+            behavior: [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary])
         panel.hasShadow = true
-        panel.ignoresMouseEvents = true
-        panel.hidesOnDeactivate = false
-        panel.level = Self.level
-        panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary]
+        panel.animationBehavior = .default
         return panel
     }
 }

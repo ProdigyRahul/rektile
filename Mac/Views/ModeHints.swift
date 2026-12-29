@@ -58,13 +58,11 @@ struct ModeHint: View {
 final class ModeHints {
     static let delay: Duration = .milliseconds(400)
 
-    private final class Panel: NSPanel {
-        override var canBecomeKey: Bool { false }
-        override var canBecomeMain: Bool { false }
-    }
-
     private(set) var panel: NSPanel?
     private var showing: Task<Void, Never>?
+    private let alpha: CGFloat
+
+    init(alpha: CGFloat = 1) { self.alpha = alpha }
 
     func update(_ owner: Controller, after delay: Duration = delay) {
         stop()
@@ -79,18 +77,10 @@ final class ModeHints {
     func show(_ owner: Controller) {
         let view = NSHostingView(rootView: ModeHint(owner))
         view.sizingOptions = [.intrinsicContentSize]
-        let panel = Panel(
-            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Keys of this mode"
-        panel.isReleasedWhenClosed = false
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
+        let panel = OverlayPanel(
+            "Keys of this mode", level: .statusBar,
+            behavior: [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary], alpha: alpha)
         panel.hasShadow = true
-        panel.ignoresMouseEvents = true
-        panel.hidesOnDeactivate = false
-        panel.animationBehavior = .none
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary]
         panel.contentView = view
         let size = view.fittingSize
         let area = owner.currentScreen?.visibleFrame ?? .zero

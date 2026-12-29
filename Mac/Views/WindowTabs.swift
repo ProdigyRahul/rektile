@@ -105,10 +105,8 @@ struct TabStrip: View {
 /// Shows the tabs of every visible group on the desktop.
 @MainActor
 final class WindowTabs {
-    final class Panel: NSPanel {
+    final class Panel: OverlayPanel {
         fileprivate var tabs: [TabStrip.Tab] = []
-        override var canBecomeKey: Bool { false }
-        override var canBecomeMain: Bool { false }
     }
 
     /// The first click counts, although Rektile is not the app in front.
@@ -150,16 +148,9 @@ final class WindowTabs {
     }
 
     private func makePanel() -> Panel {
-        let panel = Panel(
-            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Window tabs"
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
-        panel.level = .normal
-        panel.collectionBehavior = [.ignoresCycle, .fullScreenNone]
+        let panel = Panel("Window tabs", level: .normal, behavior: [.ignoresCycle, .fullScreenNone])
+        panel.ignoresMouseEvents = false
+        panel.animationBehavior = .default
         return panel
     }
 }

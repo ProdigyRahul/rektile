@@ -36,11 +36,6 @@ struct RuleQuestion: View {
 final class RuleSuggestion {
     static let time: Duration = .seconds(12)
 
-    private final class Panel: NSPanel {
-        override var canBecomeKey: Bool { false }
-        override var canBecomeMain: Bool { false }
-    }
-
     private(set) var panel: NSPanel?
     private var hiding: Task<Void, Never>?
     private let alpha: CGFloat
@@ -56,17 +51,12 @@ final class RuleSuggestion {
                 accepted ? owner?.acceptRule(rule) : owner?.declineRule(rule)
             })
         view.sizingOptions = [.intrinsicContentSize]
-        let panel = Panel(
-            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.title = "Suggested rule"
-        panel.isReleasedWhenClosed = false
-        panel.alphaValue = alpha
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
+        let panel = OverlayPanel(
+            "Suggested rule", level: .floating,
+            behavior: [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary], alpha: alpha)
         panel.hasShadow = true
-        panel.hidesOnDeactivate = false
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary]
+        panel.ignoresMouseEvents = false
+        panel.animationBehavior = .default
         panel.contentView = view
         let size = view.fittingSize
         let area = owner.currentScreen?.visibleFrame ?? .zero

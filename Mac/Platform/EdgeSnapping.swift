@@ -172,17 +172,10 @@ final class WindowFootprint {
     func show(_ rect: CGRect) {
         guard let top = NSScreen.screens.first?.frame.maxY else { return }
         if panel == nil {
-            let view = NSPanel(
-                contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered, defer: false)
-            view.isReleasedWhenClosed = false
-            view.alphaValue = alpha
-            view.isOpaque = false
-            view.backgroundColor = .clear
-            view.hasShadow = false
-            view.ignoresMouseEvents = true
-            view.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle, .fullScreenAuxiliary]
-            view.level = .floating
+            let view = OverlayPanel(
+                "Place for the window", level: .floating,
+                behavior: [.canJoinAllSpaces, .ignoresCycle, .fullScreenAuxiliary], alpha: alpha)
+            view.animationBehavior = .default
             let content = NSView()
             content.wantsLayer = true
             content.layer?.cornerRadius = 13
