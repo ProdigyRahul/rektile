@@ -106,6 +106,10 @@ extension Controller {
             let ignored = Set(config.rules.filter { $0.behavior == .ignore }.map(\.bundleID))
             events.watch(apps.filter { !ignored.contains($0.bundleID) })
         }
+        if !expected.isEmpty {
+            await server.expect(expected)
+            expected = []
+        }
         let result = await server.scan(
             apps: apps, frontmost: frontmost,
             rules: config.rules.filter { ($0.workspace ?? 0) <= engine.names.count }, displays: screens)
@@ -159,6 +163,7 @@ extension Controller {
                 if drop != nil { observed[index].frame = original.frame }
             }
             edges.stop()
+            for (id, home) in result.returned { engine.setHome(home, of: id) }
             let areas = ordered.map(\.workArea)
             try routeNewWindows(&observed, labels: result.labels, areas: areas, screens: screens)
             try engine.observe(observed, areas: areas, active: activeID)
@@ -168,6 +173,7 @@ extension Controller {
             if fullscreen != result.fullscreen { fullscreen = result.fullscreen }
             if refreshApps {
                 knownApps = apps
+                launches = Dictionary(apps.map { ($0.pid, $0.launched) }, uniquingKeysWith: { $1 })
                 refreshApplications = false
                 unlistedPID = frontmost.flatMap { pid in
                     pid == getpid() || apps.contains { $0.pid == pid } ? nil : pid
@@ -202,6 +208,7 @@ extension Controller {
                 strayFocus || engine.page != prior.page
                 || (engine.effective == .accordion && prior.selected != engine.selected)
             apply(focus: refocus, repair: true)
+            rememberSoon()
             onChange?()
         } catch { notify(error.localizedDescription) }
     }
@@ -470,7 +477,7 @@ extension Controller {
             if let text = try evaluateRequest(command) {
                 data["stdout"] = text
             } else if command == "windows" {
-                data["windows"] = engine.tiles.map { tile -> [String: Any] in
+                data["windows"] = engine.tiles.filter { labels[$0.id] != nil }.map { tile -> [String: Any] in
                     [
                         "id": tile.id, "app": labels[tile.id]?.name ?? "Window",
                         "workspace": aero == nil ? (tile.page as Any) : engine.key(tile.page),

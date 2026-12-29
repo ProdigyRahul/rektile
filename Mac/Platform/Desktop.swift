@@ -140,6 +140,9 @@ struct Inventory: Sendable {
     var parkedFocus: UInt64 = 0
     var nativeFocus: UInt64 = 0
     var fullscreen: Set<UInt64> = []
+    /// Windows recognized from the previous session, and the frame each one
+    /// has when it floats.
+    var returned: [UInt64: CGRect] = [:]
     /// The desktop could not be read, so nothing in here is meaningful.
     var unavailable = false
 }

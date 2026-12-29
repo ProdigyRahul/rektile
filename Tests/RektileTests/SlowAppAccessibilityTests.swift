@@ -10,6 +10,7 @@ extension AccessibilityTests {
         let fixture = Process()
         let input = Pipe()
         let app: Controller
+        let desktop: DesktopSource
         let windows: [AXUIElement]
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let bounds: CGRect
@@ -39,20 +40,31 @@ extension AccessibilityTests {
             let desk = Display(
                 id: real.id, name: "Test", bounds: real.bounds, usable: real.usable.insetBy(dx: 20, dy: 30),
                 dockAtRight: dockAtRight)
-            let desktop = DesktopSource(
+            desktop = DesktopSource(
                 displays: { [desk] }, applications: { [info] }, frontmost: { pid }, departed: departed,
                 activate: { _ in })
-            app = try Controller(store: SettingsStore(directory: folder), support: folder, desktop: desktop)
+            app = try await Self.launch(desktop, folder)
+        }
+
+        private static func launch(_ desktop: DesktopSource, _ folder: URL) async throws -> Controller {
+            let app = try Controller(store: SettingsStore(directory: folder), support: folder, desktop: desktop)
             let profile = "persistent-workspaces = ['1', '2']\n[mode.main.binding]\nalt-1 = 'workspace 1'\n"
             try app.useProfile(
                 InputProfile(keymap: .personal), imported: AeroProfile.parse(Data(profile.utf8)), save: false)
             app.start()
             for _ in 0..<120 {
-                if app.isLive && app.engine.tiles.count == 3 { break }
+                if app.isLive && app.engine.tiles.filter({ !$0.sleeping }).count == 3 { break }
                 try await Task.sleep(for: .milliseconds(20))
             }
             try await Task.sleep(for: .milliseconds(400))
             await app.writeTask?.value
+            return app
+        }
+
+        /// Quit and open Rektile again. The windows stay open.
+        func relaunch() async throws -> Controller {
+            await app.shutDown()
+            return try await Self.launch(desktop, folder)
         }
 
         func hang(_ tenths: Int) async throws {

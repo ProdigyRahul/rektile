@@ -280,6 +280,19 @@ struct Engine {
         commit(next)
     }
 
+    mutating func reserve(_ windows: [Tile], branches: [rektile_Branch], serial: UInt64) {
+        tiles = windows
+        groups = branches
+        session.serial = max(session.serial, serial)
+    }
+
+    mutating func remember(_ page: UInt64?, on display: UInt64) { lastPages[display] = page }
+
+    mutating func setHome(_ frame: CGRect, of id: UInt64) {
+        guard let index = tiles.firstIndex(where: { $0.id == id }) else { return }
+        tiles[index].home = Frame(frame)
+    }
+
     /// A step rewrites every table, but undo keeps up to 40 whole values.
     /// Share the previous storage of any table that came back unchanged.
     private mutating func commit(_ next: Engine) {

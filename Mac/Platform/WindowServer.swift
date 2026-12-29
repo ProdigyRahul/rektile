@@ -126,6 +126,8 @@ actor WindowServer {
     private let journal: RecoveryJournal
     private let sessionIsVisible: @Sendable () -> Bool
     private var pendingRecovery: [ParkedFrame]
+    private var expected: [ExpectedWindow] = []
+    private var expectedUntil = ContinuousClock.now
 
     init(
         journal: RecoveryJournal,
@@ -147,6 +149,27 @@ actor WindowServer {
             return window.snapshot() ?? snapshot
         }
         return snapshot
+    }
+
+    /// Apps that macOS opens again after a login can take a while.
+    func expect(_ windows: [ExpectedWindow], for time: Duration = .seconds(90)) {
+        guard entries.isEmpty else { return }
+        expected = windows
+        expectedUntil = .now + time
+        nextID = max(nextID, (windows.map(\.id).max() ?? 0) + 1)
+    }
+
+    /// What quitting would restore. Unknown while windows are still missing.
+    func originals() -> [UInt64: CGRect]? {
+        expected.isEmpty ? entries.mapValues(\.original) : nil
+    }
+
+    private func claim(_ app: ApplicationInfo, _ rect: CGRect, running: Set<pid_t>) -> ExpectedWindow? {
+        let choices = expected.indices.compactMap { i in
+            expected[i].distance(to: app, rect, running: running).map { (i, $0) }
+        }
+        guard let best = choices.min(by: { $0.1 < $1.1 }) else { return nil }
+        return expected.remove(at: best.0)
     }
 
     private func persist() throws {
@@ -187,6 +210,7 @@ actor WindowServer {
         let byPID = Dictionary(grouping: entries.values, by: \.owner.pid)
         let recovering = !pendingRecovery.isEmpty
         var checkedSession = false
+        let running = Set(apps.map(\.pid))
         pendingRecovery.removeAll { marker in
             !apps.contains { $0.pid == marker.pid && $0.launched == marker.launched }
         }
@@ -285,8 +309,13 @@ actor WindowServer {
                     guard !state.minimized, !state.fullscreen, state.rect.width >= 120, state.rect.height >= 70,
                         window.movableWindow
                     else { continue }
-                    entry = Tracked(id: nextID, app: app, element: window, snapshot: state)
-                    nextID += 1
+                    if let known = claim(app, state.rect, running: running) {
+                        entry = Tracked(id: known.id, app: app, element: window, snapshot: state)
+                        inventory.returned[known.id] = known.home(for: app, at: state.rect)
+                    } else {
+                        entry = Tracked(id: nextID, app: app, element: window, snapshot: state)
+                        nextID += 1
+                    }
                 }
                 let dormant = state.fullscreen || (state.minimized && entry.parked?.minimized != true)
                 retained[entry.id] = entry
@@ -310,6 +339,17 @@ actor WindowServer {
                 if entry.absentSince == nil { entry.absentSince = .now }
                 retained[entry.id] = entry
                 append(entry, sleeping: true, rule: rule, inventory: &inventory)
+            }
+        }
+        if !expected.isEmpty {
+            // An app that is still running has shown all of its windows.
+            let late = .now > expectedUntil
+            expected.removeAll { late || running.contains($0.window.pid) }
+            for item in expected {
+                inventory.seen.append(
+                    ObservedWindow(
+                        id: item.id, frame: Frame(item.window.home), route: 0, app: 0,
+                        floating: item.window.floating, sleeping: true, min_width: 0, min_height: 0))
             }
         }
         let lostParked = entries.values.contains { $0.parked != nil && retained[$0.id] == nil }

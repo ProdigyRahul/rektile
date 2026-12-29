@@ -19,6 +19,44 @@ import Testing
     #expect(moved(tile, .init(x: 100, y: 50), .init(x: 100, y: 50)) == nil)
 }
 
+@Test func aDamagedSessionIsIgnored() throws {
+    var engine = Engine()
+    let area = WorkArea(id: 1, area: Frame(CGRect(x: 0, y: 0, width: 1200, height: 800)), page: 0)
+    let seen = (1...3).map {
+        ObservedWindow(
+            id: $0, frame: Frame(CGRect(x: 40, y: 40, width: 500, height: 400)), route: $0 == 3 ? 2 : 1, app: 9,
+            floating: $0 == 2, sleeping: false, min_width: 0, min_height: 0)
+    }
+    try engine.observe(seen, areas: [area])
+    let label = { WindowLabel(id: $0, name: "App", bundleID: "app", pid: 9) }
+    let frames = Dictionary(uniqueKeysWithValues: seen.map { ($0.id, $0.frame.rect) })
+    let memory = SessionMemory(
+        engine: engine, keymap: .rektile,
+        labels: Dictionary(uniqueKeysWithValues: seen.map { ($0.id, label($0.id)) }),
+        originals: frames, launches: [9: 5])
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("session.json")
+    try memory.write(to: url)
+    #expect(SessionMemory.read(from: url) == memory)
+    var fresh = Engine()
+    let expected = fresh.resume(memory, trees: false)
+    #expect(expected.map(\.window.page) == [1, 1, 2] && fresh.tiles.map(\.floating) == [false, true, false])
+    // The same process is recognized by frame, another one only once it quit.
+    let same = ApplicationInfo(pid: 9, name: "App", bundleID: "app", launched: 5, hidden: false)
+    let newer = ApplicationInfo(pid: 12, name: "App", bundleID: "app", launched: 80, hidden: false)
+    let rect = CGRect(x: 40, y: 40, width: 500, height: 400)
+    #expect(expected[0].distance(to: same, rect, running: [9]) == 0)
+    #expect(expected[0].distance(to: newer, rect, running: [9, 12]) == nil)
+    #expect(expected[0].distance(to: newer, rect, running: [12]) != nil)
+    var damaged = memory
+    damaged.windows[0].weight = -4
+    var untouched = Engine()
+    #expect(untouched.resume(damaged, trees: false).isEmpty && untouched.tiles.isEmpty)
+    try Data("{\"version\":1".utf8).write(to: url)
+    #expect(SessionMemory.read(from: url) == nil)
+}
+
 @Test func hiddenWindowsStayClearOfADockOnTheRight() {
     let left = Display(
         id: 1, name: "Left", bounds: CGRect(x: -1200, y: 0, width: 1200, height: 800),
@@ -139,6 +177,32 @@ extension AccessibilityTests {
             await app.refreshTask?.value
             await app.writeTask?.value
             #expect(app.engine.page == page)
+        }
+        await session.end()
+    }
+
+    @Test @MainActor func aRestartPutsWindowsBack() async throws {
+        let session = try await Session()
+        let app = session.app
+        try app.dispatch("move-node-to-workspace 2", activate: false)
+        try app.dispatch("layout v_tiles", activate: false)
+        try app.dispatch("resize smart +60", activate: false)
+        await app.writeTask?.value
+        #expect(try await session.eventually { app.confirmedFocus == app.engine.selected })
+        func shape(_ app: Controller) -> [String] {
+            app.engine.tiles.map {
+                "\($0.page) \($0.floating) \($0.page == app.engine.page ? $0.frame.rect : .zero)"
+            }
+        }
+        let before = shape(app)
+        let again = try await session.relaunch()
+        #expect(shape(again) == before)
+        #expect(session.originals.count == 3 && again.engine.tiles.allSatisfy { !$0.sleeping })
+        let text = try String(contentsOf: again.memoryURL, encoding: .utf8)
+        #expect(!text.contains("title"))
+        await again.shutDown()
+        for (window, frame) in zip(session.windows, session.originals) {
+            #expect(window.snapshot()?.rect.approximatelyEquals(frame) == true)
         }
         await session.end()
     }

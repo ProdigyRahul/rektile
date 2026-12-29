@@ -69,6 +69,10 @@ final class Controller {
     @ObservationIgnored var shortcutTask: Task<Void, Never>?
     @ObservationIgnored var pendingShortcuts: [Shortcut] = []
     @ObservationIgnored var saveTask: Task<Void, Never>?
+    @ObservationIgnored var memoryTask: Task<Void, Never>?
+    @ObservationIgnored let memoryURL: URL
+    @ObservationIgnored var savedMemory: SessionMemory?
+    @ObservationIgnored var expected: [ExpectedWindow] = []
     @ObservationIgnored var messageTask: Task<Void, Never>?
     @ObservationIgnored var inCallback = false
     @ObservationIgnored var needsStartup = false
@@ -92,6 +96,7 @@ final class Controller {
     @ObservationIgnored var repairTicks = 0
     @ObservationIgnored var unlistedPID: pid_t?
     @ObservationIgnored var knownApps: [ApplicationInfo] = []
+    @ObservationIgnored var launches: [pid_t: TimeInterval] = [:]
     @ObservationIgnored var installedApps: [InstalledApplication] = []
     @ObservationIgnored var catalogTask: Task<Void, Never>?
     @ObservationIgnored var isDragging = false
@@ -109,6 +114,7 @@ final class Controller {
         self.desktop = desktop
         self.store = store
         self.persistent = persistent
+        self.memoryURL = support.appendingPathComponent("session.json")
         self.server = WindowServer(
             journal: RecoveryJournal(url: support.appendingPathComponent("recovery.json")))
         var loadError: String?
@@ -317,7 +323,29 @@ final class Controller {
             let changedFocus = old.page != engine.page || old.selected != engine.selected
             apply(focus: activate || changedFocus || action == "zoom" || engine.effective == .accordion)
         }
+        rememberSoon()
         onChange?()
+    }
+
+    /// Keep the first deadline, so a burst of commands causes one write.
+    func rememberSoon() {
+        guard persistent, isLive, memoryTask == nil else { return }
+        memoryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2), tolerance: .seconds(1))
+            guard let self, !Task.isCancelled else { return }
+            self.memoryTask = nil
+            await self.remember()
+        }
+    }
+
+    func remember() async {
+        guard persistent, !isPreview, !needsStartup, let originals = await server.originals() else { return }
+        let memory = SessionMemory(
+            engine: engine, keymap: input.keymap, labels: labels, originals: originals, launches: launches)
+        guard memory != savedMemory else { return }
+        savedMemory = memory
+        let url = memoryURL
+        await Task.detached(priority: .utility) { try? memory.write(to: url) }.value
     }
 
     func start(prompt: Bool = true) {
@@ -336,6 +364,9 @@ final class Controller {
             isPreview = false
             needsStartup = true
             preview = PreviewDesktop(populated: false)
+            if let memory = SessionMemory.read(from: memoryURL), memory.keymap == input.keymap.rawValue {
+                expected = engine.resume(memory, trees: aero != nil)
+            }
             // Return unused profile and preview allocation pages once,
             // before starting the event stream.
             malloc_zone_pressure_relief(nil, 0)
@@ -406,6 +437,8 @@ final class Controller {
         installedApps = []
         permissionTask?.cancel()
         refreshTask?.cancel()
+        memoryTask?.cancel()
+        memoryTask = nil
         frameScanPending = false
         writeTask?.cancel()
         placingFocus = false
@@ -430,6 +463,7 @@ final class Controller {
         stopMonitoring()
         saveTask?.cancel()
         flush()
+        await remember()
         if !isPreview { _ = await server.restore(displays: displays) }
     }
 
