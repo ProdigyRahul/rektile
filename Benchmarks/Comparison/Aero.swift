@@ -3,8 +3,8 @@ import Common
 @MainActor public func startMeasurement() async throws {
     let scope = ParentScope()
     scope.check()
-    unsafe _isCli = false
-    unsafe _isUnitTest = false
+    _isCli = false
+    _isUnitTest = false
     AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
     config = Config()
     config.persistentWorkspaces = ["1", "2"]
