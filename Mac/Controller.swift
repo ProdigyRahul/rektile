@@ -20,6 +20,7 @@ final class Controller {
     var mode: Mode = .preview
     var settings: ResolvedSettings
     var conflicts: [String] = []
+    var secureInput: SecureInput?
     var history = History()
     var busy = false
     var settingsIssue: String?
@@ -151,8 +152,11 @@ final class Controller {
         hotkeys.onBinding = { [weak self] shortcut in self?.receiveShortcut(shortcut) }
         events.writes = server.writes
         events.hide = { [weak self] app in self?.handleHide(app) }
-        events.change = { [weak self] reason in self?.scheduleScan(reason) }
         events.logout = { [weak self] in self?.prepareForLogout() }
+        events.change = { [weak self] reason in
+            if reason == .periodic { self?.checkSecureInput() }
+            self?.scheduleScan(reason)
+        }
     }
 
     func resetPreview() {
@@ -450,6 +454,7 @@ final class Controller {
         hotkeys.stop()
         bindingMode = "main"
         conflicts = []
+        secureInput = nil
         wantsFocus = false
         activatedPID = nil
         refreshInventory = true

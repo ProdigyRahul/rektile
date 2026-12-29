@@ -169,6 +169,7 @@ struct DesktopSource {
     }
     /// The windows on screen at a point, front to back.
     var windows: (CGPoint) -> [OnScreenWindow] = { OnScreenWindow.stack(at: $0) }
+    var secureInput: () -> SecureInput? = { SecureInput.current() }
 }
 
 extension Array where Element == Display {

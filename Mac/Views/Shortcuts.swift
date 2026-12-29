@@ -95,9 +95,23 @@ struct ShortcutList: View {
                 Label("In use by another app or macOS", systemImage: "exclamationmark.circle")
                     .foregroundStyle(Ink.accent)
             }
+            if let secure = controller.secureInput {
+                HStack {
+                    Label(
+                        "Secure Input is on. Letters, digits and symbols need ⌃ or ⌘ to work as shortcuts.",
+                        systemImage: "exclamationmark.circle"
+                    )
+                    .foregroundStyle(Ink.accent)
+                    .help("Apps turn it on to keep a password private. It ends when they let go.")
+                    .layoutPriority(1)
+                    Spacer()
+                    if let app = secure.app { Text("macOS reports \(app)").foregroundStyle(Ink.muted) }
+                }.lineLimit(1)
+            }
             Hairline()
             ShortcutGroups(controller: controller, matches: matches)
         }
+        .onAppear { controller.checkSecureInput() }
         .onChange(of: controller.input.keymap) { _, _ in selectedMode = "main" }
         .onDisappear { if controller.recording != nil { controller.record(nil) } }
     }

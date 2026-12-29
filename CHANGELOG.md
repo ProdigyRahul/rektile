@@ -18,6 +18,7 @@
 - Keep dialogs and windows with a fixed size on their own workspace, floating. They used to stay on screen on every workspace. A dialog no longer ends zoom.
 - Limit the width of a single window on a wide display and center it, with every tiling keymap. Off by default.
 - Focus the window under the pointer, now a setting for every tiling keymap. It waits until the pointer rests and no longer raises a tile through a dialog, menu or other window that covers it.
+- Say in the menu and in Shortcuts when macOS Secure Input pauses some of your shortcuts, with the app that macOS reports.
 - Build with Blood 0.0.26. That release refuses to open a project that asks for an older compiler, so `make setup` failed on a Mac with the current Blood.
 - Release the project under the MIT license, with a shorter README, a user guide, and contributing and security guidelines.
 - Compare features and performance with the current AeroSpace 0.23.0-Beta and Rectangle 2.0.7.

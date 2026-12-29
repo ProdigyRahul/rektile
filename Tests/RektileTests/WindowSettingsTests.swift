@@ -121,3 +121,31 @@ struct PointerFocusTests {
         #expect(app.focusFollowsMouse && !app.config.focusFollowsMouse)
     }
 }
+
+@MainActor
+struct SecureInputTests {
+    @Test func noticeOnlyAppearsWhileAnActiveShortcutIsPaused() throws {
+        var desktop = DesktopSource(registersGlobalKeys: true)
+        var held = false
+        desktop.secureInput = { held ? SecureInput(app: "Terminal") : nil }
+        let app = try Controller(persistent: false, desktop: desktop)
+        func notice(_ mode: Controller.Mode = .live) -> SecureInput? {
+            // Only the state is read. No shortcut is registered here.
+            app.mode = mode
+            app.checkSecureInput()
+            app.mode = .preview
+            return app.secureInput
+        }
+        held = true
+        #expect(notice() == nil, "Every default shortcut has Control")
+        try app.selectProfile(.aerospace)
+        #expect(notice(.preview) == nil && notice(.paused) == nil, "No shortcut is registered")
+        #expect(notice() == SecureInput(app: "Terminal"))
+        held = false
+        #expect(notice() == nil)
+        try app.selectProfile(.rektile)
+        try app.editSettings { $0.modifier = "alt" }
+        held = true
+        #expect(notice() != nil)
+    }
+}

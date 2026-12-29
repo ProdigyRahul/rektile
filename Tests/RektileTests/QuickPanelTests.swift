@@ -111,6 +111,26 @@ extension QuickPanelTests {
         #expect(status.menu.numberOfItems == 0)
     }
 
+    @Test func menuNamesTheSecureInputStateOnlyWhileItLasts() throws {
+        _ = NSApplication.shared
+        var held = true
+        var desktop = DesktopSource(registersGlobalKeys: true)
+        desktop.secureInput = { held ? SecureInput(app: "Terminal") : nil }
+        let manager = try Controller(persistent: false, desktop: desktop)
+        try manager.selectProfile(.aerospace)
+        let status = StatusMenu(manager: manager)
+        // Only the state is read. No shortcut is registered here.
+        manager.mode = .live
+        defer { manager.mode = .preview }
+        status.menuNeedsUpdate(status.menu)
+        let notice = try #require(status.menu.items.first { $0.title.contains("Secure Input") })
+        #expect(notice.isEnabled && notice.representedObject as? String == "shortcuts")
+        if #available(macOS 14.4, *) { #expect(notice.subtitle == "macOS reports Terminal") }
+        held = false
+        status.menuNeedsUpdate(status.menu)
+        #expect(!status.menu.items.contains { $0.title.contains("Secure Input") })
+    }
+
     @Test func registeredCarbonEventRoutesOnlyToTheMatchingAction() throws {
         _ = NSApplication.shared
         let hotkeys = Hotkeys()

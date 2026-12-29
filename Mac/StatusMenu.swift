@@ -65,6 +65,14 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(clear), object: nil)
         menu.removeAllItems()
         menu.addItem(withTitle: BuildInfo.label, action: nil, keyEquivalent: "")
+        manager.checkSecureInput()
+        if let secure = manager.secureInput {
+            let notice = item(
+                "Secure Input is pausing some shortcuts", "shortcuts", symbol: "exclamationmark.circle",
+                in: menu)
+            if #available(macOS 14.4, *), let app = secure.app { notice.subtitle = "macOS reports \(app)" }
+            menu.addItem(.separator())
+        }
         item("Quick actions…", "palette", symbol: "magnifyingglass", in: menu)
         if manager.engine.selected != 0 {
             item("Grid overlay…", "grid-overlay", symbol: "square.grid.3x3", in: menu)
@@ -136,14 +144,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         entry.submenu = items
     }
 
-    private func item(
+    @discardableResult private func item(
         _ title: String, _ command: String, symbol: String? = nil, checked: Bool = false, in menu: NSMenu
-    ) {
+    ) -> NSMenuItem {
         let entry = menu.addItem(withTitle: title, action: #selector(choose(_:)), keyEquivalent: "")
         entry.target = self
         entry.representedObject = command
         if let symbol { entry.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
         entry.state = checked ? .on : .off
+        return entry
     }
 
     @objc private func choose(_ sender: NSMenuItem) {

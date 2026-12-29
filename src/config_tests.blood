@@ -57,3 +57,17 @@ test "modifier order cannot hide a shortcut collision" {
     let bad = r#"{"modifier":"ctrl+cmd","bindings":[{"command":"zoom","keys":"cmd+ctrl+shift+h"}]}"#
     assert (try preferences(bad)).is_err()
 }
+
+test "Secure Input only pauses character keys without Control or Command" {
+    for keys in ["alt+h", "alt+shift+1", "alt+minus", "alt+keypad7", "j", "shift+slash", "alt+sectionsign"] {
+        assert pauses_in_secure_input(keys)
+    }
+    for keys in ["ctrl+alt+h", "alt+cmd+1", "cmd+minus", "alt+left", "alt+tab", "alt+return", "alt+space", "escape",
+        "f5", "alt+f12", "alt+keypadenter", "alt+pageup", "off"] {
+        assert !pauses_in_secure_input(keys)
+    }
+    for modifier in ["ctrl+alt", "ctrl+cmd"] {
+        assert !defaults(modifier).any { item => pauses_in_secure_input(item.keys) }
+    }
+    assert defaults("alt").any { item => pauses_in_secure_input(item.keys) }
+}

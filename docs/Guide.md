@@ -49,6 +49,8 @@ The default modifier is **Control–Option** (⌃⌥). Change the preset or clic
 
 Shortcuts work locally in the workspace preview. Global shortcuts are registered only during live tiling. If a key is already taken, the app flags it in Shortcuts. The Option-only preset can interfere with typing accented characters.
 
+macOS Secure Input keeps typing private, for example in a password field. While an app holds it, macOS types letters, digits and symbols into that app unless the shortcut includes Control or Command. Arrows, Return, Tab and function keys keep working. If one of your active shortcuts is affected, the menu bar menu and **Settings → Shortcuts** say so and show the app that macOS reports. That is usually the app in front, even if another one holds Secure Input.
+
 ## Layout behavior
 
 Drag a window's border to resize its tile, or its title bar onto another tile to swap them. Tall and Wide split off a primary pane. Drag its divider in the map to resize or double-click for a 50–50 split. Columns and Rows support weighted sizes. Grid fills the final row and follows the long axis of the display. Split keeps a binary divider tree. Use **Join** in Quick Actions to group the selection with a neighbor, then rotate or resize the pair independently. Accordion stacks windows with exposed edges.

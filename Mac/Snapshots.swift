@@ -50,11 +50,19 @@
             controller.resetPreview()
             controller.openSettings(.shortcuts)
             try render("shortcuts")
+            try controller.editSettings { $0.modifier = "alt" }
+            controller.secureInput = SecureInput(app: "Terminal")
+            try render("secure-input", width: 1024, height: 576)
+            controller.secureInput = nil
+            try controller.editSettings { $0.modifier = "ctrl+alt" }
             controller.openSettings(.snapping)
             try render("snapping", width: 1024, height: 576)
             try controller.selectProfile(.aerospace)
             controller.openSettings(.shortcuts)
             try render("aerospace-keys", dark: true, width: 1024, height: 576)
+            controller.secureInput = SecureInput(app: "Terminal")
+            try render("secure-input-dark", dark: true, width: 1024, height: 576)
+            controller.secureInput = nil
             try controller.selectProfile(.rektile)
             controller.openSettings(.general)
             try render("general", dark: true)

@@ -119,6 +119,29 @@ pub fn canonical_keys(keys: str) -> Option<str> {
     .Some(move normalized)
 }
 
+/// While an app holds Secure Input, macOS types letters, digits and symbols
+/// into the focused app instead of matching them with a global shortcut.
+/// Control or Command prevents that. Keys that move, confirm or delete still
+/// match. docs/Engineering.md lists what was measured. A key outside those
+/// groups counts as unaffected, so the notice never appears on a guess.
+priv fn pauses_in_secure_input(keys: str) -> bool {
+    let parts = keys.split("+")
+    if parts.contains("ctrl") || parts.contains("cmd") { return false }
+    let key = parts[parts.len() - 1]
+    match key {
+        "minus" | "equal" | "backslash" | "slash" | "leftbracket" | "rightbracket" | "period" | "comma" |
+        "semicolon" | "quote" | "grave" | "sectionsign" => true
+        "keypadenter" | "keypadclear" => false
+        _ => key.len() == 1 || key.starts_with("keypad")
+    }
+}
+
+@export("rt_pauses_in_secure_input")
+pub fn key_pauses(input: [u8]) -> bool {
+    if input.len() > 96 { return false }
+    pauses_in_secure_input(std.text.from_utf8_slice(input) ?? "off")
+}
+
 priv fn resolve_shortcuts(modifier: str, bindings: [Binding]) -> Vec<Shortcut> fails { ConfigError } {
     let shortcuts = defaults(modifier)
     let modified: Set<str> = Set.new()
