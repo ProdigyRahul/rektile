@@ -50,6 +50,10 @@ struct PointerRest {
     private var focus: UInt64 = 0
     private var samples = 0
     private var moved = false
+    private var still = 0
+
+    /// A pointer that has not moved for two seconds needs less attention.
+    var interval: Duration { .milliseconds(still < 30 ? 65 : 200) }
 
     /// True once per movement, on the second sample in the same place. A
     /// selection made in the meantime, for example with a key, wins.
@@ -59,8 +63,10 @@ struct PointerRest {
             point = next
             focus = current
             samples = 0
+            still = 0
             return false
         }
+        still += 1
         guard moved else { return false }
         samples += 1
         guard samples >= 2 else { return false }

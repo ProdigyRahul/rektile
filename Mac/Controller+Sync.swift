@@ -33,7 +33,12 @@ extension Controller {
 
     func scheduleScan(_ reason: DesktopEvents.Reason, immediately: Bool = false) {
         guard isLive else { return }
-        if reason == .periodic { refreshProfileIfNeeded() }
+        if reason == .periodic {
+            guard repairIsDue() else { return }
+        } else {
+            quietRepairs = 0
+            followPointer()
+        }
         // macOS queries LaunchServices for every process on each listing,
         // which blocks the main thread for about 10 ms. Notifications cover
         // ordinary changes. Confirm once on the next repair, then every 32 s.
@@ -45,7 +50,6 @@ extension Controller {
             request.desktop = true
         } else if reason == .periodic {
             request.desktop = true
-            repairTicks += 1
             if repairTicks == 1 || repairTicks.isMultiple(of: 8) { request.applications = true }
         }
         if case .activation(let pid) = reason {
@@ -80,6 +84,30 @@ extension Controller {
             await running?.value
             await self?.startScan()
         }
+    }
+
+    /// Asked every four seconds. After three repairs in a row without any
+    /// news, only every eighth one is due, until there is an event again.
+    private func repairIsDue() -> Bool {
+        guard desktop.sessionIsVisible() else {
+            // Nothing can be arranged behind the lock screen or while the
+            // displays sleep. The first repair after that is due at once.
+            quietRepairs = 0
+            pointerTask?.cancel()
+            pointerTask = nil
+            return false
+        }
+        followPointer()
+        checkSecureInput()
+        refreshProfileIfNeeded()
+        repairTicks += 1
+        // Without events, only a repair can tell what an app is doing.
+        let reported = events.unobserved.isEmpty && blockedApps.isEmpty
+        // An active event tap must not outlive the permission for long.
+        guard quietRepairs < 3 || !reported || !permissionGranted || repairTicks.isMultiple(of: 8)
+        else { return false }
+        quietRepairs += 1
+        return true
     }
 
     private func startScan() async {
@@ -282,6 +310,8 @@ extension Controller {
                     || (engine.effective == .accordion && prior.selected != engine.selected))
             apply(focus: refocus, repair: true)
             if !engine.arranges(like: prior) { rememberSoon() }
+            if result.incomplete || !result.seen.matches(lastSeen) { quietRepairs = 0 }
+            lastSeen = result.seen
             onChange?()
             return .done
         } catch {

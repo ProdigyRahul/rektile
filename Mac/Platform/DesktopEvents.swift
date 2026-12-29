@@ -58,7 +58,8 @@ final class DesktopEvents: NSObject {
             self, selector: #selector(screens), name: NSApplication.didChangeScreenParametersNotification,
             object: nil)
         // Some apps don't publish all AX events. A low-frequency repair
-        // scan also detects revocation or a late permission grant.
+        // scan also detects revocation or a late permission grant. The
+        // controller leaves most of them out while nothing happens.
         let timer = Timer(
             timeInterval: 4, target: self, selector: #selector(periodic), userInfo: nil, repeats: true)
         timer.tolerance = 0.6

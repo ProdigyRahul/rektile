@@ -120,6 +120,9 @@ final class Controller {
     @ObservationIgnored var confirmedFocus: UInt64 = 0
     @ObservationIgnored var checkedRefusal = false
     @ObservationIgnored var repairTicks = 0
+    /// Repairs since the last event or the last one that found any news.
+    @ObservationIgnored var quietRepairs = 0
+    @ObservationIgnored var lastSeen: [ObservedWindow] = []
     @ObservationIgnored var unlistedPID: pid_t?
     @ObservationIgnored var knownApps: [ApplicationInfo] = []
     @ObservationIgnored var launches: [pid_t: TimeInterval] = [:]
@@ -181,7 +184,6 @@ final class Controller {
         events.space = { [weak self] in self?.changedSpace = true }
         events.logout = { [weak self] in self?.prepareForLogout() }
         events.change = { [weak self] reason in
-            if reason == .periodic { self?.checkSecureInput() }
             self?.scheduleScan(reason)
         }
     }
@@ -495,6 +497,8 @@ final class Controller {
         secureInput = nil
         request = .everything
         reading = nil
+        quietRepairs = 0
+        lastSeen = []
         checkedRefusal = false
         unlistedPID = nil
         knownApps = []

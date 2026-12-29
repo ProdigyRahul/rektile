@@ -20,6 +20,7 @@
 - Show the file that has the problem, which can be the AeroSpace file, instead of always the settings file.
 - Step from an empty workspace to its neighbor with `workspace --stdin next|prev`.
 - Tile new windows without delay while another app keeps moving or resizing its own window.
+- Use less energy. Rektile looks for unreported changes less often while nothing happens, and not at all while the screen is locked or the displays sleep.
 - Pass clicks and scrolls on at once in the Omarchy keymap, even while Rektile is busy.
 - Keep trackpad swipes working after Rektile or the Mac was too busy for a moment. They used to stop until you paused and resumed tiling.
 - Keep shortcuts and the menu responsive while an app that doesn’t answer is opened or watched for the first time.

@@ -151,6 +151,8 @@ struct Inventory: Sendable {
     /// Windows recognized from the previous session, and the frame each one
     /// has when it floats.
     var returned: [UInt64: CGRect] = [:]
+    /// An app did not answer, so its windows are listed as they were.
+    var incomplete = false
     /// The desktop could not be read, so nothing in here is meaningful.
     var unavailable = false
 }
@@ -184,6 +186,7 @@ struct DesktopSource {
     /// The windows on screen at a point, front to back.
     var windows: (CGPoint) -> [OnScreenWindow] = { OnScreenWindow.stack(at: $0) }
     var secureInput: () -> SecureInput? = { SecureInput.current() }
+    var sessionIsVisible: () -> Bool = { Accessibility.sessionIsVisible }
 }
 
 extension Array where Element == Display {

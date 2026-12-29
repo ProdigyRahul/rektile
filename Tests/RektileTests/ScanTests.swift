@@ -10,6 +10,7 @@ struct ScanTests {
     private final class Desk {
         var scans = 0
         var time = Duration.milliseconds(40)
+        var visible = true
     }
 
     private func session(_ desk: Desk, _ body: @MainActor (Controller) async throws -> Void) async throws {
@@ -24,7 +25,7 @@ struct ScanTests {
                     desk.scans += 1
                     try? await Task.sleep(for: desk.time)
                     return []
-                }, frontmost: { nil }, activate: { _ in }))
+                }, frontmost: { nil }, activate: { _ in }, sessionIsVisible: { desk.visible }))
         app.access.trusted = { true }
         app.access.everyApp = { nil }
         app.start(prompt: false)
@@ -85,6 +86,32 @@ struct ScanTests {
             try app.dispatch("workspace 2", activate: true)
             await app.scanTask?.value
             #expect(!app.request.focus && app.request.activated == nil && app.request.windows)
+        }
+    }
+
+    @Test func repairsBecomeRareWhileNothingHappens() async throws {
+        let desk = Desk()
+        desk.time = .zero
+        try await session(desk) { app in
+            /// The ticks of the repair timer that led to a scan.
+            @MainActor func due(_ ticks: Range<Int>) async -> [Int] {
+                var due: [Int] = []
+                for tick in ticks {
+                    let before = desk.scans
+                    app.scheduleScan(.periodic)
+                    await app.refreshTask?.value
+                    if desk.scans > before { due.append(tick) }
+                }
+                return due
+            }
+            #expect(await due(1..<18) == [1, 2, 3, 8, 16])
+            app.scheduleScan(.focus)
+            await app.refreshTask?.value
+            #expect(await due(18..<25) == [18, 19, 20, 24])
+            desk.visible = false
+            #expect(await due(0..<9) == [])
+            desk.visible = true
+            #expect(await due(0..<1) == [0], "Right after unlocking")
         }
     }
 }

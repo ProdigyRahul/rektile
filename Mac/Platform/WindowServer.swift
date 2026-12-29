@@ -293,6 +293,7 @@ actor WindowServer {
             // Keep the layout as it was until the app answers again.
             guard let windows = listed else {
                 let stalled = !app.hidden && Accessibility.isRunning(app.pid)
+                if stalled { inventory.incomplete = true }
                 for entry in old {
                     entry.stalled = stalled
                     retained[entry.id] = entry
@@ -323,6 +324,7 @@ actor WindowServer {
                 guard !silent, var state = window.snapshot() else {
                     let status = silent ? .cannotComplete : window.status
                     silent = status == .cannotComplete
+                    if silent { inventory.incomplete = true }
                     if let entry = previous {
                         entry.stalled = true
                         retained[entry.id] = entry

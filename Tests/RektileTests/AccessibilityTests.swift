@@ -380,6 +380,7 @@ extension AccessibilityTests {
         #expect(screenReads == counts.0 + 1 && appReads == counts.1 + 1)
         // Window events and most repairs reuse the application list. The
         // first repair after a change and every eighth one read it again.
+        // Three without news in a row are enough until then.
         func reads(_ reason: DesktopEvents.Reason) async -> [Int] {
             let before = (screenReads, appReads)
             controller.scheduleScan(reason)
@@ -390,7 +391,8 @@ extension AccessibilityTests {
         #expect(await reads(.structure) == [1, 0])
         #expect(await reads(.applications) == [1, 1])
         for tick in 1...9 {
-            #expect(await reads(.periodic) == [1, tick == 1 || tick == 8 ? 1 : 0])
+            let due = tick <= 3 || tick == 8
+            #expect(await reads(.periodic) == [due ? 1 : 0, tick == 1 || tick == 8 ? 1 : 0], "\(tick)")
         }
         // A pending application refresh survives a later event.
         controller.scheduleScan(.applications)

@@ -105,6 +105,11 @@ struct PointerFocusTests {
         #expect(!settles(1) && !settles(1))
         rest.interrupt()
         #expect([1, 1, 1].map { settles($0) } == [false, false, false])
+        let busy = rest.interval
+        for _ in 0..<40 { _ = settles(1) }
+        #expect(rest.interval > busy)
+        _ = settles(2)
+        #expect(rest.interval == busy)
     }
 
     @Test func everyTilingKeymapCanFollowThePointer() throws {

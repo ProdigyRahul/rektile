@@ -82,7 +82,7 @@ extension Array where Element: BitwiseCopyable {
         if same { self = other }
     }
 
-    fileprivate func matches(_ other: Self) -> Bool {
+    func matches(_ other: Self) -> Bool {
         count == other.count
             && withUnsafeBytes { left in
                 other.withUnsafeBytes {

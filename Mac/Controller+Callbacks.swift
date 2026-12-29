@@ -38,6 +38,10 @@ extension Controller {
         gestures.configure(self)
         swipes.configure(self)
         updateLauncher()
+        followPointer()
+    }
+
+    func followPointer() {
         guard isLive && focusFollowsMouse && desktop.controlsPointer else {
             pointerTask?.cancel()
             pointerTask = nil
@@ -47,7 +51,7 @@ extension Controller {
         pointerTask = Task { [weak self] in
             var rest = PointerRest()
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(65))
+                try? await Task.sleep(for: rest.interval, tolerance: rest.interval / 4)
                 guard let self, !Task.isCancelled, self.isLive else { return }
                 guard NSEvent.pressedMouseButtons == 0, !NSApp.isActive,
                     let point = CGEvent(source: nil)?.location
