@@ -1,6 +1,6 @@
 Package {
     name: "rektile"
-    version: "0.6.0"
+    version: "0.7.0"
     entry: "rektile.main"
     caps: [.Process, .Fs, .Env, .Stdio, .Net, .Clock]
     toolchain: "0.0.26"

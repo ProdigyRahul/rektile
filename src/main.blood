@@ -1,7 +1,7 @@
 namespace rektile
 
 // The release gate compares the compiled CLI, manifest and both app bundles.
-pub const VERSION: str = "0.6.0"
+pub const VERSION: str = "0.7.0"
 
 priv const HELP: str = """
 Usage

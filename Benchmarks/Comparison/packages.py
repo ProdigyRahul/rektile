@@ -30,7 +30,7 @@ def main():
     parser.add_argument("--aerospace", type=Path, default=Path("/Applications/AeroSpace.app"))
     parser.add_argument("--aerospace-version", default="0.23.0-Beta")
     parser.add_argument("--rektile", type=Path, default=Path.home() / "Applications/Rektile.app")
-    parser.add_argument("--rektile-version", default="0.6.0")
+    parser.add_argument("--rektile-version", default="0.7.0")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
