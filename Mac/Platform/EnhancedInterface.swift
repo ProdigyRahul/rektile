@@ -39,12 +39,11 @@ final class EnhancedInterface: Sendable {
 
     func forget(except running: Set<pid_t>) { apps.withLock { $0.known.formIntersection(running) } }
 
-    /// Call this once per app and placement, before the first request, and
-    /// end the pause after the last frame was read. Nil if there is nothing
-    /// to turn off.
-    func pause(_ pid: pid_t) -> Pause? {
+    /// Call this before a request that moves a window of the app. Only the
+    /// first call before the next `resume` can cost anything.
+    @discardableResult func pause(_ pid: pid_t) -> Bool {
         let begins = apps.withLock { $0.known.contains(pid) && $0.paused.insert(pid).inserted }
-        guard begins else { return nil }
+        guard begins else { return false }
         // The tool can have quit since the last scan. Turning the attribute
         // back on would then leave it on for good, so look once more.
         guard read(pid) else {
@@ -52,21 +51,19 @@ final class EnhancedInterface: Sendable {
                 apps.paused.remove(pid)
                 apps.known.remove(pid)
             }
-            return nil
+            return false
         }
         // A busy app can carry this out after the reply timed out, so the
         // pause has to be ended in any case.
         write(pid, false)
-        return Pause(pid: pid, owner: self)
+        return true
     }
 
-    struct Pause: Sendable {
-        fileprivate let pid: pid_t
-        fileprivate let owner: EnhancedInterface
-
-        func end() {
-            owner.write(pid, true)
-            owner.apps.withLock { _ = $0.paused.remove(pid) }
+    /// Call this after the last frame was read.
+    func resume() {
+        for pid in apps.withLock({ $0.paused }) {
+            write(pid, true)
+            apps.withLock { _ = $0.paused.remove(pid) }
         }
     }
 }

@@ -163,6 +163,7 @@ actor WindowServer {
         guard let i = pendingRecovery.firstIndex(where: { $0.matches(app, snapshot) }) else { return snapshot }
         let marker = pendingRecovery[i]
         if marker.minimized && !window.setFlag(kAXMinimizedAttribute, false) { return snapshot }
+        enhanced.pause(app.pid)
         if window.place(displays.reachable(marker.original, or: marker.original), from: snapshot.rect) {
             pendingRecovery.remove(at: i)
             return window.snapshot() ?? snapshot
@@ -262,11 +263,13 @@ actor WindowServer {
         }
         opened.follow(apps)
         enhanced.forget(except: Set(apps.map(\.pid)))
+        defer { enhanced.resume() }
         for app in apps {
             let rule = rules.first { $0.bundleID == app.bundleID }
             let previousForPID = byPID[app.pid] ?? []
             let old = previousForPID.first?.owner.launched == app.launched ? previousForPID : []
             if rule?.behavior == .ignore {
+                if !old.isEmpty { enhanced.pause(app.pid) }
                 for entry in old { _ = entry.restore(on: displays) }
                 opened.ignore(app.pid)
                 continue
@@ -438,6 +441,7 @@ actor WindowServer {
             entry.requested = nil
             entry.adjusted = nil
             entry.movedByRektile = true
+            enhanced.pause(entry.owner.pid)
             // This move is measured below, so its own echo carries no news.
             writes.begin(entry.element)
             return entry.element.position(expected.parked.origin)
@@ -512,6 +516,7 @@ actor WindowServer {
             entry.resumeFrame = nil
             return .settled(true)
         }
+        enhanced.pause(entry.owner.pid)
         writes.begin(element)
         entry.movedByRektile = true
         if tiled, entry.parked == nil, let visible, visible.contains(current), visible.contains(frame),
@@ -663,6 +668,7 @@ actor WindowServer {
     ) -> Report {
         var report = Report()
         guard !Task.isCancelled, !displays.isEmpty else { return report }
+        defer { enhanced.resume() }
         let visible = model.visiblePages
         var hiding: [(entry: Tracked, expected: ParkedFrame)] = []
         var returning: [(tile: Tile, entry: Tracked)] = []
@@ -739,7 +745,9 @@ actor WindowServer {
     @discardableResult func restore(keepIdentities: Bool = false, displays: [Display] = []) -> Set<String> {
         var refused: Set<String> = []
         opened.startOver()
+        defer { enhanced.resume() }
         for entry in entries.values {
+            enhanced.pause(entry.owner.pid)
             let frame = entry.managedFrame
             entry.opened = false
             if entry.restore(on: displays) {

@@ -27,55 +27,54 @@ struct EnhancedInterfaceTests {
             }
         }
         enhanced.learn(false, for: 1)
-        #expect(enhanced.pause(1) == nil && enhanced.pause(2) == nil)
+        #expect(!enhanced.pause(1) && !enhanced.pause(2))
+        enhanced.resume()
         #expect(log().isEmpty, "Other apps cost no request")
 
         enhanced.learn(true, for: 1)
-        let pause = enhanced.pause(1)
-        #expect(pause != nil && enhanced.pause(1) == nil)
+        #expect(enhanced.pause(1) && !enhanced.pause(1))
         // A scan in between sees it off, but must not take that for news.
         enhanced.learn(false, for: 1)
-        pause?.end()
+        enhanced.resume()
+        enhanced.resume()
         #expect(log() == ["read 1", "false 1", "true 1"])
-        #expect(enhanced.pause(1) != nil)
+        #expect(enhanced.pause(1))
         enhanced.learn(true, for: 2)
         enhanced.forget(except: [1])
-        #expect(enhanced.pause(2) == nil)
+        #expect(!enhanced.pause(2))
 
         // The tool that wanted it has quit since the last scan.
         let other = EnhancedInterface(
             read: { _ in false }, write: { _, _ in Issue.record("Nothing to restore") })
         other.learn(true, for: 1)
-        #expect(other.pause(1) == nil)
+        #expect(!other.pause(1))
+        other.resume()
     }
 }
 
 extension AccessibilityTests {
-    @Test @MainActor func theAttributeIsLearnedByAScanAndRestored() async throws {
+    /// AppKit animates moves while the attribute is on, and a window that is
+    /// moved and resized then never reaches its place.
+    @Test @MainActor func windowsArriveWhileAnAppAnimatesItsMoves() async throws {
         let session = try await Session()
-        let pid = session.fixture.processIdentifier
-        let element = AXUIElement.application(pid)
+        let app = session.app
+        let element = AXUIElement.application(session.fixture.processIdentifier)
         let key = "AXEnhancedUserInterface"
-        let info = await session.desktop.applications()
-        let server = session.app.server
-        #expect(server.enhanced.pause(pid) == nil)
-        let direct = element.overview(focus: true)
-        #expect(direct.windows?.count == element.windows?.count && direct.focused == element.focusedWindow)
-
+        #expect(try await session.eventually { session.arranged() })
         _ = element.setFlag(key, true)
         try #require(element.flag(key))
-        _ = await server.scan(apps: info, frontmost: pid, rules: [])
-        let window = try #require(session.windows.first)
-        let from = try #require(window.snapshot()?.rect)
-        let target = CGRect(x: from.minX + 40, y: from.minY + 30, width: 520, height: 300)
-        let pause = try #require(server.enhanced.pause(pid))
-        #expect(!element.flag(key))
-        // Without the pause this window never gets to the new position.
-        #expect(window.place(target, from: from))
-        #expect(window.snapshot()?.rect.approximatelyEquals(target) == true)
-        pause.end()
-        #expect(element.flag(key))
+        // The next scan finds out.
+        app.scheduleScan(.structure, immediately: true)
+        await app.refreshTask?.value
+
+        for command in ["layout v_tiles", "layout h_tiles", "workspace 2", "workspace 1"] {
+            try app.dispatch(command, activate: false)
+            await app.writeTask?.value
+            #expect(session.arranged(), "\(command)")
+            #expect(element.flag(key), "\(command)")
+        }
         _ = element.setFlag(key, false)
         await session.end()
+        #expect(!element.flag(key))
     }
 }
