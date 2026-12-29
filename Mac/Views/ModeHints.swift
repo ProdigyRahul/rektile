@@ -25,7 +25,7 @@ struct ModeHint: View {
 
     var body: some View {
         let shown = keys.prefix(Self.limit)
-        let rows = max(6, (shown.count + 1) / 2)
+        let rows = shown.count > 6 ? (shown.count + 1) / 2 : 6
         VStack(alignment: .leading, spacing: 14) {
             Text(name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
             HStack(alignment: .top, spacing: 32) {
