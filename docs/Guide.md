@@ -57,7 +57,7 @@ The default modifier is **Control–Option** (⌃⌥). Change the preset or clic
 | Keys | Action |
 | --- | --- |
 | ⌃⌥ P | Open Quick Actions. Type a name, use the arrows and press Return |
-| ⌃⌥ H / J / K / L | Focus left, down, up or right |
+| ⌃⌥ H / J / K / L | Focus left, down, up or right, also on the display next to this one |
 | ⌃⌥ ⇧ H / J / K / L | Swap with a neighbor |
 | ⌃⌥ Tab / ⇧ Tab | Focus next or previous |
 | ⌃⌥ 1–9 | Switch workspace |

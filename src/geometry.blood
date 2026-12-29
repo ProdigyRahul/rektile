@@ -52,6 +52,12 @@ pub fn Rect.distance_squared(r: Rect, other: Rect) -> i64 {
 @derive(Copy, Eq, Show)
 pub enum Direction { Left, Down, Up, Right }
 
+/// Whether going straight in a direction can lead from one to the other.
+pub fn Rect.faces(r: Rect, other: Rect, direction: Direction) -> bool {
+    if direction is .Left | .Right { r.y < other.y + other.h && other.y < r.y + r.h }
+    else { r.x < other.x + other.w && other.x < r.x + r.w }
+}
+
 /// Resolve directional focus by edge proximity. A window on the same
 /// visual row/column always beats a diagonal, even on a wider monitor.
 pub fn Rect.score(r: Rect, other: Rect, direction: Direction) -> Option<i64> {

@@ -151,14 +151,14 @@ priv fn execute(mut m: Model, cmd: Command) -> bool {
             let target = resolve(m, dest)
             return m.transfer(focused, target, cmd is .Follow(_))
         }
-        .Focus(d) | .Move(d) => {
+        .Focus(d) => return focus_toward(mut m, d)
+        .Move(d) => {
             if desk.zoomed != 0 {
                 m.desks[page - 1].zoomed = 0
                 m.arrange()
             }
-            let .Some(target) = m.neighbor(d, cmd is .Move(_)) else { return false }
-            if cmd is .Move(_) { return m.exchange(focused, target) }
-            return m.focus(target)
+            let .Some(target) = m.neighbor(d, true) else { return false }
+            return m.exchange(focused, target)
         }
         .Join(direction) => return join(mut m, direction)
         .Promote => {

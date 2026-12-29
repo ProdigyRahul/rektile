@@ -263,17 +263,46 @@ pub fn Model.neighbor(m: Model, direction: Direction, tiled_only: bool) -> Optio
 
 priv fn neighbor_of(m: Model, i: u64, direction: Direction, tiled_only: bool) -> Option<u64> {
     let origin = m.clients[i]
+    nearest_window(m, origin.page, origin.frame, origin.id, direction, tiled_only)
+}
+
+priv fn nearest_window(m: Model, page: u64, frame: Rect, except: u64, direction: Direction, tiled_only: bool) -> Option<u64> {
     let best: Option<u64> = .None
     let score = std.i64.MAX
     for client in m.clients {
-        if client.page != origin.page || client.id == origin.id || client.sleeping || client.state.concealed { continue }
+        if client.page != page || client.id == except || client.sleeping || client.state.concealed { continue }
         if tiled_only && client.floating { continue }
-        if origin.frame.score(client.frame, direction) is .Some(value) && value < score {
+        if frame.score(client.frame, direction) is .Some(value) && value < score {
             score = value
             best = .Some(client.id)
         }
     }
     best
+}
+
+/// Where no window is left in that direction, the focus goes on to the
+/// next display: to its closest window, or to its empty workspace.
+priv fn focus_toward(mut m: Model, direction: Direction) -> bool {
+    let page = m.session.current
+    let zoomed = m.desks[page - 1].zoomed
+    if zoomed != 0 {
+        m.desks[page - 1].zoomed = 0
+        m.arrange()
+    }
+    if m.neighbor(direction, false) is .Some(target) { return m.focus(target) }
+    m.desks[page - 1].zoomed = zoomed
+    let .Some(source) = m.screen(page) else { return false }
+    let .Some(next) = screen_neighbor(m, source, direction, false) else { return false }
+    // Displays side by side rarely line up, but neither is above the other.
+    if !m.screens[source].area.faces(m.screens[next].area, direction) { return false }
+    let from = if m.index(m.focused()) is .Some(i) { m.clients[i].frame } else { m.screens[source].area }
+    let to = m.screens[next].page
+    // A zoomed window covers all others there.
+    if m.desks[to - 1].zoomed == 0 && nearest_window(m, to, from, 0, direction, false) is .Some(target) {
+        return m.focus(target)
+    }
+    m.activate(to)
+    true
 }
 
 priv fn cycle_index(index: u64, count: u64, forward: bool) -> u64 {

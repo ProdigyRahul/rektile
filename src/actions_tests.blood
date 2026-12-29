@@ -113,6 +113,49 @@ test "monitor selection never assigns one workspace to two displays" {
     assert m.session.current == 6
 }
 
+test "focus in a direction goes on to the next display and comes back" {
+    let m = fixture(4)
+    m.screens.push(Screen { id: 2, area: Rect { x: 1300, y: 0, w: 1920, h: 1080 } })
+    m.attach()
+    for id in 3u64..=4 { assert m.transfer(id, 2, false) }
+    assert run_cmd(mut m, "layout columns")
+    // The closest window counts there, not the one used last.
+    assert run_cmd(mut m, "raise 4")
+    assert run_cmd(mut m, "layout columns")
+    assert run_cmd(mut m, "raise 2")
+    assert run_cmd(mut m, "focus right")
+    assert m.focused() == 3 && m.session.current == 2
+    assert run_cmd(mut m, "focus right")
+    assert m.focused() == 4
+    // The first display is a little higher, but not above this one.
+    for way in ["right", "up", "down"] { assert !run_cmd(mut m, "focus $way") }
+    assert run_cmd(mut m, "focus left")
+    assert run_cmd(mut m, "focus left")
+    assert m.focused() == 2 && m.session.current == 1
+
+    // Zoomed windows stay zoomed on both displays.
+    assert run_cmd(mut m, "raise 4")
+    assert run_cmd(mut m, "zoom")
+    assert run_cmd(mut m, "raise 2")
+    assert run_cmd(mut m, "zoom")
+    assert run_cmd(mut m, "focus right")
+    assert m.focused() == 4 && m.desks[0].zoomed == 2 && m.desks[1].zoomed == 4
+    assert m.clients[m.index(2) ?? 0].frame == m.screens[0].area.inset(12)
+    assert m.clients[m.index(4) ?? 0].frame == m.screens[1].area.inset(12)
+
+    // An empty workspace is a stop as well, in both directions.
+    assert run_cmd(mut m, "workspace 6")
+    assert m.focused() == 0
+    assert run_cmd(mut m, "focus left")
+    assert m.focused() == 2
+    assert run_cmd(mut m, "focus right")
+    assert m.focused() == 0 && m.session.current == 6
+    // Moving a window still ends at the edge of the display.
+    assert run_cmd(mut m, "focus left")
+    assert !run_cmd(mut m, "move right")
+    assert valid_state(m)
+}
+
 test "temporary hiding, reopening and removal preserve valid focus" {
     let m = fixture(3)
     let hidden = Observation { id: 1, frame: m.clients[0].frame, sleeping: true }
