@@ -16,6 +16,24 @@ enum Accessibility {
             NSWorkspace.shared.open(url)
         }
     }
+
+    /// False behind the lock screen, for a user who is switched out and
+    /// while the displays are asleep.
+    static var sessionIsVisible: Bool {
+        guard CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return false }
+        // There is no session to ask about without a window server.
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return true }
+        return session["CGSSessionScreenIsLocked"] as? Bool != true
+            && session[kCGSessionOnConsoleKey as String] as? Bool != false
+    }
+
+    /// Whether the process is still there and not on its way out.
+    static func isRunning(_ pid: pid_t) -> Bool {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size
+            && info.pbi_status != UInt32(SZOMB) && info.pbi_flags & UInt32(PROC_FLAG_INEXIT) == 0
+    }
 }
 
 extension AXUIElement {
@@ -29,6 +47,13 @@ extension AXUIElement {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(self, key as CFString, &value) == .success else { return nil }
         return value
+    }
+
+    /// A closed window's element is invalid for good. An unselected tab and
+    /// a window on another macOS Space still answer.
+    var status: AXError {
+        var value: CFTypeRef?
+        return AXUIElementCopyAttributeValue(self, kAXRoleAttribute as CFString, &value)
     }
 
     func settable(_ key: String) -> Bool {

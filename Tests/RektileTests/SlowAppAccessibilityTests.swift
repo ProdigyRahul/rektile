@@ -6,7 +6,7 @@ import Testing
 /// Accessibility requests time out after 120 ms, but a busy app still
 /// applies them once it wakes up. The measured frame must win.
 extension AccessibilityTests {
-    @MainActor private struct Session {
+    @MainActor struct Session {
         let fixture = Process()
         let input = Pipe()
         let app: Controller
@@ -14,7 +14,7 @@ extension AccessibilityTests {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let bounds: CGRect
 
-        init() async throws {
+        init(departed: @escaping (pid_t) -> Bool = { _ in false }) async throws {
             try #require(Accessibility.trusted)
             fixture.executableURL = URL(
                 fileURLWithPath: try #require(ProcessInfo.processInfo.environment["REKTILE_FIXTURE"]))
@@ -36,7 +36,8 @@ extension AccessibilityTests {
             let desk = Display(
                 id: real.id, name: "Test", bounds: real.bounds, usable: real.usable.insetBy(dx: 20, dy: 30))
             let desktop = DesktopSource(
-                displays: { [desk] }, applications: { [info] }, frontmost: { pid }, activate: { _ in })
+                displays: { [desk] }, applications: { [info] }, frontmost: { pid }, departed: departed,
+                activate: { _ in })
             app = try Controller(store: SettingsStore(directory: folder), support: folder, desktop: desktop)
             let profile = "persistent-workspaces = ['1', '2']\n[mode.main.binding]\nalt-1 = 'workspace 1'\n"
             try app.useProfile(
@@ -53,6 +54,15 @@ extension AccessibilityTests {
         func hang(_ tenths: Int) async throws {
             try input.fileHandleForWriting.write(contentsOf: Data([UInt8(48 + tenths)]))
             try await Task.sleep(for: .milliseconds(15))
+        }
+
+        func send(_ key: Character) throws {
+            try input.fileHandleForWriting.write(contentsOf: Data(String(key).utf8))
+        }
+
+        func eventually(_ condition: () -> Bool) async throws -> Bool {
+            for _ in 0..<100 where !condition() { try await Task.sleep(for: .milliseconds(40)) }
+            return condition()
         }
 
         func arranged() -> Bool {

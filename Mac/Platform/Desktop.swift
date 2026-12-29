@@ -95,9 +95,13 @@ struct Inventory: Sendable {
     var seen: [ObservedWindow] = []
     var labels: [UInt64: WindowLabel] = [:]
     var active: UInt64 = 0
+    /// Where the active window was in the scan before this one.
+    var activeBefore: CGRect?
     var parkedFocus: UInt64 = 0
     var nativeFocus: UInt64 = 0
     var fullscreen: Set<UInt64> = []
+    /// The desktop could not be read, so nothing in here is meaningful.
+    var unavailable = false
 }
 
 /// The set of processes and work areas forms the desktop boundary. Tests
@@ -110,6 +114,13 @@ struct DesktopSource {
     var displays: () -> [Display] = { Display.connected() }
     var applications: () -> [ApplicationInfo] = { ApplicationInfo.running() }
     var frontmost: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+    /// Whether the app stopped being in front because it quit or was hidden.
+    var departed: (pid_t) -> Bool = { pid in
+        guard Accessibility.isRunning(pid), let app = NSRunningApplication(processIdentifier: pid) else {
+            return true
+        }
+        return app.isTerminated || app.isHidden
+    }
     var activate: (pid_t) -> Void = { pid in
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     }

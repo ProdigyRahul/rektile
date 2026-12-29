@@ -36,10 +36,17 @@ actor WindowServer {
     private final class Tracked {
         let id: UInt64
         let owner: ApplicationInfo
-        let element: AXUIElement
+        /// Changes when another native tab of the same window is selected.
+        var element: AXUIElement
         var original: CGRect
         var movedByRektile = false
         var suspended = false
+        /// The window exists, but its app does not list it: it is on another
+        /// macOS Space, behind a fullscreen window or an unselected tab.
+        var absentSince: ContinuousClock.Instant?
+        /// The app did not answer the last scan.
+        var stalled = false
+        var sleeping = false
         var last: WindowSnapshot
         var parked: ParkedFrame?
         // A parked or paused window shows a temporary physical frame.
@@ -70,6 +77,11 @@ actor WindowServer {
                 lowerHeight = Int32(actual.height.rounded(.down))
             }
             return previous != (lowerWidth, lowerHeight)
+        }
+
+        /// A new tab can be listed a moment after the previous one leaves.
+        func leftTile(at frame: CGRect) -> Bool {
+            last.rect.approximatelyEquals(frame) && (absentSince.map { .now - $0 < .seconds(1) } ?? true)
         }
 
         init(id: UInt64, app: ApplicationInfo, element: AXUIElement, snapshot: WindowSnapshot) {
@@ -108,10 +120,15 @@ actor WindowServer {
     private var entries: [UInt64: Tracked] = [:]
     private var nextID: UInt64 = 1
     private let journal: RecoveryJournal
+    private let sessionIsVisible: @Sendable () -> Bool
     private var pendingRecovery: [ParkedFrame]
 
-    init(journal: RecoveryJournal) {
+    init(
+        journal: RecoveryJournal,
+        sessionIsVisible: @escaping @Sendable () -> Bool = { Accessibility.sessionIsVisible }
+    ) {
         self.journal = journal
+        self.sessionIsVisible = sessionIsVisible
         self.pendingRecovery = journal.read()
     }
 
@@ -142,6 +159,7 @@ actor WindowServer {
         _ entry: Tracked, sleeping: Bool, rule: AppRule?, inventory: inout Inventory
     ) {
         let owner = entry.owner
+        entry.sleeping = sleeping
         // Never feed a parked corner back as a floating window's home.
         let rect = entry.resumeFrame ?? (entry.parked == nil ? entry.last.rect : entry.original)
         inventory.seen.append(
@@ -162,6 +180,7 @@ actor WindowServer {
         inventory.labels.reserveCapacity(entries.count)
         let byPID = Dictionary(grouping: entries.values, by: \.owner.pid)
         let recovering = !pendingRecovery.isEmpty
+        var checkedSession = false
         pendingRecovery.removeAll { marker in
             !apps.contains { $0.pid == marker.pid && $0.launched == marker.launched }
         }
@@ -174,14 +193,34 @@ actor WindowServer {
                 continue
             }
             let application = AXUIElement.application(app.pid)
+            let listed = app.hidden ? nil : application.windows
+            let missing = old.filter { entry in
+                listed?.contains { CFEqual($0, entry.element) } != true
+            }
+            var hidden = listed == nil ? [] : missing.filter { $0.element.status != .invalidUIElement }
+            // Apps stop reporting windows behind the lock screen and while
+            // the displays sleep. Nothing read then means that one closed.
+            if !checkedSession, !app.hidden,
+                hidden.count < missing.count || hidden.contains(where: { $0.absentSince == nil })
+            {
+                checkedSession = true
+                guard sessionIsVisible() else {
+                    inventory.unavailable = true
+                    return inventory
+                }
+            }
             // A transient timeout is not evidence that all windows closed.
-            guard !app.hidden, let windows = application.windows else {
+            // Keep the layout as it was until the app answers again.
+            guard let windows = listed else {
+                let stalled = !app.hidden && Accessibility.isRunning(app.pid)
                 for entry in old {
+                    entry.stalled = stalled
                     retained[entry.id] = entry
-                    append(entry, sleeping: true, rule: rule, inventory: &inventory)
+                    append(entry, sleeping: !stalled || entry.sleeping, rule: rule, inventory: &inventory)
                 }
                 continue
             }
+            var silent = false
             // CF equality identifies a window across scans. Keep the
             // cheaper linear path for applications with just a few windows.
             let indexed =
@@ -190,19 +229,44 @@ actor WindowServer {
             let focused = frontmost == app.pid ? application.focusedWindow : nil
             for window in windows {
                 AXUIElementSetMessagingTimeout(window, 0.12)
-                let previous = indexed == nil ? old.first { CFEqual($0.element, window) } : indexed?[window]
-                guard var state = window.snapshot() else {
+                var previous = indexed == nil ? old.first { CFEqual($0.element, window) } : indexed?[window]
+                guard !silent, var state = window.snapshot() else {
+                    let status = silent ? .cannotComplete : window.status
+                    silent = status == .cannotComplete
                     if let entry = previous {
+                        entry.stalled = true
                         retained[entry.id] = entry
-                        append(entry, sleeping: true, rule: rule, inventory: &inventory)
+                        append(
+                            entry, sleeping: entry.sleeping || !silent, rule: rule, inventory: &inventory)
                     }
                     continue
                 }
+                // Every native tab is a window of its own and only the
+                // selected one is listed. The tab that takes over the frame
+                // of one that just left also takes over its tile.
+                if previous == nil || previous?.absentSince != nil,
+                    let index = hidden.firstIndex(where: { $0.leftTile(at: state.rect) }),
+                    previous != nil || window.movableWindow
+                {
+                    let tile = hidden[index]
+                    if let known = previous {
+                        // Both tabs had a tile before their windows merged.
+                        known.element = tile.element
+                        hidden[index] = known
+                    } else {
+                        hidden.remove(at: index)
+                    }
+                    tile.element = window
+                    previous = tile
+                }
+                let before = previous?.last.rect
                 if !pendingRecovery.isEmpty { state = recover(app, window, state) }
                 let entry: Tracked
                 if let previous {
                     entry = previous
                     entry.last = state
+                    entry.absentSince = nil
+                    entry.stalled = false
                     if entry.suspended && !state.fullscreen && !state.minimized {
                         if !state.rect.approximatelyEquals(entry.original) { entry.resumeFrame = nil }
                         entry.original = state.rect
@@ -225,12 +289,18 @@ actor WindowServer {
                     if !dormant {
                         if entry.parked == nil {
                             inventory.active = entry.id
+                            inventory.activeBefore = before
                         } else {
                             inventory.parkedFocus = entry.id
                         }
                     }
                     if state.fullscreen { inventory.nativeFocus = entry.id }
                 }
+            }
+            for entry in hidden where retained[entry.id] == nil {
+                if entry.absentSince == nil { entry.absentSince = .now }
+                retained[entry.id] = entry
+                append(entry, sleeping: true, rule: rule, inventory: &inventory)
             }
         }
         let lostParked = entries.values.contains { $0.parked != nil && retained[$0.id] == nil }
@@ -342,7 +412,11 @@ actor WindowServer {
         }
     }
 
-    func apply(_ model: Engine, displays: [Display], focus: Bool, frontmostOnEmpty: pid_t? = nil) -> Report {
+    /// A repair follows a scan, so it leaves out apps that just failed to
+    /// answer. A command still asks them, and they may comply later.
+    func apply(
+        _ model: Engine, displays: [Display], focus: Bool, frontmostOnEmpty: pid_t? = nil, repair: Bool = false
+    ) -> Report {
         var report = Report()
         guard !Task.isCancelled, let edge = displays.max(by: { $0.bounds.maxX < $1.bounds.maxX }) else {
             return report
@@ -357,7 +431,7 @@ actor WindowServer {
         var resumed = false
         var reconcile = false
         for (index, tile) in model.tiles.enumerated() where !tile.sleeping {
-            guard let entry = entries[tile.id] else { continue }
+            guard let entry = entries[tile.id], !(repair && entry.stalled) else { continue }
             if visible.contains(tile.page) && !tile.state.concealed {
                 if entry.parked != nil {
                     // Unpark before hiding the outgoing page. The previous
@@ -410,10 +484,10 @@ actor WindowServer {
             report.focusPID = entry.owner.pid
             if !entry.element.raise() { report.refused.insert(entry.owner.name) }
         } else if focus, model.selected == 0, let pid = frontmostOnEmpty,
-            hiding.contains(where: { $0.0.owner.pid == pid }),
+            entries.values.contains(where: { $0.owner.pid == pid && $0.parked != nil }),
             let focused = AXUIElement.application(pid).focusedWindow,
-            hiding.contains(where: {
-                $0.0.owner.pid == pid && $0.0.parked != nil && CFEqual($0.0.element, focused)
+            entries.values.contains(where: {
+                $0.owner.pid == pid && $0.parked != nil && CFEqual($0.element, focused)
             })
         {
             // A parked window can still receive keystrokes on an empty
@@ -506,7 +580,8 @@ extension WindowServer {
             let focused = AXUIElement.application(pid).focusedWindow
         else { return nil }
         return entries.values.first {
-            $0.owner.pid == pid && !$0.suspended && $0.parked == nil && !$0.last.fullscreen
+            $0.owner.pid == pid && !$0.suspended && $0.absentSince == nil && $0.parked == nil
+                && !$0.last.fullscreen
                 && !$0.last.minimized && CFEqual($0.element, focused)
         }?.id
     }

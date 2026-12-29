@@ -20,6 +20,7 @@ extension Controller {
         }
         if case .activation(let pid) = reason {
             activatedPID = pid
+            if frontPID != pid { (previousPID, frontPID) = (frontPID, pid) }
             wantsFocus = true
             if unlistedPID == pid { unlistedPID = nil }
         } else if reason == .focus {
@@ -28,6 +29,9 @@ extension Controller {
             refreshWindows = true
         }
         if reason == .frame && NSEvent.pressedMouseButtons & 1 != 0 {
+            if let point = CGEvent(source: nil)?.location {
+                dragPath = (isDragging ? dragPath?.start ?? point : point, point)
+            }
             isDragging = true
             edges.begin(self)
         }
@@ -108,16 +112,26 @@ extension Controller {
             scheduleScan(.structure)
             return
         }
+        // Pending flags stay set for the first repair after unlocking.
+        guard !result.unavailable else { return }
         do {
             let prior = engine
             var activeID = (wantsFocus || isDragging) ? result.active : 0
             // Switching apps can reveal a parked window. An ordinary AX
-            // focus echo or a notification from a different PID cannot.
+            // focus echo or a notification from a different PID cannot. Nor
+            // can macOS picking the next app after one quit or was hidden.
             if let pid = activatedPID, pid == frontmost, result.parkedFocus != 0,
-                result.labels[result.parkedFocus]?.pid == pid
+                result.labels[result.parkedFocus]?.pid == pid, !(previousPID.map(desktop.departed) ?? false)
             {
                 activeID = result.parkedFocus
             }
+            // The keyboard must not stay in a window on a hidden workspace.
+            // Ask once, since an app may refuse to give up its focus, and
+            // not while the notice about a newly chosen app is on its way.
+            let strayFocus =
+                wantsFocus && result.parkedFocus != 0 && activeID != result.parkedFocus
+                && returnedFocus != result.parkedFocus && frontmost == frontPID
+            if strayFocus || result.parkedFocus == 0 { returnedFocus = result.parkedFocus }
             wantsFocus = false
             activatedPID = nil
             if full { engine.assign(screens, pins: aero?.pins ?? []) }
@@ -155,10 +169,11 @@ extension Controller {
             history.invalidateIfNeeded(prior, engine)
             if isDragging {
                 isDragging = false
+                defer { dragPath = nil }
                 if let drop {
                     engine = try drop.plan(engine, for: activeID, catalog: snapLayer.items)
                     history.record(prior)
-                } else {
+                } else if try !handleResize(result: result) {
                     try handleDrop(result: result)
                 }
             }
@@ -172,9 +187,9 @@ extension Controller {
             }
             if !prior.screens.isEmpty { followMonitor(from: prior.currentScreen?.id) }
             let refocus =
-                engine.page != prior.page
+                strayFocus || engine.page != prior.page
                 || (engine.effective == .accordion && prior.selected != engine.selected)
-            apply(focus: refocus)
+            apply(focus: refocus, repair: true)
             onChange?()
         } catch { notify(error.localizedDescription) }
     }
@@ -182,6 +197,43 @@ extension Controller {
     static func dragged(from original: CGRect, to frame: CGRect) -> Bool {
         abs(frame.width - original.width) < 4 && abs(frame.height - original.height) < 4
             && !frame.approximatelyEquals(original, tolerance: 4)
+    }
+
+    /// How far each border moved, in the order left, top, right, bottom. An
+    /// app can also change its own size while a mouse button is down, so the
+    /// pointer must have been on one of the borders that moved.
+    static func draggedBorders(from old: CGRect, to new: CGRect, along path: (start: CGPoint, end: CGPoint))
+        -> [Int]?
+    {
+        let before = [old.minX, old.minY, old.maxX, old.maxY]
+        let after = [new.minX, new.minY, new.maxX, new.maxY]
+        let moved = zip(after, before).map { abs($0 - $1) < 4 ? 0 : Int(($0 - $1).rounded()) }
+        guard moved[0] == 0 || moved[2] == 0, moved[1] == 0 || moved[3] == 0 else { return nil }
+        let held = moved.indices.contains { i in
+            let (start, end) = i.isMultiple(of: 2) ? (path.start.x, path.end.x) : (path.start.y, path.end.y)
+            return moved[i] != 0 && (abs(start - before[i]) <= 10 || abs(end - after[i]) <= 10)
+        }
+        return held ? moved : nil
+    }
+
+    /// Move the divider under a dragged border to where the border was let go.
+    private func handleResize(result: Inventory) throws -> Bool {
+        guard let path = dragPath, let before = result.activeBefore, let tile = engine.selectedTile,
+            tile.id == result.active, !tile.floating,
+            let now = result.seen.first(where: { $0.id == tile.id })?.frame.rect,
+            let borders = Self.draggedBorders(from: before, to: now, along: path)
+        else { return false }
+        let old = engine
+        let distances = borders.map(String.init).joined(separator: " ")
+        do { try engine.execute("grab edges \(distances) --window-id \(tile.id)") } catch EngineError
+            .unavailable
+        {
+            // No other tile shares this border, so the window goes back.
+            return true
+        }
+        history.record(old)
+        captureSettings()
+        return true
     }
 
     /// Treat a title-bar drag across another tile as a swap. Native drag
@@ -210,7 +262,7 @@ extension Controller {
         history.record(old)
     }
 
-    func apply(focus: Bool) {
+    func apply(focus: Bool, repair: Bool = false) {
         guard isLive else { return }
         let focus = focus || placingFocus
         placingFocus = focus
@@ -230,7 +282,8 @@ extension Controller {
         writeTask = Task.detached(executorPreference: server.placementExecutor, priority: .userInitiated) {
             [weak self] in
             guard !Task.isCancelled else { return }
-            let report = await server.apply(model, displays: screens, focus: focus, frontmostOnEmpty: outgoing)
+            let report = await server.apply(
+                model, displays: screens, focus: focus, frontmostOnEmpty: outgoing, repair: repair)
             if !Task.isCancelled { await self?.finishPlacement(report) }
         }
     }

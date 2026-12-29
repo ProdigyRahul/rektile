@@ -16,6 +16,8 @@ struct Fixture {
                 styleMask: style, backing: .buffered, defer: false)
             if index == 1 && !pair { window.minSize = NSSize(width: 400, height: 140) }
             window.isReleasedWhenClosed = false
+            window.tabbingMode = .disallowed
+            if index == 0 { window.collectionBehavior = .fullScreenPrimary }
             window.animationBehavior = .none
             window.orderFront(nil)
             return window
@@ -23,6 +25,7 @@ struct Fixture {
 
         var windows = (0..<(pair ? 2 : 4)).map(makeWindow)
         if CommandLine.arguments.contains("--select-first") { windows[0].makeKeyAndOrderFront(nil) }
+        var tab: NSWindow?
         let input = DispatchSource.makeReadSource(fileDescriptor: STDIN_FILENO, queue: .main)
         input.setEventHandler {
             var byte: UInt8 = 0
@@ -34,6 +37,17 @@ struct Fixture {
             case 43: windows.append(makeWindow(windows.count))  // +
             case 45 where windows.count > 4: windows.removeLast().close()  // -
             case 49...57: Thread.sleep(forTimeInterval: Double(byte - 48) / 10)  // 1–9: hang for 0.1–0.9 s
+            case 99: windows[0].close()  // c
+            case 102: windows[0].toggleFullScreen(nil)  // f
+            case 116:  // t
+                tab = makeWindow(windows.count)
+                windows[0].tabbingMode = .preferred
+                tab?.tabbingMode = .preferred
+                windows[0].addTabbedWindow(tab!, ordered: .above)
+                windows[0].tabGroup?.selectedWindow = tab
+            case 115:  // s
+                let group = windows[0].tabGroup
+                group?.selectedWindow = group?.selectedWindow === tab ? windows[0] : tab
             case 109: windows[0].miniaturize(nil)  // m
             case 117: windows[0].deminiaturize(nil)  // u
             default: break

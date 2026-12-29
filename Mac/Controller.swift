@@ -78,6 +78,10 @@ final class Controller {
     @ObservationIgnored var shortcutDepth = 0
     @ObservationIgnored var revision: UInt64 = 0
     @ObservationIgnored var activatedPID: pid_t?
+    /// The app in front, and the one that was in front before it.
+    @ObservationIgnored var frontPID: pid_t?
+    @ObservationIgnored var previousPID: pid_t?
+    @ObservationIgnored var returnedFocus: UInt64 = 0
     @ObservationIgnored var wantsFocus = false
     @ObservationIgnored var refreshInventory = true
     @ObservationIgnored var refreshApplications = true
@@ -89,6 +93,8 @@ final class Controller {
     @ObservationIgnored var installedApps: [InstalledApplication] = []
     @ObservationIgnored var catalogTask: Task<Void, Never>?
     @ObservationIgnored var isDragging = false
+    /// The pointer at the first and the latest frame event of a drag.
+    @ObservationIgnored var dragPath: (start: CGPoint, end: CGPoint)?
     var changingValue = false
     @ObservationIgnored var savedConfig: Preferences
     @ObservationIgnored var fileRevision = SettingsStore.Revision()
@@ -334,6 +340,9 @@ final class Controller {
         }
         mode = .live
         revision &+= 1
+        frontPID = desktop.frontmost()
+        previousPID = nil
+        returnedFocus = 0
         events.start()
         trackPointer()
         registerShortcuts()

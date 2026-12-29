@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Remember windows that leave an app's list without closing. Entering fullscreen, changing macOS Space or locking the screen no longer moves them to the current workspace.
+- Keep a window in its tile when you open, select or close one of its native tabs.
+- Stay on the current workspace after an app quits or is hidden, or one of its windows closes, and return the keyboard to a visible window.
+- Hold the layout while an app is briefly unresponsive instead of closing the gap and opening it again.
+- Drag a window border to resize a tile. Its neighbor takes up the difference, in every layout with a divider there, and undo restores it.
 - Build with Blood 0.0.26. That release refuses to open a project that asks for an older compiler, so `make setup` failed on a Mac with the current Blood.
 - Release the project under the MIT license, with a shorter README, a user guide, and contributing and security guidelines.
 - Compare features and performance with the current AeroSpace 0.23.0-Beta and Rectangle 2.0.7.
