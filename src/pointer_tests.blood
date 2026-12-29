@@ -67,6 +67,28 @@ test "dragging a border moves only the divider it belongs to" {
     assert !m.command("grab edges -40 0 40 0 --window-id 2")
 }
 
+test "a drag inside a tile resizes it in every native layout" {
+    for (name, id) in [("tall", 1u64), ("tall", 2), ("wide", 3), ("columns", 4), ("rows", 1), ("grid", 2), ("split", 3)] {
+        let m = fixture(4)
+        assert m.command("layout $name")
+        let i = m.index(id) ?? 0
+        let old = m.clients[i].frame
+        // From the lower right quarter, so growing means right and down.
+        let x = old.x + old.w * 3 / 4
+        let y = old.y + old.h * 3 / 4
+        assert m.command("grab resize $x $y ${x + 60} ${y + 60} --window-id $id")
+        let now = m.clients[i].frame
+        assert now.w >= old.w && now.h >= old.h && (now.w > old.w || now.h > old.h)
+        assert m.focused() == id
+    }
+    let m = fixture(3)
+    assert m.command("layout accordion")
+    assert !m.command("grab resize 100 100 160 100 --window-id 1")
+    assert m.command("layout columns")
+    assert m.command("grab move 100 100 ${m.clients[2].frame.x + 20} 100 --window-id 1")
+    assert m.clients[2].id == 1
+}
+
 test "tree borders move exactly and never past a neighbor" {
     let m = aero_fixture(3)
     let last = m.clients[2].frame

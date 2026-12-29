@@ -130,7 +130,7 @@ extension Controller {
         change(&choice)
         let layer = try SnapLayer.resolve(choice, against: primaryShortcuts)
         if persistent { inputRevision = try store.saveProfile(choice, replacing: inputRevision) }
-        let needsPointerUpdate = input.gestures != choice.gestures
+        let needsPointerUpdate = input.usesGestures != choice.usesGestures
         input = choice
         if needsPointerUpdate { gestures.configure(self) }
         snapLayer = layer

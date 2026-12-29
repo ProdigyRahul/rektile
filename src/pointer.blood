@@ -80,6 +80,9 @@ priv fn pointer_drag(mut m: Model, req: Request, id: u64) -> bool {
     }
     if destination != source { return m.transfer(id, screen.page, true) }
     if resize {
+        if !m.policy.aero || !tree_style(m.desks[page - 1].layout) {
+            return drag_inside(mut m, i, x, y, dx, dy)
+        }
         let width = if x < current.x + current.w / 2 { -dx } else { dx }
         let height = if y < current.y + current.h / 2 { -dy } else { dy }
         if m.desks[page - 1].scrolling && distance(dx, 0) > 30 {

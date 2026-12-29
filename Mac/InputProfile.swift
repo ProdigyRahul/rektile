@@ -22,8 +22,11 @@ struct InputProfile: Codable, Equatable {
     var rectangle = false
     var snapEdges = false
     var snap: SnapPreferences?
+    /// Drags and scrolls with ⌃⌘. Part of the Omarchy keymap, an option in others.
     var gestures: Bool?
     var plans: [WindowPlan]?
+
+    var usesGestures: Bool { gestures ?? (keymap == .omarchy) }
 }
 
 struct AeroProfile: Sendable {

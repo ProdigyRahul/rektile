@@ -122,13 +122,34 @@ priv fn pull_edge(mut m: Model, index: u64, across: bool, forward: bool, delta: 
     }
 }
 
+priv fn has_dividers(m: Model, i: u64) -> bool {
+    let page = m.clients[i].page
+    let desk = m.desks[page - 1]
+    !m.clients[i].floating && m.screen(page).is_some() && !desk.scrolling && desk.zoomed == 0 &&
+        desk.effective == desk.layout
+}
+
+/// A drag inside a tile pulls the border nearest to where it began. A border
+/// at the edge of the display has no divider, so the opposite one gives way.
+priv fn drag_inside(mut m: Model, i: u64, x: i64, y: i64, dx: i64, dy: i64) -> bool {
+    if !has_dividers(m, i) { return false }
+    let area = m.clients[i].frame
+    let id = m.clients[i].id
+    let changed = false
+    for (across, forward, delta) in [(true, x >= area.x + area.w / 2, dx), (false, y >= area.y + area.h / 2, dy)] {
+        if delta == 0 { continue }
+        if pull_edge(mut m, i, across, forward, delta) || pull_edge(mut m, i, across, !forward, -delta) {
+            changed = true
+        }
+    }
+    if changed { let _ = m.focus(id) }
+    changed
+}
+
 /// `grab edges LEFT TOP RIGHT BOTTOM` states how far each border moved.
 /// Opposite borders only move together when an app changes its own size.
 priv fn drag_edges(mut m: Model, i: u64, moved: [i64]) -> bool {
-    let page = m.clients[i].page
-    let desk = m.desks[page - 1]
-    if m.clients[i].floating || m.screen(page).is_none() || desk.scrolling || desk.zoomed != 0 ||
-        desk.effective != desk.layout { return false }
+    if !has_dividers(m, i) { return false }
     if (moved[0] != 0 && moved[2] != 0) || (moved[1] != 0 && moved[3] != 0) { return false }
     let id = m.clients[i].id
     let changed = false

@@ -1,7 +1,7 @@
 import AppKit
 import RektileBlood
 
-/// Only mouse buttons and scrolling participate in the Omarchy profile.
+/// Only mouse buttons and scrolling take part, and only with ⌃⌘ held.
 /// A complete drag owns a single window ID. Its preview is disposable and
 /// the host commits one undoable operation at mouse-up.
 struct PointerDrag {
@@ -51,8 +51,8 @@ final class PointerGestures {
 
     func configure(_ owner: Controller) {
         stop()
-        guard owner.isLive, owner.desktop.controlsPointer, owner.input.keymap == .omarchy,
-            owner.input.gestures != false, owner.permissionGranted,
+        guard owner.isLive, owner.desktop.controlsPointer, owner.input.usesGestures,
+            owner.permissionGranted,
             // macOS creates this tap for access to chosen apps too, but then
             // never sends it an event. Shortcut settings say so instead.
             owner.accessScope == .allApps

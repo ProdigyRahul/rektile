@@ -34,26 +34,24 @@ struct ShortcutList: View {
                     }
                 }
                 .padding(.horizontal, 14).frame(height: 48)
-                if controller.input.keymap == .omarchy {
-                    Divided {
-                        SettingRow(
-                            title: "Hold ⌃⌘ to drag, right-drag to resize, or scroll through workspaces",
-                            note: controller.accessScope == .chosenApps
-                                ? "Mouse gestures need Override System Protections. They don’t work with Choose Apps."
-                                : nil
-                        ) {
-                            Toggle(
-                                "Mouse gestures",
-                                isOn: Binding(
-                                    get: { controller.input.gestures != false },
-                                    set: { enabled in
-                                        do { try controller.changeSnapping { $0.gestures = enabled } } catch {
-                                            controller.notify(error.localizedDescription)
-                                        }
-                                    })
-                            ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
-                        }.onAppear { controller.refreshAccess() }
-                    }
+                Divided {
+                    SettingRow(
+                        title: "Hold ⌃⌘ to drag, right-drag to resize, or scroll through workspaces",
+                        note: controller.input.usesGestures && controller.accessScope == .chosenApps
+                            ? "Mouse gestures need Override System Protections. They don’t work with Choose Apps."
+                            : nil
+                    ) {
+                        Toggle(
+                            "Mouse gestures",
+                            isOn: Binding(
+                                get: { controller.input.usesGestures },
+                                set: { enabled in
+                                    do { try controller.changeSnapping { $0.gestures = enabled } } catch {
+                                        controller.notify(error.localizedDescription)
+                                    }
+                                })
+                        ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+                    }.onAppear { controller.refreshAccess() }
                 }
                 if let message = controller.aero?.warnings.first {
                     Divided { warning(message).foregroundStyle(Ink.muted) }

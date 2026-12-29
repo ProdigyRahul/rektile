@@ -26,7 +26,7 @@ macOS only lets an app move other apps' windows with your permission. The settin
 Access from before an update to 27.3 stays in place. For a new permission, 27.3 offers two options:
 
 - **Override System Protections** lets Rektile arrange every app. macOS lists what an app could do with this access, such as reading messages and seeing what you type, and you confirm each item. Rektile does none of this. [Security](../SECURITY.md) says what it uses.
-- **Choose Apps** limits Rektile to the apps you add. Set each one to **At Any Time**. With **Ask First**, macOS would ask again whenever Rektile looks at the app, so Rektile leaves it alone, like an app you did not add. Omarchy mouse gestures and trackpad swipes do not work with this option.
+- **Choose Apps** limits Rektile to the apps you add. Set each one to **At Any Time**. With **Ask First**, macOS would ask again whenever Rektile looks at the app, so Rektile leaves it alone, like an app you did not add. Mouse gestures and trackpad swipes do not work with this option.
 
 Rektile keeps tiling the apps it can reach and names the others above the workspace map. `blockedApps` in `rektile status` counts them. To add one, click ⓘ next to Rektile in the list. An app that should stay out can be set to **Ignore** in **App rules**. To switch to every app, remove Rektile from the list and add it again.
 
@@ -74,6 +74,8 @@ Shortcuts work locally in the workspace preview. Global shortcuts are registered
 
 macOS Secure Input keeps typing private, for example in a password field. While an app holds it, macOS types letters, digits and symbols into that app unless the shortcut includes Control or Command. Arrows, Return, Tab and function keys keep working. If one of your active shortcuts is affected, the menu bar menu and **Shortcuts** say so and show the app that macOS reports. That is usually the app in front, even if another one holds Secure Input.
 
+**Shortcuts → Hold ⌃⌘ to drag** moves a window from any point inside it, resizes it with a right-drag and scrolls through workspaces. It works with every keymap and is on by default only in Omarchy.
+
 ## Layout behavior
 
 Drag a window's border to resize its tile, or its title bar onto another tile to swap them. Tall and Wide split off a primary pane. Drag its divider in the map to resize or double-click for a 50–50 split. Columns and Rows support weighted sizes. Grid fills the final row and follows the long axis of the display. Split keeps a binary divider tree. Use **Join** in Quick Actions to group the selection with a neighbor, then rotate or resize the pair independently. Accordion stacks windows with exposed edges.
@@ -90,9 +92,9 @@ Rektile preserves a tile's slot while it floats. If an app enforces a minimum si
 
 **General → Show the workspace name when it changes** names the new workspace and shows the icons of its apps for about a second, low on the display that changed. It is off by default. It appears after the windows are in place, takes no clicks and never the keyboard. Nothing is shown if every display keeps its workspace, for example when you only move to another display. With **Reduce motion** in macOS it disappears without fading.
 
-These workspaces are separate from macOS Spaces. Each connected display shows a distinct workspace. Switching to one already visible focuses its display. Keep one native Space per display for predictable results. Native fullscreen, hidden apps and manually minimized windows are left alone, and return to their tile afterwards. A window with native tabs is one tile. Dialogs and windows of a fixed size float on their workspace. Some third-party apps expose incomplete or nonstandard Accessibility behavior.
-
 **General → Hold a workspace key to peek** lets you look at another workspace without staying there. Hold its key, and release it to return to the window you came from. A press shorter than about a third of a second switches as usual, with no added delay. You also stay if you click or use another shortcut while holding the key. It is off by default.
+
+These workspaces are separate from macOS Spaces. Each connected display shows a distinct workspace. Switching to one already visible focuses its display. Keep one native Space per display for predictable results. Native fullscreen, hidden apps and manually minimized windows are left alone, and return to their tile afterwards. A window with native tabs is one tile. Dialogs and windows of a fixed size float on their workspace. Some third-party apps expose incomplete or nonstandard Accessibility behavior.
 
 ## Command line
 
