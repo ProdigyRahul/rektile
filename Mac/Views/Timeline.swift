@@ -28,7 +28,7 @@ final class TimelineModel {
             // Show what would come back, without the windows that are gone.
             let state = offset == index ? engine : (try? step.engine.adopting(windowsOf: engine)) ?? step.engine
             return Moment(
-                id: offset, title: step.title, date: step.date,
+                id: offset, title: controller.title(of: step.change), date: step.date,
                 desk: OverviewModel.Desk(state.page, in: state, of: controller))
         }
         current = index

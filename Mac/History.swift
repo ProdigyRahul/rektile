@@ -2,46 +2,54 @@ import Foundation
 
 /// Earlier arrangements, and the ones that undo left behind.
 struct History {
+    /// The change that led to an arrangement.
+    enum Change: ExpressibleByStringLiteral {
+        case title(String)
+        /// Its title is only looked up when someone looks at the history.
+        case command(String)
+
+        init(stringLiteral value: String) { self = .title(value) }
+    }
+
     struct Step {
         let engine: Engine
-        /// The change that led to this arrangement.
-        let title: String
+        let change: Change
         let date: Date
     }
 
     private var past: [Step] = []
     private var future: [Step] = []
-    private var title = "Start"
+    private var change: Change = "Start"
     private var date = Date()
     static let limit = 40
 
     var canUndo: Bool { !past.isEmpty }
     var canRedo: Bool { !future.isEmpty }
 
-    mutating func record(_ previous: Engine, _ change: String = "Change") {
-        past.append(Step(engine: previous, title: title, date: date))
+    mutating func record(_ previous: Engine, _ change: Change = "Change") {
+        past.append(Step(engine: previous, change: self.change, date: date))
         if past.count > Self.limit { past.removeFirst() }
         future.removeAll()
-        (title, date) = (change, Date())
+        (self.change, date) = (change, Date())
     }
 
     mutating func undo(_ current: Engine) -> Engine? {
         guard let previous = past.popLast() else { return nil }
-        future.append(Step(engine: current, title: title, date: date))
-        (title, date) = (previous.title, previous.date)
+        future.append(Step(engine: current, change: change, date: date))
+        (change, date) = (previous.change, previous.date)
         return previous.engine
     }
 
     mutating func redo(_ current: Engine) -> Engine? {
         guard let next = future.popLast() else { return nil }
-        past.append(Step(engine: current, title: title, date: date))
-        (title, date) = (next.title, next.date)
+        past.append(Step(engine: current, change: change, date: date))
+        (change, date) = (next.change, next.date)
         return next.engine
     }
 
     /// Every arrangement from the oldest to the newest, and which one is `current`.
     func steps(around current: Engine) -> (steps: [Step], index: Int) {
-        (past + [Step(engine: current, title: title, date: date)] + future.reversed(), past.count)
+        (past + [Step(engine: current, change: change, date: date)] + future.reversed(), past.count)
     }
 
     /// Whether undo still refers to the displays that are there.
