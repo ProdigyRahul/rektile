@@ -163,6 +163,39 @@ extension QuickPanelTests {
         #expect(!status.menu.items.contains { $0.title.contains("Secure Input") })
     }
 
+    @Test func theRightOptionKeyReleasesOnlyShortcutsThatWouldType() throws {
+        _ = NSApplication.shared
+        let hotkeys = Hotkeys()
+        defer { hotkeys.stop() }
+        #expect(Chord("alt+f20")?.types == true && Chord("alt+shift+f20")?.types == true)
+        #expect(Chord("ctrl+alt+f20")?.types == false && Chord("alt+cmd+f20")?.types == false)
+        #expect(Chord("shift+f20")?.types == false)
+        let bindings = ["alt+f20", "ctrl+alt+shift+cmd+f20"].map {
+            Shortcut(command: $0, title: $0, group: "Rektile", keys: $0)
+        }
+        func isFree(_ keys: String) throws -> Bool {
+            // macOS refuses the same shortcut twice within one process.
+            let chord = try #require(Chord(keys))
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(
+                chord.code, chord.flags, EventHotKeyID(signature: 1, id: 1), GetApplicationEventTarget(), 0,
+                &ref)
+            if let ref { UnregisterEventHotKey(ref) }
+            return status == noErr
+        }
+        hotkeys.rightOptionTypes = true
+        try #require(hotkeys.replace(bindings).isEmpty)
+        let (option, left, right): (UInt, UInt, UInt) = (NSEvent.ModifierFlags.option.rawValue, 0x20, 0x40)
+        #expect(try !isFree("alt+f20"))
+        hotkeys.follow(modifiers: option | right)
+        #expect(try isFree("alt+f20") && !isFree("ctrl+alt+shift+cmd+f20"))
+        hotkeys.follow(modifiers: option | left | right)
+        #expect(try !isFree("alt+f20"))
+        hotkeys.follow(modifiers: option | right)
+        hotkeys.follow(modifiers: 0)
+        #expect(try !isFree("alt+f20"))
+    }
+
     @Test func registeredCarbonEventRoutesOnlyToTheMatchingAction() throws {
         _ = NSApplication.shared
         let hotkeys = Hotkeys()

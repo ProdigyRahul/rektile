@@ -53,6 +53,23 @@ struct ShortcutList: View {
                         ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
                     }.onAppear { controller.refreshAccess() }
                 }
+                if controller.currentShortcuts.contains(where: { Chord($0.keys, modal: true)?.types == true }) {
+                    Divided {
+                        SettingRow(title: "Type special characters with the right ⌥ key") {
+                            Toggle(
+                                "Type with the right Option key",
+                                isOn: Binding(
+                                    get: { controller.input.rightOptionTypes == true },
+                                    set: { enabled in
+                                        do {
+                                            try controller.changeSnapping { $0.rightOptionTypes = enabled }
+                                        } catch { controller.notify(error.localizedDescription) }
+                                    })
+                            ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+                        }
+                        .help("Shortcuts with ⌥ then use the left key only")
+                    }
+                }
                 if let message = controller.aero?.warnings.first {
                     Divided { warning(message).foregroundStyle(Ink.muted) }
                 }

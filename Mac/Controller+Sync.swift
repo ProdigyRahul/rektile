@@ -54,7 +54,10 @@ extension Controller {
         }
         if case .activation(let pid) = reason {
             request.activated = pid
-            if frontPID != pid { (previousPID, frontPID) = (frontPID, pid) }
+            if frontPID != pid {
+                (previousPID, frontPID) = (frontPID, pid)
+                updateShortcutsForFrontApp()
+            }
             request.focus = true
             if unlistedPID == pid { unlistedPID = nil }
         } else if reason == .focus {
@@ -533,7 +536,10 @@ extension Controller {
             snapLayer = try SnapLayer.resolve(input, against: primaryShortcuts)
             registerShortcuts()
         }
-        if rescan { scheduleScan(.applications) }
+        if rescan {
+            updateShortcutsForFrontApp()
+            scheduleScan(.applications)
+        }
         if resplit { scheduleScan(.screens, immediately: true) }
         onChange?()
     }

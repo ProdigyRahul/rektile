@@ -143,13 +143,14 @@ extension AppRule {
     init(reading input: inout EngineReader) throws {
         self.init(bundleID: "", behavior: .tile, workspace: nil)
         // The engine writes the workspace as null when a rule has none.
-        try input.object(3) { name, value in
+        try input.object(4) { name, value in
             switch name {
             case "bundleID": bundleID = try value.string()
             case "behavior":
                 guard let choice = Behavior(rawValue: try value.string()) else { throw value.malformed() }
                 behavior = choice
             case "workspace": workspace = try value.optional { try $0.integer() }
+            case "shortcuts": shortcuts = try value.bool()
             default: return false
             }
             return true

@@ -228,7 +228,12 @@ private struct RuleRow: View {
     var body: some View {
         HStack(spacing: 10) {
             ApplicationIcon(label: WindowLabel(id: 0, name: name, bundleID: rule.bundleID, pid: 0), size: 28)
-            Text(name).lineLimit(1).help(rule.bundleID)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).lineLimit(1).help(rule.bundleID)
+                if !rule.shortcuts {
+                    Text("Shortcuts off").font(.system(size: 11)).foregroundStyle(Ink.muted)
+                }
+            }
             Spacer()
             Picker(
                 "Behavior",
@@ -259,11 +264,21 @@ private struct RuleRow: View {
                     Text("Workspace \(number), not in this keymap").tag(number)
                 }
             }.popUp().frame(width: 178).disabled(rule.behavior == .ignore)
-            SymbolButton(symbol: "trash", title: "Remove rule") {
-                do { try controller.editSettings { $0.rules.removeAll { $0.id == rule.id } } } catch {
-                    controller.notify(error.localizedDescription)
+            Menu {
+                Toggle(
+                    "Turn off shortcuts in this app",
+                    isOn: Binding(get: { !rule.shortcuts }, set: { off in update { $0.shortcuts = !off } }))
+                Divider()
+                Button("Remove rule", role: .destructive) {
+                    do { try controller.editSettings { $0.rules.removeAll { $0.id == rule.id } } } catch {
+                        controller.notify(error.localizedDescription)
+                    }
                 }
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 24, height: 22).contentShape(Rectangle())
             }
+            .tint(Ink.muted).menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel("More for \(name)")
         }
         .padding(.leading, 14).padding(.trailing, 8).frame(height: 48)
         .onAppear {

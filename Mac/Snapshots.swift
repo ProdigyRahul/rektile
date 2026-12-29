@@ -121,7 +121,8 @@
                 config.rules = [
                     AppRule(bundleID: "com.apple.Safari", behavior: .tile, workspace: 2),
                     AppRule(bundleID: "com.apple.Preview", behavior: .float, workspace: nil),
-                    AppRule(bundleID: "com.apple.calculator", behavior: .ignore, workspace: nil),
+                    AppRule(
+                        bundleID: "com.apple.calculator", behavior: .ignore, workspace: nil, shortcuts: false),
                 ]
             }
             try render("rules-filled")

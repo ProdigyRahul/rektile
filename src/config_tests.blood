@@ -43,7 +43,7 @@ test "configuration fails closed on typos, duplicate rules and shortcut collisio
     for input in [
         r#"{"margn":4}"#, r#"{"margin":-1}"#, r#"{"version":2}"#, r#"{"gap":8,"gap":9}"#,
         r#"{"rules":[{"bundleID":"test","behavior":"ignore","workspace":3}]}"#,
-        r#"{"rules":[{"bundleID":"x"},{"bundleID":"x"}]}"#,
+        r#"{"rules":[{"bundleID":"x"},{"bundleID":"x"}]}"#, r#"{"rules":[{"bundleID":"x","shortcuts":0}]}"#,
         r#"{"bindings":[{"command":"focus left","keys":"alt+ctrl+j"}]}"#,
         r#"{"bindings":[{"command":"invalid","keys":"off"}]}"#,
         r#"{"soloWidth":479}"#, r#"{"soloWidth":7681}"#, r#"{"solo_width":900}"#, r#"{"focusFollowsMouse":1}"#,

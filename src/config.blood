@@ -17,6 +17,8 @@ pub struct Rule {
     pub bundle_id: str
     pub behavior: str = "tile"
     pub workspace: Option<u64> = .None
+    /// Off for apps that need every key, such as a remote desktop.
+    pub shortcuts: bool = true
 }
 
 /// Matches every display with this name.

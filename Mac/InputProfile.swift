@@ -24,6 +24,8 @@ struct InputProfile: Codable, Equatable {
     var snap: SnapPreferences?
     /// Drags and scrolls with ⌃⌘. Part of the Omarchy keymap, an option in others.
     var gestures: Bool?
+    /// Shortcuts with ⌥ use the left key only.
+    var rightOptionTypes: Bool?
     var plans: [WindowPlan]?
 
     var usesGestures: Bool { gestures ?? (keymap == .omarchy) }

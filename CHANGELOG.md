@@ -9,6 +9,8 @@
 - See every workspace at once with **All workspaces**. Press a workspace's key to go there, click a window to focus it, or drag it to another workspace. It has no key until you record one, and it needs no screen recording permission.
 - Switch to a recent window on any workspace with **Recent windows**. Hold its modifiers, press the key until you reach the window, and let go. A quick press returns to the last window. It has no key until you record one.
 - The Center layout keeps the main window in the middle of a wide display, with the others at both sides. Dragging either divider keeps it centered.
+- Turn off Rektile's shortcuts while a certain app is in front, such as a remote desktop or a game. Add the app under App rules and open its menu.
+- Type @, € or ł with the right ⌥ key while the left one drives Rektile. Turn it on in Shortcuts if your keymap uses ⌥ alone.
 - Split a wide display into two to four areas. Each one has its own workspace, and every command, shortcut and swipe treats it like a display. Choose the split in General.
 - Remember one arrangement for each set of displays. When you dock or undock, every window returns to its workspace, tile and size from the last time those displays were connected. Undo returns to the arrangement before that. Off by default.
 - Hold a workspace key to look at that workspace, and release it to return to the window you came from. A short press still switches, with no delay. Off by default.

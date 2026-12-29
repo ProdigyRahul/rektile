@@ -154,6 +154,8 @@ struct AppRule: Codable, Hashable, Identifiable, Sendable {
     var bundleID: String
     var behavior: Behavior
     var workspace: Int?
+    /// Off for apps that need every key, such as a remote desktop.
+    var shortcuts = true
 }
 
 struct Inventory: Sendable {

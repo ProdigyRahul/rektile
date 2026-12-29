@@ -39,6 +39,10 @@ struct Chord: Equatable, Hashable {
     let name: String
     var labels: [String] { Self.labels(name) }
     var display: String { labels.joined() }
+    /// Without the shortcut, these keys would type a special character.
+    var types: Bool {
+        flags & UInt32(optionKey) != 0 && flags & UInt32(controlKey | cmdKey) == 0
+    }
 
     static func modifiers(of keys: String) -> NSEvent.ModifierFlags {
         let parts = keys.split(separator: "+").dropLast()
@@ -75,12 +79,32 @@ struct Chord: Equatable, Hashable {
 
 @MainActor
 final class Hotkeys {
+    private struct Registration {
+        let chord: Chord
+        let id: EventHotKeyID
+        var ref: EventHotKeyRef?
+
+        mutating func register() -> Bool {
+            RegisterEventHotKey(chord.code, chord.flags, id, GetApplicationEventTarget(), 0, &ref) == noErr
+        }
+
+        mutating func release() {
+            if let ref { UnregisterEventHotKey(ref) }
+            ref = nil
+        }
+    }
+
     private static let signature: UInt32 = 0x524B_544C
     private var handler: EventHandlerRef?
     // Queued events retain their original Carbon ID across a mode change.
     private var nextID: UInt32 = 1
-    private var registrations: [EventHotKeyRef] = []
+    private var registrations: [Registration] = []
     private var actions: [UInt32: Shortcut] = [:]
+    private var monitors: [Any] = []
+    private(set) var isTyping = false
+    /// Leave the right ⌥ key to typing @, € or ł. Takes effect with the next
+    /// `replace`.
+    var rightOptionTypes = false
     var onBinding: ((Shortcut) -> Void)?
     var onRelease: ((Shortcut) -> Void)?
 
@@ -117,23 +141,49 @@ final class Hotkeys {
                 conflicts.append(shortcut.title)
                 continue
             }
-            var ref: EventHotKeyRef?
-            let identifier = EventHotKeyID(signature: Self.signature, id: nextID)
+            var item = Registration(chord: chord, id: EventHotKeyID(signature: Self.signature, id: nextID))
             nextID &+= 1
-            let status = RegisterEventHotKey(
-                chord.code, chord.flags, identifier, GetApplicationEventTarget(), 0, &ref)
-            if status == noErr, let ref {
-                registrations.append(ref)
-                actions[identifier.id] = shortcut
+            if item.register() {
+                registrations.append(item)
+                actions[item.id.id] = shortcut
             } else {
                 conflicts.append(shortcut.title)
             }
         }
+        if rightOptionTypes, registrations.contains(where: \.chord.types) { watchModifiers() }
         return conflicts
     }
 
+    /// Carbon does not tell the two ⌥ keys apart. Watch the modifiers only,
+    /// and give up the shortcuts while the right one is down by itself.
+    private func watchModifiers() {
+        let changed: (NSEvent) -> Void = { [weak self] event in
+            let flags = event.modifierFlags.rawValue
+            MainActor.assumeIsolated { self?.follow(modifiers: flags) }
+        }
+        monitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: changed),
+            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) {
+                changed($0)
+                return $0
+            },
+        ].compactMap { $0 }
+    }
+
+    func follow(modifiers: UInt) {
+        let typing = modifiers & UInt(NX_DEVICERALTKEYMASK) != 0 && modifiers & UInt(NX_DEVICELALTKEYMASK) == 0
+        guard typing != isTyping else { return }
+        isTyping = typing
+        for index in registrations.indices where registrations[index].chord.types {
+            if typing { registrations[index].release() } else { _ = registrations[index].register() }
+        }
+    }
+
     func stop() {
-        for ref in registrations { UnregisterEventHotKey(ref) }
+        for index in registrations.indices { registrations[index].release() }
+        for monitor in monitors { NSEvent.removeMonitor(monitor) }
+        monitors = []
+        isTyping = false
         if let handler { RemoveEventHandler(handler) }
         handler = nil
         registrations.removeAll()

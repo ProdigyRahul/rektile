@@ -118,6 +118,7 @@ final class Controller {
     @ObservationIgnored var revision: UInt64 = 0
     /// The app in front, and the one that was in front before it.
     @ObservationIgnored var frontPID: pid_t?
+    @ObservationIgnored private(set) var shortcutsAreOff = false
     @ObservationIgnored var previousPID: pid_t?
     @ObservationIgnored var returnedFocus: UInt64 = 0
     /// The selected window, once macOS has reported it as focused.
@@ -549,9 +550,29 @@ final class Controller {
 
     func registerShortcuts() {
         cancelPendingShortcuts()
-        guard isLive, desktop.registersGlobalKeys, recording == nil else { return }
+        guard isLive, recording == nil else { return }
+        shortcutsAreOff = frontAppTakesKeys
+        guard desktop.registersGlobalKeys, !shortcutsAreOff else {
+            hotkeys.stop()
+            conflicts = []
+            return
+        }
+        hotkeys.rightOptionTypes = input.rightOptionTypes == true
         conflicts = hotkeys.replace(currentShortcuts)
         if !conflicts.isEmpty { notify("Some shortcuts are in use. Review Shortcuts in Settings.") }
+    }
+
+    /// Whether a rule leaves every key to the app in front.
+    private var frontAppTakesKeys: Bool {
+        guard let pid = frontPID, config.rules.contains(where: { !$0.shortcuts }) else { return false }
+        let bundle =
+            knownApps.first { $0.pid == pid }?.bundleID
+            ?? NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+        return config.rules.contains { !$0.shortcuts && $0.bundleID == bundle }
+    }
+
+    func updateShortcutsForFrontApp() {
+        if frontAppTakesKeys != shortcutsAreOff { registerShortcuts() }
     }
 
     func record(_ action: String?) {

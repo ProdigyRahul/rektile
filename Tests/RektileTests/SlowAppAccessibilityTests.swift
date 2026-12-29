@@ -138,6 +138,25 @@ extension AccessibilityTests {
         await session.end()
     }
 
+    @Test @MainActor func aRuleLeavesEveryKeyToTheAppInFront() async throws {
+        let session = try await Session()
+        let app = session.app
+        let pid = session.fixture.processIdentifier
+        app.scheduleScan(.activation(pid))
+        #expect(!app.shortcutsAreOff)
+        try app.editSettings {
+            $0.rules = [AppRule(bundleID: "fixture", behavior: .tile, workspace: nil, shortcuts: false)]
+        }
+        #expect(app.shortcutsAreOff)
+        app.scheduleScan(.activation(getpid()))
+        #expect(!app.shortcutsAreOff)
+        app.scheduleScan(.activation(pid))
+        #expect(app.shortcutsAreOff)
+        try app.editSettings { $0.rules = [] }
+        #expect(!app.shortcutsAreOff)
+        await session.end()
+    }
+
     @Test @MainActor func aLateReplyCannotStrandAWindowOnAnotherWorkspace() async throws {
         let session = try await Session()
         let app = session.app
