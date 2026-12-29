@@ -83,10 +83,18 @@ extension Controller {
                 let target = parts.last, target == "next" || target == "prev"
             else { throw EngineError.invalidCommand }
             let values = input.split(whereSeparator: \.isNewline).map(String.init)
-            guard let here = values.firstIndex(of: workspaceKey), !values.isEmpty else {
-                throw EngineError.unavailable
+            guard !values.isEmpty else { throw EngineError.unavailable }
+            let offset: Int
+            if let here = values.firstIndex(of: workspaceKey) {
+                offset = here + (target == "next" ? 1 : -1)
+            } else {
+                // An empty workspace is missing from a list of those with
+                // windows. Continue from where it would stand.
+                let after =
+                    values.firstIndex { $0.compare(workspaceKey, options: .numeric) == .orderedDescending }
+                    ?? values.count
+                offset = target == "next" ? after : after - 1
             }
-            let offset = here + (target == "next" ? 1 : -1)
             guard values.indices.contains(offset) || parts.contains("--wrap-around") else {
                 throw EngineError.unavailable
             }

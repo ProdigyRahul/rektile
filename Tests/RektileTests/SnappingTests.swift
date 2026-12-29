@@ -39,6 +39,21 @@ struct SnappingTests {
         }
     }
 
+    @Test func undoKeepsTheCurrentSnappingOptions() throws {
+        let app = try Controller(persistent: false)
+        try app.selectProfile(.rectangle)
+        try app.dispatch("snap left-half", activate: false)
+        try app.changeSnapping { profile in
+            var options = profile.snapping
+            options.gap = 20
+            profile.snap = options
+        }
+        try app.dispatch("undo", activate: false)
+        #expect(app.engine.session.gap == 20)
+        try app.dispatch("redo", activate: false)
+        #expect(app.engine.session.gap == 20)
+    }
+
     @Test func supplementalKeysKeepAllPrimaryBindingsAndRejectTyping() throws {
         let app = try Controller(persistent: false)
         let config = """

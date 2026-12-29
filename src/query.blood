@@ -22,6 +22,14 @@ priv fn standard_columns(family: str) -> str {
     }
 }
 
+priv fn is_query_option(word: str) -> bool {
+    match word {
+        "--all" | "--json" | "--count" | "--focused" | "--visible" | "--empty" | "--current" | "--mouse" |
+        "--macos-native-hidden" | "--pid" | "--app-bundle-id" | "--monitor" | "--workspace" | "--mode" | "--format" => true
+        _ => false
+    }
+}
+
 priv fn query_options(command: str) -> Projection fails { ConfigError } {
     let words = command.split(" ")
     if words.is_empty() { fail .Invalid("Expected a list command.") }
@@ -41,7 +49,9 @@ priv fn query_options(command: str) -> Projection fails { ConfigError } {
             }
             "--pid" | "--app-bundle-id" | "--monitor" | "--workspace" | "--mode" | "--format" => {
                 let start = i
-                while i < words.len() && !words[i].starts_with("--") { i += 1 }
+                // A format may contain dashes of its own: "%{workspace} -- %{app-name}".
+                while i < words.len() && !is_query_option(words[i]) &&
+                    (flag == "--format" || !words[i].starts_with("--")) { i += 1 }
                 if start == i { fail .Invalid("Missing filter value.") }
                 let value = std.text.join(words.slice(start, i), " ")
                 if flag == "--format" { p.format = move value }

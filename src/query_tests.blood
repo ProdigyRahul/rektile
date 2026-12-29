@@ -4,6 +4,7 @@ test "AeroSpace queries support projections, typed JSON and whitespace padding" 
     let items = std.json.decode<Vec<Map<str,str>>>(r#"[{"window-id":"7","app-name":"Editor","workspace":"0","focused":"true"},{"window-id":"92","app-name":"Browser","workspace":"A","focused":"false"}]"#)?
     assert format_rows("list-windows --workspace 0 --count", items)? == "1\n"
     assert format_rows("list-windows --focused --format %{window-id} %{app-name}", items)? == "7 Editor\n"
+    assert format_rows("list-windows --format %{window-id} -- %{app-name} --focused", items)? == "7 -- Editor\n"
     let response = format_rows("list-windows --json --format %{window-id}%{app-name}", items)?
     assert response.trim() == r#"[{"window-id":7,"app-name":"Editor"},{"window-id":92,"app-name":"Browser"}]"#
     assert (try format_rows("list-windows --count --json", items)).is_err()

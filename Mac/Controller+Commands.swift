@@ -61,10 +61,12 @@ extension Controller {
     }
 
     func triggerBinding(_ words: [String], activate: Bool) throws {
-        guard let index = words.firstIndex(of: "--mode"), words.indices.contains(index + 2),
-            let name = words.last
-        else { throw EngineError.invalidCommand }
+        // The binding may stand before or after its mode.
+        guard words.count == 4, let index = words.firstIndex(of: "--mode"), index == 1 || index == 2 else {
+            throw EngineError.invalidCommand
+        }
         let mode = words[index + 1]
+        let name = index == 1 ? words[3] : words[1]
         let raw = Array(name.utf8)
         let layout = Array((aero?.preset ?? "qwerty").utf8)
         var buffer = [UInt8](repeating: 0, count: 96)
@@ -134,6 +136,7 @@ extension Controller {
         engine = next
         revision &+= 1
         if isLive { apply(focus: false) }
+        rememberSoon()
         onChange?()
     }
 

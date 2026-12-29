@@ -100,11 +100,19 @@ struct WindowPlan: Codable, Identifiable, Sendable, Equatable {
             return Window(id: tile.id, bundle: labels[tile.id]?.bundleID ?? "", display: display)
         }
         let request = Request(
-            plan: self, selected: model.selected, displays: model.screens.map(\.id), windows: available)
+            plan: self, selected: model.selected, displays: model.screensFromLeft.map(\.id), windows: available)
         let bytes = Array(try JSONEncoder().encode(request))
         return try EngineReader.call(
             capacity: 65_536, failure: EngineError.capacity,
             { rt_window_plan(bytes, bytes.count, $0, $1) }, read: { try $0.strings() })
+    }
+}
+
+extension Engine {
+    /// Saved layouts count displays from the left. The order of `screens`
+    /// depends on the keymap.
+    var screensFromLeft: [WorkArea] {
+        screens.sorted { ($0.area.x, $0.area.y) < ($1.area.x, $1.area.y) }
     }
 }
 
@@ -114,12 +122,13 @@ extension Controller {
     func captureLayout(name: String) throws -> WindowPlan {
         var positions: [String: Int] = [:]
         var entries: [PlanEntry] = []
+        let screens = engine.screensFromLeft
         for tile in engine.tiles.sorted(by: { $0.id < $1.id }) where !tile.sleeping && !tile.state.concealed {
             guard let app = labels[tile.id], !app.bundleID.isEmpty,
-                let screen = engine.screens.firstIndex(where: { $0.page == tile.page })
+                let screen = screens.firstIndex(where: { $0.page == tile.page })
             else { continue }
             positions[app.bundleID, default: 0] += 1
-            let spec = try PlacementSpec.capture(area: engine.screens[screen].area, frame: tile.frame)
+            let spec = try PlacementSpec.capture(area: screens[screen].area, frame: tile.frame)
             entries.append(
                 PlanEntry(
                     bundle: app.bundleID, number: positions[app.bundleID] ?? 1,
@@ -160,6 +169,7 @@ extension Controller {
         history.record(original)
         revision &+= 1
         if isLive { apply(focus: activate) }
+        rememberSoon()
         onChange?()
     }
 

@@ -125,7 +125,7 @@ extension Controller {
         }
         let result = await server.scan(
             apps: apps.map { blocked.contains($0.pid) ? $0.leftAlone : $0 }, frontmost: frontmost,
-            rules: config.rules.filter { ($0.workspace ?? 0) <= engine.names.count }, displays: screens)
+            rules: ownRules, displays: screens)
         guard isLive, !Task.isCancelled else { return }
         returnedHomes.merge(result.returned) { $1 }
         if isDragging, draggedFrom == nil, let before = result.activeBefore {
@@ -401,6 +401,7 @@ extension Controller {
             throw SettingsError("Fix the settings file and reload before saving changes.")
         }
         var draft = config
+            issueURL = store.url
         change(&draft)
         let next = try save(draft)
         let rebind = next.shortcuts != settings.shortcuts
@@ -438,11 +439,17 @@ extension Controller {
             layer = try SnapLayer.resolve(chosen, against: imported?.shortcuts ?? next.shortcuts)
             if rejectWarnings, let warning = imported?.warnings.first { throw SettingsError(warning) }
         } catch {
-            if !dryRun { settingsIssue = error.localizedDescription }
+        var file = store.url
+            if !dryRun {
+                settingsIssue = error.localizedDescription
+                issueURL = file
+            }
             throw error
         }
         if dryRun { return }
+                file = store.profileURL
         var staged = engine
+                if chosen.keymap == .personal, let own = try? AeroProfile.personalURL() { file = own }
         let rebuild =
             input.keymap != chosen.keymap || (imported.map { !staged.names.starts(with: $0.names) } ?? false)
         if !rebuild {
@@ -495,8 +502,9 @@ extension Controller {
 
     func revealConfig() {
         do {
-            if !FileManager.default.fileExists(atPath: configURL.path) { try save(config) }
-            NSWorkspace.shared.activateFileViewerSelecting([configURL])
+            let file = issueURL ?? configURL
+            if file == configURL && !FileManager.default.fileExists(atPath: file.path) { try save(config) }
+            NSWorkspace.shared.activateFileViewerSelecting([file])
         } catch { notify(error.localizedDescription) }
     }
 
@@ -504,6 +512,7 @@ extension Controller {
         var data: [String: Any] = ["ok": true]
         do {
             if let text = try evaluateRequest(command) {
+        issueURL = nil
                 data["stdout"] = text
             } else if command == "windows" {
                 data["windows"] = engine.tiles.filter { labels[$0.id] != nil }.map { tile -> [String: Any] in

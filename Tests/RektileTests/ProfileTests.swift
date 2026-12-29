@@ -39,6 +39,21 @@ struct ProfileTests {
         #expect(manager.engine.pages.count == 9)
     }
 
+    /// `list-workspaces --empty no | workspace --stdin next`
+    @Test func workspaceFromAListContinuesFromAnEmptyOne() throws {
+        let app = try Controller(persistent: false)
+        try app.selectProfile(.aerospace)
+        func go(_ target: String) throws -> String {
+            _ = try app.evaluate("list-workspaces --monitor focused --empty no | " + target, activate: false)
+            return app.workspaceKey
+        }
+        try app.dispatch("workspace 7", activate: false)
+        #expect(throws: EngineError.unavailable) { try go("workspace --stdin next") }
+        #expect(try go("workspace --stdin prev") == "4")
+        try app.dispatch("workspace 7", activate: false)
+        #expect(try go("workspace --stdin --wrap-around next") == "1")
+    }
+
     @Test func dynamicDestinationsCommitOnlyAfterAValidMove() throws {
         let app = try Controller(persistent: false)
         try app.selectProfile(.aerospace)

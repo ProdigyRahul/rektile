@@ -85,6 +85,46 @@ struct WindowPlanTests {
         #expect(try store.readProfile().profile.plans?.count == 2)
     }
 
+    /// The keymap points to an AeroSpace file that cannot be loaded.
+    @Test func savedLayoutsSurviveAKeymapThatDoesNotLoad() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let broken = folder.appendingPathComponent("aerospace/aerospace.toml")
+        try FileManager.default.createDirectory(
+            at: broken.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("[mode.main.binding".utf8).write(to: broken)
+        let previous = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"]
+        setenv("XDG_CONFIG_HOME", folder.path, 1)
+        defer {
+            if let previous { setenv("XDG_CONFIG_HOME", previous, 1) } else { unsetenv("XDG_CONFIG_HOME") }
+        }
+        let store = SettingsStore(directory: folder)
+        let plan = WindowPlan(name: "Design")
+        let written = InputProfile(keymap: .personal, snapEdges: true, plans: [plan])
+        _ = try store.saveProfile(written, replacing: .init())
+
+        let app = try Controller(store: store, support: folder)
+        #expect(app.unreadableSettings && app.savedPlans == [plan])
+        try app.selectProfile(.rectangle)
+        #expect(!app.unreadableSettings)
+        let kept = try store.readProfile().profile
+        #expect(kept.plans == [plan] && kept.snapEdges && kept.keymap == .rectangle)
+    }
+
+    @Test func savedLayoutsCountDisplaysFromTheLeft() throws {
+        let app = try Controller(persistent: false)
+        let left = CGRect(x: -1600, y: 0, width: 1600, height: 900)
+        app.displays.append(Display(id: 2, name: "Left", bounds: left, usable: left))
+        // The native keymap lists the main display first, wherever it stands.
+        try app.engine.observe(app.preview.windows.seen, areas: app.displays.map(\.workArea), active: 1)
+        let plan = try app.captureLayout(name: "Both")
+        #expect(plan.targets.filter { $0.display == 2 }.map(\.bundle).contains("com.apple.Safari"))
+        #expect(plan.targets.filter { $0.display == 1 }.map(\.bundle).contains("com.apple.mail"))
+        let frames = app.engine.tiles.map { $0.frame.rect }
+        try app.applyPlan(plan, activate: false)
+        #expect(app.engine.tiles.map { $0.frame.rect } == frames)
+    }
+
     @Test func malformedLayoutCannotSmuggleCommandsOrDisableOtherBindings() throws {
         let app = try Controller(persistent: false)
         for width in ["0", "50% 300", "200; close", "--window-id 4", "-3%", "1000000000000000000000"] {

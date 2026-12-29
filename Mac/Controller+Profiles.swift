@@ -20,8 +20,22 @@ extension Controller {
 
     var effectiveRules: [AppRule] {
         let extra = aero?.appRules ?? []
-        return config.rules.filter { ($0.workspace ?? 0) <= engine.names.count }
-            + extra.filter { rule in !config.rules.contains { $0.bundleID == rule.bundleID } }
+        return ownRules + extra.filter { rule in !config.rules.contains { $0.bundleID == rule.bundleID } }
+    }
+
+    /// A keymap can have fewer workspaces than a rule asks for. The rest of
+    /// that rule still applies.
+    var ownRules: [AppRule] {
+        config.rules.map { rule in
+            var rule = rule
+            if (rule.workspace ?? 0) > engine.names.count { rule.workspace = nil }
+            return rule
+        }
+    }
+
+    /// Where the active keymap comes from, as far as it is a file to edit.
+    var profileFile: URL {
+        (input.keymap == .personal ? try? AeroProfile.personalURL() : nil) ?? store.profileURL
     }
 
     func makeEngine() -> Engine {
@@ -33,10 +47,12 @@ extension Controller {
 
     func loadProfile() throws {
         let (chosen, snapshot) = try store.readProfile()
+        // Keep what the file says even if its keymap doesn't load. The next
+        // change would otherwise replace saved layouts with nothing.
         inputRevision = snapshot
+        input = chosen
         let imported = try AeroProfile.load(chosen.keymap)
         snapLayer = try SnapLayer.resolve(chosen, against: imported?.shortcuts ?? settings.shortcuts)
-        input = chosen
         aero = imported
     }
 
@@ -73,6 +89,11 @@ extension Controller {
             try next.execute("raise \(engine.selected)")
         }
         if save && persistent { inputRevision = try store.saveProfile(choice, replacing: inputRevision) }
+        // Another keymap is a way out of a problem with the previous one.
+        if issueURL != nil && issueURL != store.url {
+            settingsIssue = nil
+            issueURL = nil
+        }
         snapLayer = layer
         input = choice
         aero = imported

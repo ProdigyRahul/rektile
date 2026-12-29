@@ -26,6 +26,8 @@ final class Controller {
     /// macOS refused or stopped the tap for trackpad swipes.
     var swipesStopped = false
     var settingsIssue: String?
+    /// The file that the issue is about, which need not be the settings file.
+    @ObservationIgnored var issueURL: URL?
     var unreadableSettings: Bool { settingsIssue != nil }
     var startsAtLogin = false
     var lockedPreview = false
@@ -146,6 +148,7 @@ final class Controller {
             loadError = error.localizedDescription
         }
         self.snapLayer = SnapLayer(items: [], skipped: [])
+            issueURL = store.url
         self.settings = initial
         self.savedConfig = initial.config
         self.engine = initial.config.makeEngine()
@@ -153,7 +156,8 @@ final class Controller {
         self.settingsIssue = loadError
         if persistent {
             do { try loadProfile() } catch {
-                loadError = error.localizedDescription
+                if loadError == nil { issueURL = profileFile }
+                loadError = loadError ?? error.localizedDescription
                 settingsIssue = loadError
             }
         }
@@ -335,9 +339,11 @@ final class Controller {
         } else {
             try engine.execute(action)
             if !changingValue && !action.hasPrefix("raise ") && !action.hasPrefix("focus ") {
+            input.applyProfileOptions(to: &engine)
                 history.record(old)
             }
         }
+            input.applyProfileOptions(to: &engine)
         followMonitor(from: old.currentScreen?.id)
         if old.selected != engine.selected || old.page != engine.page {
             focusRevision &+= 1

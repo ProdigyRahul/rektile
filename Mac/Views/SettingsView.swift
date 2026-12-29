@@ -213,11 +213,8 @@ private struct Rules: View {
 private struct RuleRow: View {
     let controller: Controller
     let rule: AppRule
-
-    private var name: String {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: rule.bundleID)?.deletingPathExtension()
-            .lastPathComponent ?? rule.bundleID
-    }
+    // Looking up an app asks another process, so do it once per row.
+    @State private var name = ""
 
     var body: some View {
         HStack(spacing: 10) {
@@ -249,13 +246,21 @@ private struct RuleRow: View {
                 ForEach(controller.engine.pages, id: \.self) {
                     Text(controller.workspaceTitle($0)).tag(Int($0))
                 }
+                if let number = rule.workspace, number > controller.engine.pages.count {
+                    Text("Workspace \(number), not in this keymap").tag(number)
+                }
             }.labelsHidden().frame(width: 178).disabled(rule.behavior == .ignore)
             SymbolButton(symbol: "trash", title: "Remove rule") {
                 do { try controller.editSettings { $0.rules.removeAll { $0.id == rule.id } } } catch {
                     controller.notify(error.localizedDescription)
                 }
             }
-        }.padding(.leading, 14).padding(.trailing, 8).frame(height: 48)
+        }
+        .padding(.leading, 14).padding(.trailing, 8).frame(height: 48)
+        .onAppear {
+            let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: rule.bundleID)
+            name = app?.deletingPathExtension().lastPathComponent ?? rule.bundleID
+        }
     }
 
     private func update(_ edit: (inout AppRule) -> Void) {

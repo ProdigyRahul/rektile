@@ -51,7 +51,7 @@ if [ -e "$destination" ] || [ -L "$destination" ]; then
         exit 0
     fi
     ./scripts/check-update-identity.sh "$destination" "$stage/Rektile.app"
-    if pgrep -x Rektile >/dev/null; then
+    if pgrep -f "$destination/Contents/MacOS/Rektile" >/dev/null; then
         printf 'Quit Rektile before replacing it so it can restore your windows.\n' >&2
         exit 1
     fi
