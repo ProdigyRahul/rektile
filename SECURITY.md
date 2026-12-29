@@ -8,6 +8,7 @@ Fixes go into the latest release. Older versions are not patched.
 
 - **Accessibility.** macOS gives Rektile permission to read and control other apps' windows. It uses that to find, move, resize, focus, minimize and close windows. You grant the permission yourself, and Rektile only acts on it after you start tiling.
 - **Local commands.** The app listens on a Unix socket in a private directory and accepts commands only from your macOS account. No command received through the socket can run a shell.
+- **Saved layout.** To put windows back after a restart, Rektile keeps `session.json` and `recovery.json` in `~/Library/Application Support/Rektile`, readable only by your account. They hold app identifiers, process identities, frames and workspaces, never window titles.
 - **Links.** `rektile://` links are off by default. When enabled, they can place a window or apply a saved layout. They cannot launch, close or minimize an app.
 - **Network.** The app makes no network connections. It does not record keystrokes or the screen, and it does not read window titles.
 
