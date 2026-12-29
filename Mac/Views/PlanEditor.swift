@@ -226,34 +226,40 @@ private struct PlanDiagram: View {
     var body: some View {
         let engine = controller.engine
         let number = plan.targets.indices.contains(selected) ? plan.targets[selected].display : 0
-        let display =
-            engine.screens.indices.contains(number - 1) ? engine.screens[number - 1] : engine.currentScreen
-        let area = display?.area ?? Frame(PreviewDesktop.display.usable)
+        let screens = engine.screensFromLeft
+        let area =
+            (screens.indices.contains(number - 1) ? screens[number - 1] : engine.currentScreen)?.area
+            ?? Frame(PreviewDesktop.display.usable)
         let original = engine.selectedTile?.frame ?? area
-        Canvas { context, size in
-            let scale = min((size.width - 16) / CGFloat(area.w), (size.height - 16) / CGFloat(area.h))
-            let screen = CGRect(
-                x: (size.width - CGFloat(area.w) * scale) / 2,
-                y: (size.height - CGFloat(area.h) * scale) / 2, width: CGFloat(area.w) * scale,
-                height: CGFloat(area.h) * scale)
-            context.fill(Path(roundedRect: screen, cornerRadius: 5), with: .color(Ink.surface))
-            let indices = plan.targets.indices.filter { $0 != selected } + [selected]
-            for pos in indices where plan.targets.indices.contains(pos) {
-                let entry = plan.targets[pos]
-                guard entry.display == number || entry.display == 0,
+        // The same picture of a display as on the workspace page.
+        let scale = min(Self.size.width / CGFloat(area.w), Self.size.height / CGFloat(area.h))
+        let canvas = CGSize(width: CGFloat(area.w) * scale, height: CGFloat(area.h) * scale)
+        ZStack(alignment: .topLeading) {
+            Wallpaper(style: .soft)
+            ForEach(plan.targets.indices, id: \.self) { position in
+                let entry = plan.targets[position]
+                if entry.display == number || entry.display == 0,
                     let frame = entry.placement.frame(in: area, original: original)
-                else { continue }
-                let box = CGRect(
-                    x: screen.minX + CGFloat(frame.x - area.x) * scale,
-                    y: screen.minY + CGFloat(frame.y - area.y) * scale,
-                    width: CGFloat(frame.w) * scale, height: CGFloat(frame.h) * scale)
-                let path = Path(roundedRect: box, cornerRadius: 4)
-                let tint = pos == selected ? Ink.mark : Ink.muted
-                context.fill(path, with: .color(tint.opacity(0.24)))
-                context.stroke(path, with: .color(tint), lineWidth: pos == selected ? 2 : 1)
+                {
+                    let box = CGRect(
+                        x: CGFloat(frame.x - area.x) * scale, y: CGFloat(frame.y - area.y) * scale,
+                        width: max(1, CGFloat(frame.w) * scale), height: max(1, CGFloat(frame.h) * scale))
+                    MapTile(
+                        label: controller.labels.values.first { $0.bundleID == entry.bundle }, frame: box,
+                        canvas: canvas, selected: position == selected, floating: false, isTarget: false,
+                        zoomed: false
+                    )
+                    .frame(width: box.width, height: box.height)
+                    .offset(x: box.minX, y: box.minY)
+                    .zIndex(position == selected ? 1 : 0)
+                }
             }
         }
-        .frame(height: 145).background(Ink.input, in: RoundedRectangle(cornerRadius: 9))
-        .accessibilityLabel("Placement preview")
+        .frame(width: canvas.width, height: canvas.height)
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .frame(width: Self.size.width, height: Self.size.height)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Placement preview")
     }
+
+    private static let size = CGSize(width: 252, height: 145)
 }
