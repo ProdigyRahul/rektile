@@ -166,7 +166,31 @@ extension AccessibilityTests {
             #expect(above(next, float) && app.engine.selected == next)
             #expect(front() == pids[1])
         }
-        #expect(app.lifting.intrusive.isEmpty)
+
+        // Two halves of different apps, behind a window that fills the screen.
+        try app.selectProfile(.rectangle)
+        for (id, action) in [(float, "left-half"), (one, "right-half"), (two, "maximize")] {
+            try app.dispatch("snap \(action) --window-id \(id)", activate: false)
+        }
+        await app.writeTask?.value
+        for together in [false, true] {
+            try app.changeSnapping { choice in
+                var options = choice.snapping
+                options.together = together
+                choice.snap = options
+            }
+            for id in [two, one] {
+                try app.dispatch("raise \(id)", activate: true)
+                #expect(try await eventually { app.confirmedFocus == id && above(id, id == one ? two : one) })
+            }
+            if together {
+                #expect(try await eventually { above(float, two) })
+            } else {
+                try await Task.sleep(for: .milliseconds(200))
+                #expect(above(two, float))
+            }
+        }
+        #expect(app.lifting.intrusive.isEmpty && front() == pids[1])
         await app.shutDown()
         app.events.stop()
         app.hotkeys.stop()

@@ -9,6 +9,7 @@
 - Give an app a key of its own, with every keymap. The key goes to the app's last window on any workspace, steps through its windows when you press it again, and opens the app if it isn't running. Add apps in Shortcuts.
 - A saved layout opens the apps it needs, waits for their windows and then arranges everything. Add an app that isn't running with **Other app…** in the layout editor. Links never open apps.
 - Outline the window you are using, for a moment after each switch or all the time. The line lies around the window and never covers it. Off by default, in General.
+- Bring windows of different apps forward together if they are snapped side by side. Off by default, under Snapping → Options.
 - Keep floating windows above the tiles you are not using. The window you are using can still cover them. Off by default, in General.
 
 ## 0.6.0 · 29 December 2026

@@ -1,16 +1,63 @@
 namespace rektile
 
-/// Floating windows that a tile beside the focused window covers, or would
-/// cover next. macOS puts a raised window right below the focused one, so in
+/// Windows to raise once another one has the focus: floating windows that a
+/// tile beside it covers, or the ones snapped beside it. macOS puts a raised window right below the focused one, so in
 /// this order, from the least to the most recent, they keep their own order.
 /// Raising a window of the focused app would take the keyboard, so skip those.
-priv fn lift_order(screens: [Screen], clients: [Client], focused: u64) -> Vec<u64> {
+/// Whether two windows lie beside each other, with no more than a gap between.
+priv fn adjoin(a: Rect, b: Rect, gap: i64) -> bool {
+    for across in [true, false] {
+        if !faces(a, b, across) { continue }
+        for (first, second) in [(a, b), (b, a)] {
+            let space = border(second, across, false) - border(first, across, true)
+            if space >= 0 - 4 && space <= gap + LINKED_SLACK { return true }
+        }
+    }
+    false
+}
+
+/// The windows snapped beside the focused one, and beside those in turn. Of
+/// several in one place, only the latest belongs to the arrangement.
+priv fn snapped_together(clients: [Client], focused: u64, gap: i64) -> Vec<u64> {
+    let chosen: Vec<Rect> = []
+    let ids: Vec<u64> = []
+    let page = 0u64
+    for item in clients { if item.id == focused && item.snap.page == item.page {
+        page = item.page
+        chosen.push(item.frame)
+    } }
+    if page == 0 { return ids }
+    loop {
+        let best = 0u64
+        let recency = 0u64
+        let place = Rect {}
+        for item in clients {
+            if item.page != page || item.snap.page != page || item.sleeping || item.state.concealed { continue }
+            if item.id == focused || ids.contains(item.id) || (best != 0 && item.recency <= recency) { continue }
+            let beside = false
+            let covers = false
+            for other in chosen {
+                if adjoin(other, item.frame, gap) { beside = true }
+                if other.inset(4).intersection(item.frame) > 0 { covers = true }
+            }
+            if beside && !covers { best = item.id; recency = item.recency; place = item.frame }
+        }
+        if best == 0 { return ids }
+        ids.push(best)
+        chosen.push(place)
+    }
+}
+
+/// `floats` and `snapped` say which kinds of windows to look for.
+priv fn lift_order(screens: [Screen], clients: [Client], focused: u64, floats: bool, snapped: bool, gap: i64) -> Vec<u64> {
     let app = 0u32
     for item in clients { if item.id == focused { app = item.app } }
+    let together = if snapped { snapped_together(clients, focused, gap) } else { [] }
     let found: Vec<u64> = []
     let ages: Vec<u64> = []
     for item in clients {
-        if !lifts(screens, clients, item, focused, app) { continue }
+        if item.app == app { continue }
+        if !together.contains(item.id) && !(floats && lifts(screens, clients, item, focused)) { continue }
         let at = found.len()
         while at > 0 && ages[at - 1] > item.recency { at -= 1 }
         let _ = found.insert(at, item.id) ?? ()
@@ -20,16 +67,16 @@ priv fn lift_order(screens: [Screen], clients: [Client], focused: u64) -> Vec<u6
 }
 
 @export("rt_lifted_windows")
-pub fn lifted_windows(screens: [Screen], clients: [Client], focused: u64, mut output: [u64]) -> u64 {
+pub fn lifted_windows(screens: [Screen], clients: [Client], focused: u64, floats: bool, snapped: bool, gap: i64, mut output: [u64]) -> u64 {
     if clients.len() > MAX_WINDOWS || screens.len() > MAX_DESKS { return 0 }
-    let ids = lift_order(screens, clients, focused)
+    let ids = lift_order(screens, clients, focused, floats, snapped, std.num.clamp(gap, 0, 512))
     if ids.len() > output.len() { return 0 }
     for i in 0..ids.len() { output[i] = ids[i] }
     ids.len()
 }
 
-priv fn lifts(screens: [Screen], clients: [Client], item: Client, focused: u64, app: u32) -> bool {
-    if item.id == focused || item.app == app || !(item.floating || item.state.layer != 0) { return false }
+priv fn lifts(screens: [Screen], clients: [Client], item: Client, focused: u64) -> bool {
+    if item.id == focused || !(item.floating || item.state.layer != 0) { return false }
     if item.sleeping || item.state.concealed { return false }
     let shown = false
     for screen in screens { if screen.page == item.page { shown = true } }

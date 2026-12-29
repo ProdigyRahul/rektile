@@ -77,7 +77,7 @@ struct SnappingSettings: View {
     }
 }
 
-private struct SnapOptionsView: View {
+struct SnapOptionsView: View {
     let controller: Controller
     @State var draft: SnapPreferences
     @State private var problem: String?
@@ -107,6 +107,10 @@ private struct SnapOptionsView: View {
                 "Resize windows beside a snapped one with it",
                 isOn: Binding(
                     get: { draft.linked == true }, set: { draft.linked = $0 }))
+            Toggle(
+                "Bring windows snapped side by side forward together",
+                isOn: Binding(
+                    get: { draft.together == true }, set: { draft.together = $0 }))
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
                     Text("Almost maximize")

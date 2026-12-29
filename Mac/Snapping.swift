@@ -13,6 +13,8 @@ struct SnapPreferences: Codable, Sendable, Equatable {
     var crossDisplay: Bool?
     var sameSizeStack: Bool?
     var linked: Bool?
+    /// Windows snapped side by side come forward together.
+    var together: Bool?
     var rowLimit: UInt8?
     var columnLimit: UInt8?
     var gap: UInt32 = 0

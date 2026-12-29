@@ -59,7 +59,7 @@ match style {
 
 - **It takes almost no time.** The engine works out a new layout for 12 windows in about 0.3 µs on an M4 Pro. The rest of each action is macOS and your apps moving the windows.
 - **One engine everywhere.** The live desktop, the preview and the `rektile` command share the same Blood code. Swift calls it through a generated C header, and its tests also run on Linux.
-- **Tested on every push.** The engine has 140 tests. Thirteen of them use random input and run with 1,024 seeds each.
+- **Tested on every push.** The engine has 141 tests. Thirteen of them use random input and run with 1,024 seeds each.
 
 Blood is still pre-alpha, so Rektile pins the compiler version. The [engineering notes](docs/Engineering.md) explain how the two languages fit together.
 

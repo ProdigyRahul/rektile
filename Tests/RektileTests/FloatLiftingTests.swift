@@ -20,10 +20,27 @@ import Testing
 
 @Test @MainActor func floatingWindowsAreLiftedOnlyIfAsked() throws {
     let app = try Controller(persistent: false)
-    #expect(app.input.liftsFloats == nil && app.engine.windowsToLift(focused: app.engine.selected).isEmpty)
+    #expect(app.input.liftsFloats == nil && app.input.snapping.together == nil)
     try app.setLiftsFloats(true)
     #expect(app.input.liftsFloats == true)
     #expect(try JSONDecoder().decode(InputProfile.self, from: JSONEncoder().encode(app.input)) == app.input)
     try app.setLiftsFloats(false)
     #expect(app.input.liftsFloats == nil)
+}
+
+@Test @MainActor func windowsSnappedSideBySideBelongTogether() throws {
+    let app = try Controller(persistent: false)
+    try app.selectProfile(.rectangle)
+    let ids = app.engine.visibleTiles.map(\.id)
+    try app.dispatch("snap left-half --window-id \(ids[0])", activate: false)
+    try app.dispatch("snap right-half --window-id \(ids[1])", activate: false)
+    #expect(app.engine.windowsToLift(focused: ids[0], floats: false, snapped: true) == [ids[1]])
+    #expect(app.engine.windowsToLift(focused: ids[1], floats: false, snapped: true) == [ids[0]])
+    #expect(app.engine.windowsToLift(focused: ids[0], floats: false, snapped: false).isEmpty)
+    try app.changeSnapping { choice in
+        var options = choice.snapping
+        options.together = true
+        choice.snap = options
+    }
+    #expect(app.input.snapping.together == true)
 }

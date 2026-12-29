@@ -10,12 +10,15 @@ struct FloatLifting {
 }
 
 extension Engine {
-    /// Floating windows that a tile beside the focused window may cover.
-    func windowsToLift(focused: UInt64) -> [UInt64] {
-        guard tiles.contains(where: { $0.floating || $0.state.layer != 0 }) else { return [] }
+    /// Floating windows that a tile beside the focused window may cover, and
+    /// the windows snapped beside it.
+    func windowsToLift(focused: UInt64, floats: Bool, snapped: Bool) -> [UInt64] {
+        guard floats || snapped,
+            tiles.contains(where: { $0.floating || $0.state.layer != 0 || $0.snap.page != 0 })
+        else { return [] }
         var ids = [UInt64](repeating: 0, count: tiles.count)
         let count = rt_lifted_windows(
-            screens, screens.count, tiles, tiles.count, focused, &ids, ids.count)
+            screens, screens.count, tiles, tiles.count, focused, floats, snapped, session.gap, &ids, ids.count)
         return blood_last_trap_code() == 0 ? Array(ids.prefix(Int(count))) : []
     }
 }
@@ -30,8 +33,11 @@ extension Controller {
     /// loses it would still end up above the floating ones.
     func liftFloats() {
         lifting.task?.cancel()
-        guard input.liftsFloats == true, !input.keymap.manual, isLive, confirmedFocus != 0 else { return }
-        let ids = engine.windowsToLift(focused: confirmedFocus).filter { id in
+        guard isLive, confirmedFocus != 0 else { return }
+        let ids = engine.windowsToLift(
+            focused: confirmedFocus, floats: input.liftsFloats == true && !input.keymap.manual,
+            snapped: input.snapping.together == true
+        ).filter { id in
             labels[id].map { !lifting.intrusive.contains($0.pid) } ?? false
         }
         guard !ids.isEmpty else { return }
