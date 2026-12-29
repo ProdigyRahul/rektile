@@ -172,7 +172,7 @@ private struct EntryForm: View {
                 Picker("App", selection: $entry.bundle) {
                     if allowCurrent { Text("Focused window").tag("") }
                     ForEach(bundles, id: \.self) { Text(appName($0)).tag($0) }
-                }.labelsHidden().frame(maxWidth: .infinity)
+                }.popUp().frame(maxWidth: .infinity)
             }
             GridRow {
                 Text("Window")
@@ -186,13 +186,13 @@ private struct EntryForm: View {
                     ForEach(1...max(1, max(screens, entry.display)), id: \.self) {
                         Text("Display \($0)").tag($0)
                     }
-                }.labelsHidden().frame(maxWidth: .infinity)
+                }.popUp().frame(maxWidth: .infinity)
             }
             GridRow {
                 Text("Anchor")
                 Picker("Anchor", selection: $entry.placement.anchor) {
                     ForEach(PlacementSpec.Anchor.allCases, id: \.self) { Text($0.label).tag($0) }
-                }.labelsHidden().frame(maxWidth: .infinity)
+                }.popUp().frame(maxWidth: .infinity)
             }
             GridRow {
                 Text("Size")

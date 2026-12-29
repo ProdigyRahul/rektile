@@ -256,6 +256,21 @@ struct ToolBar<Content: View>: View {
     }
 }
 
+extension Picker {
+    /// A pop-up button beside its own label.
+    func popUp() -> some View { labelsHidden().modifier(FollowsAppearance()) }
+}
+
+/// SwiftUI pop-up buttons keep the appearance they were created with. When
+/// macOS turns from dark to light, their white text would stay on white.
+private struct FollowsAppearance: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    /// The stack keeps the identity to itself. Two alternatives with the
+    /// same identity would crash `ViewThatFits`.
+    func body(content: Content) -> some View { ZStack { content.id(scheme) } }
+}
+
 /// A page that scrolls under its title. The scroll bar stands in the margin
 /// of the window, so the cards keep their width with and without one.
 struct ScrollingPage<Content: View>: View {

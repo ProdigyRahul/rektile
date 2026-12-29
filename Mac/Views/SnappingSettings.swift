@@ -136,7 +136,7 @@ private struct SnapOptionsView: View {
                         Text("No extra gap").tag(Int16(0))
                         Text("72 pt on left").tag(Int16(72))
                         Text("72 pt on right").tag(Int16(-72))
-                    }.labelsHidden()
+                    }.popUp()
                 }
                 if controller.input.keymap.manual {
                     GridRow {

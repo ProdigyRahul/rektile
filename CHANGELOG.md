@@ -15,6 +15,7 @@
 - Number displays from left to right in saved layouts with every keymap.
 - Keep Float, Tile or Ignore from an app rule when the keymap lacks the rule's workspace.
 - Apply the current snap gap after undo and redo.
+- Keep pop-up buttons readable when macOS changes between dark and light while the window is open.
 - Leave the arrows, Return and Escape to an input method while it composes a word in Quick Actions.
 - Show the file that has the problem, which can be the AeroSpace file, instead of always the settings file.
 - Step from an empty workspace to its neighbor with `workspace --stdin next|prev`.

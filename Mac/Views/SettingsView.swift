@@ -97,7 +97,7 @@ private struct General: View {
                             ) {
                                 Text("No limit").tag(UInt16(0))
                                 ForEach(widths, id: \.self) { Text("\($0) pt").tag($0) }
-                            }.labelsHidden().fixedSize()
+                            }.popUp().fixedSize()
                         }
                         .disabled(manual)
                         .help(only(manual, "Centers the window when the display is wider"))
@@ -233,7 +233,7 @@ private struct RuleRow: View {
                     })
             ) {
                 ForEach(AppRule.Behavior.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
-            }.labelsHidden().frame(width: 105)
+            }.popUp().frame(width: 105)
             Picker(
                 "Workspace",
                 selection: Binding(
@@ -249,7 +249,7 @@ private struct RuleRow: View {
                 if let number = rule.workspace, number > controller.engine.pages.count {
                     Text("Workspace \(number), not in this keymap").tag(number)
                 }
-            }.labelsHidden().frame(width: 178).disabled(rule.behavior == .ignore)
+            }.popUp().frame(width: 178).disabled(rule.behavior == .ignore)
             SymbolButton(symbol: "trash", title: "Remove rule") {
                 do { try controller.editSettings { $0.rules.removeAll { $0.id == rule.id } } } catch {
                     controller.notify(error.localizedDescription)

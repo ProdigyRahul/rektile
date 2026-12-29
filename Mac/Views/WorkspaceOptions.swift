@@ -15,7 +15,7 @@ struct WorkspaceOptions: View {
                 Text("Off").tag(0)
                 Text("Three fingers").tag(3)
                 Text("Four fingers").tag(4)
-            }.labelsHidden().fixedSize()
+            }.popUp().fixedSize()
         }
         .help("Goes to the next or previous workspace with windows on the display under the pointer")
         .onAppear(perform: checkSystemSwipe)

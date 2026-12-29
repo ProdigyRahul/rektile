@@ -93,7 +93,7 @@ struct ShortcutList: View {
         ) {
             ForEach(Keymap.allCases) { source in Text(source.title).tag(source) }
         }
-        .labelsHidden().fixedSize()
+        .popUp().fixedSize()
     }
 
     private var modifiers: some View {
@@ -113,7 +113,7 @@ struct ShortcutList: View {
                 Text("⌥ Option").tag("alt")
                 Text("⌃ Control  ⌘ Command").tag("ctrl+cmd")
             }
-            .labelsHidden().fixedSize()
+            .popUp().fixedSize()
         }
     }
 
@@ -121,7 +121,7 @@ struct ShortcutList: View {
         if search.isEmpty && profile.modes.count > 1 {
             let modes = Picker("Mode", selection: $selectedMode) {
                 ForEach(profile.modes, id: \.self) { name in Text(name.capitalized).tag(name) }
-            }.labelsHidden()
+            }.popUp()
             ViewThatFits(in: .horizontal) {
                 modes.pickerStyle(.segmented).fixedSize()
                 modes.pickerStyle(.menu).frame(maxWidth: 180)

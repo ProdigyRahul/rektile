@@ -100,7 +100,7 @@ struct Inspector: View {
                     ) {
                         ForEach(model.pages, id: \.self) { Text(controller.workspaceTitle($0)).tag($0) }
                     }
-                    .labelsHidden().frame(maxWidth: 126)
+                    .popUp().frame(maxWidth: 126)
                 }
                 row("Size") {
                     Text(verbatim: "\(tile.frame.w) × \(tile.frame.h)").monospacedDigit().foregroundStyle(

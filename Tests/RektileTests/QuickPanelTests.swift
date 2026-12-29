@@ -57,6 +57,37 @@ struct QuickPanelTests {
         _ = window.performKeyEquivalent(with: event)
         #expect(manager.engine.selected == 1)
     }
+
+    /// The white title of a dark pop-up button cannot be read on a light one.
+    @Test func popUpsFollowTheAppearance() async throws {
+        let app = NSApplication.shared
+        defer { app.appearance = nil }
+        let manager = try Controller(persistent: false)
+        try manager.selectProfile(.aerospace)
+        app.appearance = NSAppearance(named: .darkAqua)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1120, height: 630), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: RootView(controller: manager))
+        window.alphaValue = 0
+        window.orderFront(nil)
+        defer { window.close() }
+        func names(_ view: NSView) -> [NSAppearance.Name] {
+            let own = (view as? NSPopUpButton).map { [$0.effectiveAppearance.name] } ?? []
+            return own + view.subviews.flatMap(names)
+        }
+        for page in [Controller.SettingsTab?.none, .shortcuts, .general] {
+            if let page { manager.openSettings(page) }
+            for name in [NSAppearance.Name.darkAqua, .aqua] {
+                app.appearance = NSAppearance(named: name)
+                let view = try #require(window.contentView)
+                var follows: Bool { !names(view).isEmpty && names(view).allSatisfy { $0 == name } }
+                for _ in 0..<150 where !follows { try await Task.sleep(for: .milliseconds(20)) }
+                #expect(follows)
+            }
+        }
+    }
 }
 
 /// Create a Carbon notification addressed only to the test application's
