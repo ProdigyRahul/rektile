@@ -223,7 +223,7 @@ extension ResolvedSettings {
         try input.object(2) { name, value in
             switch name {
             case "config": config = try Preferences(reading: &value)
-            case "shortcuts": shortcuts = try value.array(expected: 61) { try Shortcut(reading: &$0) }
+            case "shortcuts": shortcuts = try value.array(expected: 62) { try Shortcut(reading: &$0) }
             default: return false
             }
             return true

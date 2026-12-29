@@ -7,6 +7,7 @@
 - Show the number of windows in a workspace's layout icon, and list empty workspaces in one compact row.
 - Move the selected window to another workspace from the inspector.
 - See every workspace at once with **All workspaces**. Press a workspace's key to go there, click a window to focus it, or drag it to another workspace. It has no key until you record one, and it needs no screen recording permission.
+- Switch to a recent window on any workspace with **Recent windows**. Hold its modifiers, press the key until you reach the window, and let go. A quick press returns to the last window. It has no key until you record one.
 - Hold a workspace key to look at that workspace, and release it to return to the window you came from. A short press still switches, with no delay. Off by default.
 - Drag a window from anywhere with ⌃⌘, right-drag to resize it, and scroll through workspaces, now with every keymap. Turn it on in Shortcuts. It stays on in the Omarchy keymap.
 - Place the windows of different apps at the same time. An app that is slow or frozen no longer holds up the others.

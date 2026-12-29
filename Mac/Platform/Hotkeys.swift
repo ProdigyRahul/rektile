@@ -40,6 +40,11 @@ struct Chord: Equatable, Hashable {
     var labels: [String] { Self.labels(name) }
     var display: String { labels.joined() }
 
+    static func modifiers(of keys: String) -> NSEvent.ModifierFlags {
+        let parts = keys.split(separator: "+").dropLast()
+        return modifiers.reduce(into: []) { if parts.contains(Substring($1.0)) { $0.insert($1.1) } }
+    }
+
     static func labels(_ keys: String) -> [String] {
         if keys == "off" { return [] }
         return keys.split(separator: "+").map { glyphs[String($0)] ?? $0.uppercased() }

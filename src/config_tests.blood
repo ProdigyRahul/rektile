@@ -5,7 +5,7 @@ test "valid preferences expand all presets into distinct, executable commands" {
         let source = std.json.encode(Config { modifier: modifier.clone() })
         let settings = preferences(source)?
         assert settings.config.workspaces.len() == WORKSPACES
-        assert settings.shortcuts.len() == 61
+        assert settings.shortcuts.len() == 62
         for shortcut in settings.shortcuts {
             assert is_remote(shortcut.command)
             if shortcut.keys == "off" { continue }
@@ -23,7 +23,7 @@ test "preferences allow app routing, names and per-command overrides" {
     assert settings.config.workspaces[1].layout == "tall"
     assert settings.config.rules[0].workspace == .Some(3)
     assert settings.shortcuts[0].keys == "ctrl+alt+left"
-    assert settings.shortcuts[10].keys == "off"
+    assert keys_of(settings.shortcuts, "float") == ["off"]
 }
 
 priv fn keys_of(shortcuts: [Shortcut], command: str) -> Vec<str> {

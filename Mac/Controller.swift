@@ -40,6 +40,9 @@ final class Controller {
     var onShow: (() -> Void)?
     var onPalette: (() -> Void)?
     var onOverview: (() -> Void)?
+    /// Receives the modifiers of the shortcut that asked, if it was one.
+    var onRecentWindows: ((NSEvent.ModifierFlags) -> Void)?
+    @ObservationIgnored var pressedShortcut: Shortcut?
     var onGrid: (() -> Void)?
     @ObservationIgnored var focusRevision: UInt64 = 0
     var onBinding: ((Shortcut) -> Void)?
@@ -323,6 +326,9 @@ final class Controller {
             return
         case "overview":
             onOverview?()
+            return
+        case "recent-windows":
+            onRecentWindows?(pressedShortcut.map { Chord.modifiers(of: $0.keys) } ?? [])
             return
         case "show":
             onShow?()

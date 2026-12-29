@@ -67,6 +67,7 @@ priv fn describe_action(action: str) -> (str, str) {
         "close" => ("Windows", "Close window")
         "palette" => ("Rektile", "Quick actions")
         "overview" => ("Rektile", "All workspaces")
+        "recent-windows" => ("Focus", "Recent windows")
         "shortcuts" => ("Rektile", "Show shortcuts")
         "show" => ("Rektile", "Show Rektile")
         "launch" => ("Applications", "Open $target")

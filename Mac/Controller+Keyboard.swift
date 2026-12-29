@@ -15,7 +15,9 @@ extension Controller {
         // final placement will raise that selection when the burst ends.
         guard !placingFocus, binding.movesSelection else {
             let before = engine
+            pressedShortcut = binding
             trigger(binding, activate: true)
+            pressedShortcut = nil
             peek = Peek(binding, from: before, to: self)
             return
         }

@@ -70,6 +70,8 @@ Some actions have no key until you record one in **Shortcuts**, including **Pin 
 
 **All workspaces** shows every workspace in miniature, and you can record a key for it too. Press a workspace's own key to go there, or use the arrows and Return. Click a window to focus it, or drag it onto another workspace. The pictures come from the layout, so Rektile never records your screen.
 
+**Recent windows** lists the windows of every workspace, the last used one first. Record a key such as ⌥Tab for it. Hold ⌥ and press Tab until you reach the window, or add Shift to go back, then let go. A quick press returns to the last window. The small map under each name shows where the window stands, which helps with two windows of one app. Esc closes the list without a change.
+
 Shortcuts work locally in the workspace preview. Global shortcuts are registered only during live tiling. If a key is already taken, the app flags it in Shortcuts. The Option-only preset can interfere with typing accented characters.
 
 macOS Secure Input keeps typing private, for example in a password field. While an app holds it, macOS types letters, digits and symbols into that app unless the shortcut includes Control or Command. Arrows, Return, Tab and function keys keep working. If one of your active shortcuts is affected, the menu bar menu and **Shortcuts** say so and show the app that macOS reports. That is usually the app in front, even if another one holds Secure Input.

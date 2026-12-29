@@ -43,6 +43,7 @@ Compared on 29 December 2026: Rektile 0.5.0, [Spaceman 0.3.11](https://github.co
 | Focus follows mouse | Yes | Experimental | Yes | No |
 | Trackpad swipe between workspaces | Yes, off by default | Yes | No | No |
 | Overview of all workspaces | Yes | Experimental | No | No |
+| Recent-window switcher | Yes | Experimental | No | No |
 | Workspace indicator on screen | Menu bar, overlay off by default | Menu bar and overlay | Menu bar | Not applicable |
 | **Privacy** | | | | |
 | Network connections | None | Update checks | None | Update checks |

@@ -5,7 +5,8 @@ import Testing
 
 @testable import Rektile
 
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["REKTILE_UI_TEST"] == "1"))
+/// One at a time, because a panel closes when another one takes the keyboard.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["REKTILE_UI_TEST"] == "1"), .serialized)
 @MainActor
 struct QuickPanelTests {
     @Test func navigatingAndChoosingAnAction() throws {

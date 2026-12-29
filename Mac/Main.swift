@@ -107,6 +107,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 guard let manager else { return }
                 self?.toggle(OverviewPanel.self) { OverviewPanel(controller: manager) }?.present()
             }
+            manager.onRecentWindows = { [weak self, weak manager] modifiers in
+                guard let self, let manager else { return }
+                // The same key again goes on to the next window.
+                if let open = self.panel as? RecentWindowsPanel { return open.advance() }
+                let next = self.toggle(RecentWindowsPanel.self) {
+                    RecentWindowsPanel(controller: manager, modifiers: modifiers)
+                }
+                next?.present()
+            }
             manager.onGrid = { [weak self, weak manager] in
                 guard let manager else { return }
                 do { try self?.toggle(GridPanel.self) { try GridPanel(controller: manager) }?.present() } catch

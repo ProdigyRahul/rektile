@@ -47,6 +47,15 @@
                     height: Int(size.height), panel: overview)
                 overview.close()
             }
+            for dark in [false, true] {
+                let recent = RecentWindowsPanel(controller: controller, modifiers: [])
+                recent.alphaValue = 0
+                recent.orderFront(nil)
+                try render(
+                    dark ? "recent-windows-dark" : "recent-windows", dark: dark, width: Int(recent.frame.width),
+                    height: Int(recent.frame.height), panel: recent)
+                recent.close()
+            }
             let grid = try GridPanel(controller: controller)
             grid.alphaValue = 0
             grid.orderFront(nil)
