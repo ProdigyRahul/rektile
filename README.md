@@ -4,17 +4,21 @@
 
 # Rektile
 
-**Automatic tiling, named workspaces and Rectangle-style snapping in one small Mac app.**
+**A fast tiling window manager for Mac, powered by [Blood](https://blood-lang.org/).**<br>
+Automatic layouts, named workspaces and Rectangle-style snapping in one small app.
 
 [![Verify](https://github.com/ProdigyRahul/rektile/actions/workflows/ci.yml/badge.svg)](https://github.com/ProdigyRahul/rektile/actions/workflows/ci.yml)
+[![Built with Blood 0.0.26](https://img.shields.io/badge/built%20with-Blood%200.0.26-dc1f3a)](https://blood-lang.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-e8472b)](LICENSE)
 ![macOS 15 or later on Apple silicon](https://img.shields.io/badge/macOS-15%2B%20on%20Apple%20silicon-555)
 
-[Install](#install) · [Guide](docs/Guide.md) · [Comparison](docs/Comparison.md) · [Changes](CHANGELOG.md)
+[Install](#install) · [Built in Blood](#built-in-blood) · [Guide](docs/Guide.md) · [Comparison](docs/Comparison.md) · [Changes](CHANGELOG.md)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/previews/workspace-dark.png">
-  <img alt="Rektile with three sample windows in the Tall layout, the workspace list and the layout chooser" src="docs/previews/workspace.png">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/previews/workspace-dark.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/previews/workspace-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/previews/demo-dark.webp">
+  <img alt="Sample windows in Rektile change from Tall to Wide, Columns, Rows and Grid with one shortcut, then move, float and switch workspace" src="docs/previews/demo-light.webp">
 </picture>
 
 </div>
@@ -26,6 +30,40 @@
 - **Try it first.** The app opens with sample windows. It touches your real ones only after you choose **Start tiling**.
 - **Undo anything.** Step back through layout changes, or pause to put every window back where it was.
 - **Private.** No network connections, screenshots or keystroke recording. Rektile does not even read window titles.
+
+## Built in Blood
+
+[Blood](https://blood-lang.org/) is a new memory-safe language with no garbage collector, made by [Anomaly](https://anoma.ly/), the team behind [OpenCode](https://opencode.ai/). Rektile uses it to decide where every window goes: layouts, workspaces, focus and snapping. It also handles the shortcuts, the settings and the command line. Swift draws the interface and asks macOS to move the windows.
+
+This is the heart of [`src/layout.blood`](src/layout.blood):
+
+```rust
+match style {
+    .Tall | .Wide => {
+        let across = style is .Tall
+        let (primary, rest) = pair(box, across, gap, desk.ratio)
+        result.push(primary)
+        line(mut result, rest, !across, gap, clients[1..n])
+    }
+    .Columns | .Rows => line(mut result, box, style is .Columns, gap, clients)
+    .Grid => grid(mut result, box, gap, clients)
+    .Split => split(mut result, box, gap, clients, 0)
+    .Accordion => accordion(mut result, box, clients)
+}
+```
+
+- **It takes almost no time.** The engine works out a new layout for 12 windows in about 0.3 µs on an M4 Pro. The rest of each action is macOS and your apps moving the windows.
+- **One engine everywhere.** The live desktop, the preview and the `rektile` command share the same Blood code. Swift calls it through a generated C header, and its tests also run on Linux.
+- **Tested on every push.** The engine has 90 tests. Eleven of them use random input and run with 1,024 seeds each.
+
+Blood is still pre-alpha, so Rektile pins the compiler version. The [engineering notes](docs/Engineering.md) explain how the two languages fit together.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| [![Search for windows and commands over a tiled workspace](docs/previews/quick-actions.webp)](docs/previews/quick-actions.webp)<br>**Quick Actions.** Find any window, layout or command. | [![Three windows snapped to quarters with the snapping controls below](docs/previews/snapping.webp)](docs/previews/snapping.webp)<br>**Snapping.** Place windows by hand, the Rectangle way. |
+| [![Shortcut settings with the AeroSpace keymap selected](docs/previews/keymaps.webp)](docs/previews/keymaps.webp)<br>**Keymaps.** Bring your AeroSpace, Rectangle or Omarchy keys. | [![Editor for a saved layout with four windows](docs/previews/saved-layouts.webp)](docs/previews/saved-layouts.webp)<br>**Saved layouts.** Put a whole set of windows in place at once. |
 
 ## How it compares
 
@@ -49,6 +87,7 @@ In the same test, Rektile used 17–19% less memory than Rectangle and 39% less 
 | Intel Macs | No | Yes | Yes |
 | Homebrew install | No | Yes | Yes |
 | Notarized by Apple | No | No | Yes |
+| Written in | Blood and Swift | Swift | Swift |
 
 AeroSpace and Rectangle are both excellent and far more proven. The [full comparison](docs/Comparison.md) says when to pick which.
 
@@ -83,13 +122,6 @@ make run
 
 Every shortcut can be changed. The [guide](docs/Guide.md) has the rest, including the command line and the config file.
 
-## Screenshots
-
-| | |
-| --- | --- |
-| [![Search for windows and commands](docs/previews/quick-actions.png)](docs/previews/quick-actions.png) Quick Actions | [![Shortcut settings](docs/previews/shortcuts.png)](docs/previews/shortcuts.png) Shortcuts |
-| [![Snapping catalog](docs/previews/snapping.png)](docs/previews/snapping.png) Snapping | [![Layout editor](docs/previews/layout-editor.png)](docs/previews/layout-editor.png) Layout editor |
-
 ## Good to know
 
 - Rektile is young. Expect rough edges, and please report them.
@@ -105,4 +137,4 @@ Every shortcut can be changed. The [guide](docs/Guide.md) has the rest, includin
 
 ## License and thanks
 
-Rektile is available under the [MIT license](LICENSE). Its workspace model takes inspiration from [AeroSpace](https://github.com/nikitabobko/AeroSpace), and its snapping catalog follows [Rectangle](https://github.com/rxhanson/Rectangle), which builds on Spectacle. The engine is written in [Blood](https://blood-lang.org/). Their licenses are in [Resources/Licenses](Resources/Licenses).
+Rektile is available under the [MIT license](LICENSE). Its workspace model takes inspiration from [AeroSpace](https://github.com/nikitabobko/AeroSpace), and its snapping catalog follows [Rectangle](https://github.com/rxhanson/Rectangle), which builds on Spectacle. The engine is written in [Blood](https://blood-lang.org/) and uses its TOML package, both from the [OpenCode](https://opencode.ai/) team at Anomaly. Their licenses are in [Resources/Licenses](Resources/Licenses).

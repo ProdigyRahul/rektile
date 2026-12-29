@@ -30,6 +30,16 @@ Read the [engineering notes](docs/Engineering.md) before you change the bridge o
 4. Keep private desktop data out of code, fixtures, logs and screenshots. That includes window titles.
 5. For a performance claim, include measurements from the [benchmark protocol](Benchmarks/Comparison/README.md), and say what got slower as well.
 
+## Commit messages
+
+Write one short line in lowercase that starts with `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci` or `chore`:
+
+```text
+fix: keep the workspace indicator out of the notch
+```
+
+Leave out the body and any trailers. Pull requests are squashed into one commit, so give the pull request a title in the same style.
+
 By contributing, you agree that your work is released under the [MIT license](LICENSE).
 
 ## Make targets
@@ -52,6 +62,7 @@ By contributing, you agree that your work is released under the [MIT license](LI
 | `make bench-ui` | Time Quick Actions, shortcut invocation and native bridge calls in release mode |
 | `make bench-ax` | Time window placement on a dedicated AppKit fixture. See the [comparison procedure](Benchmarks/README.md) |
 | `make snapshots` | Render sample views to `.build/previews` |
+| `make previews` | Redraw the README images. Needs `brew install webp` |
 | `make verify` | Lint, tests, stress, both bundles and signature checks |
 | `make release` | Verify the installer, ZIP, DMG and SHA-256 checksums in `dist/releases` |
 

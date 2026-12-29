@@ -42,6 +42,7 @@ Compared on 29 December 2026: Rektile 0.4.12, [AeroSpace 0.23.0-Beta](https://gi
 | Notarized by Apple | No | No | Yes |
 | Updates | Manual | Homebrew | Built in |
 | Interface languages | English | English | More than 30 |
+| Written in | Blood and Swift | Swift | Swift |
 | First release | December 2026 | 2023, public beta | 2019 |
 | License | MIT | MIT | MIT |
 
