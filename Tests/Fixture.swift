@@ -10,12 +10,13 @@ struct Fixture {
         let pair = CommandLine.arguments.contains("--pair")
         func makeWindow(_ index: Int) -> NSWindow {
             var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
-            if index != 3 { style.insert(.resizable) }
-            let window = NSWindow(
+            if index >= 0 { style.insert(index == 3 ? .utilityWindow : .resizable) }
+            let window = (index == 3 ? NSPanel.self : NSWindow.self).init(
                 contentRect: CGRect(x: 130 + index * 50, y: 180 + index * 36, width: 430, height: 220),
                 styleMask: style, backing: .buffered, defer: false)
             if index == 1 && !pair { window.minSize = NSSize(width: 400, height: 140) }
             window.isReleasedWhenClosed = false
+            (window as? NSPanel)?.hidesOnDeactivate = false
             window.tabbingMode = .disallowed
             if index == 0 { window.collectionBehavior = .fullScreenPrimary }
             window.animationBehavior = .none
@@ -26,6 +27,7 @@ struct Fixture {
         var windows = (0..<(pair ? 2 : 4)).map(makeWindow)
         if CommandLine.arguments.contains("--select-first") { windows[0].makeKeyAndOrderFront(nil) }
         var tab: NSWindow?
+        var dialog: NSWindow?
         let input = DispatchSource.makeReadSource(fileDescriptor: STDIN_FILENO, queue: .main)
         input.setEventHandler {
             var byte: UInt8 = 0
@@ -45,7 +47,9 @@ struct Fixture {
                 tab?.tabbingMode = .preferred
                 windows[0].addTabbedWindow(tab!, ordered: .above)
                 windows[0].tabGroup?.selectedWindow = tab
-            case 104: windows[0].beginSheet(makeWindow(3))  // h
+            case 100: dialog = makeWindow(-1)  // d: a fixed size
+            case 68: dialog?.close()  // D
+            case 104: windows[0].beginSheet(makeWindow(windows.count))  // h
             case 115:  // s
                 let group = windows[0].tabGroup
                 group?.selectedWindow = group?.selectedWindow === tab ? windows[0] : tab

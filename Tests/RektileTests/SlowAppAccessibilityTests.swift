@@ -81,6 +81,15 @@ extension AccessibilityTests {
             return condition()
         }
 
+        /// Managed windows on screen, including any that opened later.
+        func shown() -> [CGRect] {
+            let all = AXUIElement.application(fixture.processIdentifier).windows ?? []
+            return all.filter { $0.kind != nil }.compactMap { $0.snapshot() }.filter {
+                let part = bounds.intersection($0.rect)
+                return !$0.minimized && !part.isNull && part.width > 8 && part.height > 8
+            }.map(\.rect)
+        }
+
         func arranged() -> Bool {
             let shown = windows.compactMap { $0.snapshot() }.filter {
                 let part = bounds.intersection($0.rect)

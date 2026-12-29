@@ -36,6 +36,7 @@ actor WindowServer {
     private final class Tracked {
         let id: UInt64
         let owner: ApplicationInfo
+        let floats: Bool
         /// Changes when another native tab of the same window is selected.
         var element: AXUIElement
         var original: CGRect
@@ -87,9 +88,10 @@ actor WindowServer {
             last.rect.approximatelyEquals(frame) && (absentSince.map { .now - $0 < .seconds(1) } ?? true)
         }
 
-        init(id: UInt64, app: ApplicationInfo, element: AXUIElement, snapshot: WindowSnapshot) {
+        init(id: UInt64, app: ApplicationInfo, element: AXUIElement, snapshot: WindowSnapshot, floats: Bool) {
             self.id = id
             self.owner = app
+            self.floats = floats
             self.element = element
             self.original = snapshot.rect
             self.last = snapshot
@@ -193,7 +195,7 @@ actor WindowServer {
             ObservedWindow(
                 id: entry.id, frame: Frame(rect), route: UInt64(clamping: rule?.workspace ?? 0),
                 app: UInt32(clamping: owner.pid),
-                floating: rule?.behavior == .float, sleeping: sleeping,
+                floating: entry.floats || rule?.behavior == .float, sleeping: sleeping,
                 min_width: entry.lowerWidth, min_height: entry.lowerHeight))
         inventory.labels[entry.id] = WindowLabel(
             id: entry.id, name: owner.name, bundleID: owner.bundleID, pid: owner.pid)
@@ -307,14 +309,23 @@ actor WindowServer {
                     }
                 } else {
                     guard !state.minimized, !state.fullscreen, state.rect.width >= 120, state.rect.height >= 70,
-                        window.movableWindow
+                        let kind = window.kind
                     else { continue }
+                    let floats = kind == .dialog
                     if let known = claim(app, state.rect, running: running) {
-                        entry = Tracked(id: known.id, app: app, element: window, snapshot: state)
+                        entry = Tracked(
+                            id: known.id, app: app, element: window, snapshot: state, floats: floats)
                         inventory.returned[known.id] = known.home(for: app, at: state.rect)
                     } else {
-                        entry = Tracked(id: nextID, app: app, element: window, snapshot: state)
+                        entry = Tracked(id: nextID, app: app, element: window, snapshot: state, floats: floats)
                         nextID += 1
+                        // A dialog opens over its parent, which may be hidden
+                        // at the edge of the screen. Bring it into view.
+                        let seen = displays.reachable(state.rect, or: state.rect)
+                        if floats && seen != state.rect {
+                            entry.original = seen
+                            entry.resumeFrame = seen
+                        }
                     }
                 }
                 let dormant = state.fullscreen || (state.minimized && entry.parked?.minimized != true)

@@ -15,8 +15,8 @@ priv fn detach(mut m: Model, i: u64) -> Client {
     let _ = m.clients.try_remove(i)
     if m.desks[client.page - 1].focused == client.id {
         m.desks[client.page - 1].focused = 0
-        m.desks[client.page - 1].zoomed = 0
     }
+    if m.desks[client.page - 1].zoomed == client.id { m.desks[client.page - 1].zoomed = 0 }
     client
 }
 

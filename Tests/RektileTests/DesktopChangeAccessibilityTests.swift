@@ -181,6 +181,29 @@ extension AccessibilityTests {
         await session.end()
     }
 
+    @Test @MainActor func aDialogStaysOnItsWorkspace() async throws {
+        let session = try await Session()
+        let app = session.app
+        let tiles = app.engine.visibleTiles.map(\.frame.rect)
+        try session.send("d")
+        #expect(try await session.eventually { app.engine.tiles.count == 4 })
+        await app.writeTask?.value
+        let dialog = try #require(app.engine.tiles.first { $0.floating })
+        #expect(app.engine.visibleTiles.filter { !$0.floating }.map(\.frame.rect) == tiles)
+        #expect(session.shown().contains { $0.approximatelyEquals(dialog.frame.rect) })
+        try app.dispatch("workspace 2", activate: false)
+        await app.writeTask?.value
+        #expect(session.shown().isEmpty)
+        try app.dispatch("workspace 1", activate: false)
+        await app.writeTask?.value
+        #expect(session.shown().count == 4)
+        #expect(session.shown().contains { $0.approximatelyEquals(dialog.frame.rect) })
+        #expect(app.message == nil)
+        try session.send("D")
+        #expect(try await session.eventually { app.engine.tiles.count == 3 })
+        await session.end()
+    }
+
     @Test @MainActor func aRestartPutsWindowsBack() async throws {
         let session = try await Session()
         let app = session.app

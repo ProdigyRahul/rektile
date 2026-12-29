@@ -263,3 +263,21 @@ test "map divider follows the pointer and respects ratio limits on both axes" {
     assert parse("divider -1").is_none()
     assert parse("divider 1000001").is_none()
 }
+
+test "a dialog above a zoomed window leaves the zoom alone" {
+    let m = fixture(2)
+    assert run_cmd(mut m, "zoom")
+    let zoomed = m.focused()
+    let full = m.clients[m.index(zoomed) ?? 9].frame
+    let seen = [Observation { id: c.id, frame: c.frame } for c in m.clients]
+    seen.push(Observation { id: 7, frame: Rect { x: 300, y: 300, w: 320, h: 180 }, floating: true })
+    m.observe(seen, 7)
+    assert m.focused() == 7
+    assert m.clients[m.index(zoomed) ?? 9].frame == full
+    let _ = seen.pop()?
+    m.observe(seen, 0)
+    assert m.focused() == zoomed && m.desks[0].zoomed == zoomed
+    let other = if zoomed == 1 { 2u64 } else { 1u64 }
+    m.observe(seen, other)
+    assert m.desks[0].zoomed == 0
+}

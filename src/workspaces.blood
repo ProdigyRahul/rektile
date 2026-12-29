@@ -63,7 +63,7 @@ pub fn Model.focus(mut m: Model, id: u64) -> bool {
     if m.policy.aero { mark_focused(mut m, i) }
     if m.desks[page - 1].focused != id {
         m.desks[page - 1].focused = id
-        m.desks[page - 1].zoomed = 0
+        if !m.clients[i].floating { m.desks[page - 1].zoomed = 0 }
     }
     true
 }
@@ -78,7 +78,8 @@ pub fn Model.repair(mut m: Model) {
         if client.sleeping || client.state.layer == STASHED { continue }
         let page = client.page - 1
         let slot = chosen[page]
-        let focused = m.desks[page].focused
+        // A zoomed window takes over again after a dialog above it closes.
+        let focused = if m.desks[page].focused == 0 { m.desks[page].zoomed } else { m.desks[page].focused }
         if slot == 0 || client.id == focused ||
             (m.clients[slot - 1].id != focused && client.recency > m.clients[slot - 1].recency) {
             chosen[page] = i + 1
@@ -89,7 +90,7 @@ pub fn Model.repair(mut m: Model) {
         let id = if slot == 0 { 0u64 } else { m.clients[slot - 1].id }
         if id == 0 || m.desks[i].focused != id {
             m.desks[i].focused = id
-            m.desks[i].zoomed = 0
+            if m.desks[i].zoomed != id { m.desks[i].zoomed = 0 }
         }
     }
 }

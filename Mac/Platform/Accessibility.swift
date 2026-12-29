@@ -94,12 +94,25 @@ extension AXUIElement {
         return (value as! AXUIElement)
     }
 
-    var movableWindow: Bool {
-        let role = attribute(kAXRoleAttribute) as? String
-        let subrole = attribute(kAXSubroleAttribute) as? String
-        return role == kAXWindowRole && (subrole == kAXStandardWindowSubrole || subrole == nil)
-            && !flag(kAXModalAttribute) && settable(kAXPositionAttribute) && settable(kAXSizeAttribute)
+    enum Kind { case tile, dialog }
+
+    /// Dialogs and windows of a fixed size float on their workspace. Panels
+    /// and popups without any controls of their own are left alone.
+    var kind: Kind? {
+        guard attribute(kAXRoleAttribute) as? String == kAXWindowRole, settable(kAXPositionAttribute) else {
+            return nil
+        }
+        switch attribute(kAXSubroleAttribute) as? String {
+        case nil, kAXStandardWindowSubrole:
+            return !flag(kAXModalAttribute) && settable(kAXSizeAttribute) ? .tile : .dialog
+        case kAXDialogSubrole:
+            let controls = [kAXCloseButtonAttribute, kAXDefaultButtonAttribute, kAXCancelButtonAttribute]
+            return flag(kAXModalAttribute) || controls.contains { attribute($0) != nil } ? .dialog : nil
+        default: return nil
+        }
     }
+
+    var movableWindow: Bool { kind == .tile }
 
     // An immutable array is safe to share across AX clients.
     nonisolated(unsafe) private static let snapshotKeys =

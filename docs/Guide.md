@@ -55,7 +55,7 @@ Tall and Wide split off a primary pane. Drag its divider in the map to resize or
 
 Rektile preserves a tile's slot while it floats. If an app enforces a minimum size, Rektile redistributes space and can reduce gutters. When a layout cannot fit, the preview indicates a temporary Grid or Accordion fallback. The requested layout returns when it fits again. A window larger than the entire usable display can still exceed its bounds.
 
-These workspaces are separate from macOS Spaces. Each connected display shows a distinct workspace. Switching to one already visible focuses its display. Keep one native Space per display for predictable results. Native fullscreen, hidden apps, manually minimized windows and non-resizable dialogs are normally left alone. Some third-party apps expose incomplete or nonstandard Accessibility behavior.
+These workspaces are separate from macOS Spaces. Each connected display shows a distinct workspace. Switching to one already visible focuses its display. Keep one native Space per display for predictable results. Native fullscreen, hidden apps and manually minimized windows are left alone, and return to their tile afterwards. A window with native tabs is one tile. Dialogs and windows of a fixed size float on their workspace. Some third-party apps expose incomplete or nonstandard Accessibility behavior.
 
 ## Command line
 
@@ -91,7 +91,7 @@ dist/rektile reload
 
 See [the example](../examples/config.json) for workspace names, app rules and shortcut overrides. The app validates the complete document before applying it. If the file changed since Rektile loaded it, automatic saving stops. Reload to adopt the file and discard pending in-app changes. Unknown fields, duplicate bindings, conflicting keys and out-of-range values fail validation. Gap and margin values range from 0 to 64 logical points. Main pane ratios range from 20 to 80 percent.
 
-Native app rules match exact bundle identifiers. Imported AeroSpace rules can also use ordered predicates and regular expressions. New windows can tile, float or go to a workspace. Ignored apps are excluded. Putting a rule on an already open window does not retroactively route it. Window order and workspace assignments belong to the live session. Names, preferred layouts, ratios, gaps, rules and shortcut changes survive a restart.
+Native app rules match exact bundle identifiers. Imported AeroSpace rules can also use ordered predicates and regular expressions. New windows can tile, float or go to a workspace. Ignored apps are excluded. Putting a rule on an already open window does not retroactively route it. Names, preferred layouts, ratios, gaps, rules and shortcut changes survive a restart. So do window order and workspace assignments. Rektile matches open windows by process and frame, and windows of an app that was reopened by app and frame, for 90 seconds after it starts.
 
 The selected keymap, shortcut additions, custom placements and saved layouts live in `~/.config/rektile/profile.json`. The file is created on the first change. User-provided TOML files are read-only inputs. Neither configuration nor saved layouts are synchronized remotely.
 
@@ -99,4 +99,4 @@ The selected keymap, shortcut additions, custom placements and saved layouts liv
 
 Rektile works locally. The map uses app icons and geometry. It does not capture screenshots, record keystrokes, read window titles or upload desktop data. A private Unix-domain socket accepts bounded commands from the current account.
 
-Inactive workspaces park windows at the screen edge, with minimization as a fallback when an app prevents that move. Before parking, Rektile records process identity and frame information in `~/Library/Application Support/Rektile/recovery.json`. After an interrupted session, start tiling again to recover matching windows, then pause to restore them. Recovery depends on the same processes still running, Accessibility access and a matching parked frame.
+Inactive workspaces park windows at the screen edge, with minimization as a fallback when an app prevents that move. Before parking, Rektile records process identity and frame information in `~/Library/Application Support/Rektile/recovery.json`. After an interrupted session, start tiling again to recover matching windows, then pause to restore them. Recovery depends on the same processes still running, Accessibility access and a matching parked frame. The layout of the session is kept next to it in `session.json`: app identifiers, process identities, frames and workspaces, never window titles. Delete the file while Rektile is not running to forget it.

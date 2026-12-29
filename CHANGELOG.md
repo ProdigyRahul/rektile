@@ -14,6 +14,8 @@
 - Hide windows at the left edge when the Dock is on the right, where macOS pushed them back into view.
 - Accept the size an app insists on instead of asking for the same size forever, and ask again when a taller display cut a window short.
 - Treat a window with an open sheet as focused, and keep watching an app that was too busy when it was first found.
+- Remember which workspace, tile and size every window had, and put them back after Rektile or the Mac restarts.
+- Keep dialogs and windows with a fixed size on their own workspace, floating. They used to stay on screen on every workspace. A dialog no longer ends zoom.
 - Build with Blood 0.0.26. That release refuses to open a project that asks for an older compiler, so `make setup` failed on a Mac with the current Blood.
 - Release the project under the MIT license, with a shorter README, a user guide, and contributing and security guidelines.
 - Compare features and performance with the current AeroSpace 0.23.0-Beta and Rectangle 2.0.7.
