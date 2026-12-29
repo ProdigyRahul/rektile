@@ -1,0 +1,140 @@
+namespace rektile
+
+// A dragged border moves one divider. Only the two sides of that divider
+// change, unlike a resize command, which takes from every other tile.
+
+priv fn nearest(n: i64, d: i64) -> i64 {
+    if d <= 0 { return 0 }
+    if n < 0 { -((-n + d / 2) / d) } else { (n + d / 2) / d }
+}
+
+priv fn facing(slot: u64, count: u64, forward: bool) -> Option<u64> {
+    if forward { if slot + 1 < count { .Some(slot + 1) } else { .None } }
+    else if slot > 0 { .Some(slot - 1) } else { .None }
+}
+
+/// The nearest enclosing row or column with a neighbor beyond this edge.
+priv fn pull_branch(mut m: Model, index: u64, across: bool, forward: bool, delta: i64) -> bool {
+    let page = m.clients[index].page
+    let group = m.clients[index].parent
+    for _ in 0..=m.groups.len() {
+        let style = style_of(m, page, group)
+        if style < 6 && horizontal(style) == across {
+            let items = siblings(m, page, group)
+            let .Some(slot) = slot_for(items, index) else { return false }
+            if facing(slot, items.len(), forward) is .Some(other) {
+                let sizes = track_sizes(m, page, items, across)
+                let growth = std.num.clamp(if forward { delta } else { -delta }, 1 - sizes[slot], sizes[other] - 1)
+                for j in 0..items.len() {
+                    let change = if j == slot { growth } else if j == other { -growth } else { 0i64 }
+                    set_size(mut m, items[j], sizes[j] + change)
+                }
+                return growth != 0
+            }
+        }
+        if group == 0 { break }
+        group = parent_of(m, group)
+    }
+    false
+}
+
+priv fn pull_weight(mut m: Model, ids: [u64], slot: u64, across: bool, forward: bool, delta: i64) -> bool {
+    let .Some(other) = facing(slot, ids.len(), forward) else { return false }
+    let total = 0i64
+    let free = -ids.len().to_i64()
+    for i in ids {
+        total += m.clients[i].weight
+        free += span(m.clients[i].frame, across)
+    }
+    let a = m.clients[ids[slot]].weight
+    let b = m.clients[ids[other]].weight
+    let change = std.num.clamp(nearest((if forward { delta } else { -delta }) * total, free),
+        std.num.max(20 - a, b - 500), std.num.min(b - 20, 500 - a))
+    m.clients[ids[slot]].weight = a + change
+    m.clients[ids[other]].weight = b - change
+    change != 0
+}
+
+/// Walk down the binary splits and keep the last divider on this edge.
+priv fn pull_cut(mut m: Model, ids: [u64], area: Rect, slot: u64, across: bool, forward: bool, delta: i64) -> bool {
+    let box = area
+    let low = 0u64
+    let high = ids.len()
+    let divider: Option<u64> = .None
+    let room = 0i64
+    for _ in 0..40 {
+        if high - low < 2 { break }
+        let pivot = low + 1
+        for i in low + 2..high {
+            if m.clients[ids[i]].cut.order < m.clients[ids[pivot]].cut.order { pivot = i }
+        }
+        let cut = m.clients[ids[pivot]].cut
+        let wide = if cut.axis == 0 { box.w >= box.h } else { cut.axis == 1 }
+        let (a, b) = pair(box, wide, m.session.gap, cut.ratio)
+        let first = slot < pivot
+        if wide == across && first == forward {
+            divider = .Some(ids[pivot])
+            room = span(a, across) + span(b, across) - 2
+        }
+        if first { box = a; high = pivot } else { box = b; low = pivot }
+    }
+    let .Some(i) = divider else { return false }
+    let ratio = m.clients[i].cut.ratio
+    m.clients[i].cut.ratio = std.num.clamp(ratio + nearest(100 * delta, room), 15, 85)
+    m.clients[i].cut.ratio != ratio
+}
+
+priv fn pull_edge(mut m: Model, index: u64, across: bool, forward: bool, delta: i64) -> bool {
+    let page = m.clients[index].page
+    let desk = m.desks[page - 1]
+    if m.policy.aero && tree_style(desk.layout) { return pull_branch(mut m, index, across, forward, delta) }
+    let ids = m.indices(page, false)
+    let slot = ids.index_of(index) ?? ids.len()
+    if slot == ids.len() { return false }
+    let .Some(si) = m.screen(page) else { return false }
+    let box = reserved(m, page, canvas(m, m.screens[si], ids.len() <= 1), 0).area
+    let layout = Layout.from_code(desk.layout)
+    match layout {
+        .Tall | .Wide => {
+            if (layout is .Tall) != across {
+                if slot == 0 { return false }
+                return pull_weight(mut m, ids[1..ids.len()], slot - 1, across, forward, delta)
+            }
+            if ids.len() < 2 || (slot == 0) != forward { return false }
+            let first = span(m.clients[ids[0]].frame, across)
+            let room = first + span(m.clients[ids[1]].frame, across) - 2
+            m.desks[page - 1].ratio = std.num.clamp(nearest(100 * (first - 1 + delta), room), 20, 80)
+            m.desks[page - 1].ratio != desk.ratio
+        }
+        .Columns | .Rows => {
+            if (layout is .Columns) != across { return false }
+            pull_weight(mut m, ids, slot, across, forward, delta)
+        }
+        .Grid => {
+            if (box.w >= box.h) != across { return false }
+            let columns = grid_count(ids.len())
+            let start = slot / columns * columns
+            let end = std.num.min(ids.len(), start + columns)
+            pull_weight(mut m, ids[start..end], slot - start, across, forward, delta)
+        }
+        .Split => pull_cut(mut m, ids, box, slot, across, forward, delta)
+        .Accordion => false
+    }
+}
+
+/// `grab edges LEFT TOP RIGHT BOTTOM` states how far each border moved.
+/// Opposite borders only move together when an app changes its own size.
+priv fn drag_edges(mut m: Model, i: u64, moved: [i64]) -> bool {
+    let page = m.clients[i].page
+    let desk = m.desks[page - 1]
+    if m.clients[i].floating || m.screen(page).is_none() || desk.scrolling || desk.zoomed != 0 ||
+        desk.effective != desk.layout { return false }
+    if (moved[0] != 0 && moved[2] != 0) || (moved[1] != 0 && moved[3] != 0) { return false }
+    let id = m.clients[i].id
+    let changed = false
+    for edge in 0..4 {
+        if moved[edge] != 0 && pull_edge(mut m, i, edge % 2 == 0, edge >= 2, moved[edge]) { changed = true }
+    }
+    if changed { let _ = m.focus(id) }
+    changed
+}

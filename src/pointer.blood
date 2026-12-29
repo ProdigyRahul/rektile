@@ -40,7 +40,8 @@ priv fn edge_extent(start: i64, length: i64, drag_from: i64, delta: i64, min_siz
 priv fn pointer_drag(mut m: Model, req: Request, id: u64) -> bool {
     if req.args.len() != 5 { return false }
     let resize = req.args[0] == "resize"
-    if !resize && req.args[0] != "move" { return false }
+    let edges = req.args[0] == "edges"
+    if !resize && !edges && req.args[0] != "move" { return false }
     let .Some(i) = m.index(id) else { return false }
     if m.clients[i].state.concealed || m.clients[i].sleeping { return false }
     let current = m.clients[i].frame
@@ -52,6 +53,7 @@ priv fn pointer_drag(mut m: Model, req: Request, id: u64) -> bool {
         if n < -2000000 || n > 2000000 { return false }
         points.push(n)
     }
+    if edges { return drag_edges(mut m, i, points) }
     let x = points[0]; let y = points[1]
     let to_x = points[2]; let to_y = points[3]
     if !current.hit(x, y) { return false }

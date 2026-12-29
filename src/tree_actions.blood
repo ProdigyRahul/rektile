@@ -164,6 +164,18 @@ priv fn tree_split(mut m: Model, index: u64, orientation: str) -> bool {
     true
 }
 
+/// Tile lengths including each one's share of the gaps, as saved sizes do.
+priv fn track_sizes(m: Model, page: u64, items: [Slot], across: bool) -> Vec<i64> {
+    let gap = gap_for(m, page, across)
+    let n = items.len()
+    let sizes: Vec<i64> = Vec.with_capacity(n)
+    for j in 0..n {
+        let edge = (if j == 0 { 0i64 } else { gap / 2 }) + (if j + 1 == n { 0i64 } else { gap - gap / 2 })
+        sizes.push(bounds_of(m, items[j], across) + edge)
+    }
+    sizes
+}
+
 priv fn resize_branch(mut m: Model, index: u64, dimension: str, amount: i64, absolute: bool) -> bool {
     if m.clients[index].floating { return false }
     let page = m.clients[index].page
@@ -181,18 +193,13 @@ priv fn resize_branch(mut m: Model, index: u64, dimension: str, amount: i64, abs
             if desired.is_none() { desired = .Some(if dimension == "smart-opposite" { !across } else { across }) }
             if desired == .Some(across) {
                 let .Some(selected) = slot_for(items, index) else { return false }
-                let sizes: Vec<i64> = []
+                let sizes = track_sizes(m, page, items, across)
                 let available = 0i64
                 let total = 0i64
                 let n = items.len()
-                let gap = gap_for(m, page, across)
                 for j in 0..n {
-                    let edge = (if j == 0 { 0i64 } else { gap / 2 }) +
-                        (if j + 1 == n { 0i64 } else { gap - gap / 2 })
-                    let old = bounds_of(m, items[j], across) + edge
-                    sizes.push(old)
-                    total += old
-                    if j != selected { available += old - 1 }
+                    total += sizes[j]
+                    if j != selected { available += sizes[j] - 1 }
                 }
                 let current = sizes[selected]
                 let delta = std.num.clamp(if absolute { amount - current } else { amount }, 1 - current, available)
