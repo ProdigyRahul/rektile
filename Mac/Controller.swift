@@ -11,7 +11,9 @@ final class Controller {
     var input = InputProfile()
     var aero: AeroProfile?
     var snapLayer: SnapLayer
-    var bindingMode = "main"
+    var bindingMode = "main" {
+        didSet { if bindingMode != oldValue { modeHints.update(self) } }
+    }
     var nativeFocus: UInt64 = 0
     var fullscreen: Set<UInt64> = []
     var engine: Engine
@@ -83,6 +85,7 @@ final class Controller {
     @ObservationIgnored let gestures = PointerGestures()
     @ObservationIgnored let swipes = TrackpadSwipes()
     @ObservationIgnored let indicator = WorkspaceIndicator()
+    @ObservationIgnored let modeHints = ModeHints()
     @ObservationIgnored let outline = FocusOutline()
     @ObservationIgnored let persistent: Bool
     @ObservationIgnored var preview = PreviewDesktop(populated: false)
@@ -552,6 +555,7 @@ final class Controller {
         gestures.stop()
         swipes.stop()
         indicator.stop()
+        modeHints.stop()
         outline.stop()
         planTask?.cancel()
         arrivals = [:]

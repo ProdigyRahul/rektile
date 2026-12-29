@@ -5,6 +5,7 @@
 **New**
 
 - Drop zones. Hold ⇧ while you drag a window to see places for it, and let go over one. Choose three columns, a wide center, quarters or one of your saved layouts under **Snapping → Options**. Off by default.
+- Pause in a mode of your keymap, such as the service mode of AeroSpace, and its keys appear on the screen until you leave it. Turn it off in Shortcuts.
 
 **Better**
 

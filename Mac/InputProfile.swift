@@ -27,6 +27,7 @@ struct InputProfile: Codable, Equatable {
     /// Shortcuts with ⌥ use the left key only.
     var rightOptionTypes: Bool?
     var hidesTabs: Bool?
+    var hidesModeKeys: Bool?
     /// Raise floating windows again after a tile beside the focused one covered them.
     var liftsFloats: Bool?
     /// Draws a line around the window with the keyboard.

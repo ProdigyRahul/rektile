@@ -81,6 +81,24 @@ struct ShortcutList: View {
                         .help("Shortcuts with ⌥ then use the left key only")
                     }
                 }
+                if (controller.aero?.modes.count ?? 0) > 1 {
+                    Divided {
+                        SettingRow(title: "Show the keys of a mode when you pause in it") {
+                            Toggle(
+                                "Show the keys of a mode",
+                                isOn: Binding(
+                                    get: { controller.input.hidesModeKeys != true },
+                                    set: { shown in
+                                        do {
+                                            try controller.changeSnapping {
+                                                $0.hidesModeKeys = shown ? nil : true
+                                            }
+                                        } catch { controller.notify(error.localizedDescription) }
+                                    })
+                            ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+                        }
+                    }
+                }
                 if let message = controller.aero?.warnings.first {
                     Divided { warning(message).foregroundStyle(Ink.muted) }
                 }

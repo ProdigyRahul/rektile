@@ -135,6 +135,18 @@
                 try render(name + "-dark", dark: true, width: width, height: height, panel: panel)
             }
             indicator.stop()
+            for (keymap, mode) in [(Keymap.aerospace, "service"), (.omarchy, "application")] {
+                let owner = try Controller(persistent: false)
+                try owner.selectProfile(keymap)
+                try owner.enterMode(mode)
+                let hints = ModeHints()
+                hints.show(owner)
+                guard let panel = hints.panel else { continue }
+                panel.alphaValue = 0
+                let (width, height) = (Int(panel.frame.width), Int(panel.frame.height))
+                try render("mode-" + mode, dark: keymap == .omarchy, width: width, height: height, panel: panel)
+                hints.stop()
+            }
             controller.openSettings(.rules)
             try render("rules-empty")
             controller.habits.apps = [

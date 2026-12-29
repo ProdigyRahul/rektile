@@ -36,6 +36,8 @@ macOS 27.3 also shows an indicator while Rektile controls other apps. That is ex
 
 Choose a profile under **Shortcuts → Keymap**. Rektile uses nine workspaces by default. The [AeroSpace reference](reference/AeroSpace.md) covers all 85 stock bindings, named workspaces, import limits and the CLI. Use your own TOML file with **My AeroSpace config**. Changes to Rektile never rewrite that file. The [three-mode shortcut reference](reference/Navigation.md) covers switching, sending, following and display navigation for the Command–digit profile.
 
+If your keymap has modes, such as the service mode of AeroSpace, pause in one and its keys appear low on the screen until you leave it. The panel takes no clicks or keys. Turn it off under **Shortcuts**.
+
 The optional [Omarchy for Mac profile](reference/Omarchy.md) maps Super to Control–Command and adds groups, a scratchpad, pinning, a scrolling layout and modifier drags.
 
 **Snapping** offers a searchable [Rectangle and Spectacle catalog](reference/Rectangle.md). Keep the active keymap, add compatible Rectangle keys or switch to manual placement. The first snap preserves the old window state. Dragging to screen edges is opt-in.
