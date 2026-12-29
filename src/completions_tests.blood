@@ -25,4 +25,6 @@ test "completions follow the words before the cursor" {
     assert candidates(["raise", "4"]) is .Words(rest) && rest.is_empty()
     for shell in ["zsh", "bash", "fish"] { assert (completion_script(shell) ?? "").contains("rektile complete ") }
     assert completion_script("tcsh").is_none()
+    // It would run a command that is part of a name.
+    assert !(completion_script("bash") ?? "compgen").contains("$(compgen")
 }

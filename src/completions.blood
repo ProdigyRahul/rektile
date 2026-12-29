@@ -65,8 +65,12 @@ _rektile() {
 if [[ $funcstack[1] == _rektile ]]; then _rektile "$@"; else compdef _rektile rektile; fi
 "#)
         "bash" => .Some(r#"_rektile() {
-  local before=("${COMP_WORDS[@]:1:COMP_CWORD-1}") IFS=$'\n'
-  COMPREPLY=($(compgen -W "$(rektile complete "${before[@]}" 2>/dev/null)" -- "${COMP_WORDS[COMP_CWORD]}"))
+  local before=("${COMP_WORDS[@]:1:COMP_CWORD-1}") word="${COMP_WORDS[COMP_CWORD]}" name
+  COMPREPLY=()
+  # A name is only text. compgen -W would run a command inside it.
+  while IFS= read -r name; do
+    [[ "$name" == "$word"* ]] && COMPREPLY+=("$(printf %q "$name")")
+  done < <(rektile complete "${before[@]}" 2>/dev/null)
 }
 complete -F _rektile rektile
 "#)
