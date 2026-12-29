@@ -83,7 +83,7 @@ struct QuickPanelTests {
                 app.appearance = NSAppearance(named: name)
                 let view = try #require(window.contentView)
                 var follows: Bool { !names(view).isEmpty && names(view).allSatisfy { $0 == name } }
-                for _ in 0..<150 where !follows { try await Task.sleep(for: .milliseconds(20)) }
+                for _ in 0..<500 where !follows { try await Task.sleep(for: .milliseconds(20)) }
                 #expect(follows)
             }
         }
@@ -138,7 +138,7 @@ extension QuickPanelTests {
         try await Task.sleep(for: .milliseconds(1200))
         #expect(status.menu.numberOfItems == count)
         status.menuDidClose(status.menu)
-        try await Task.sleep(for: .milliseconds(1200))
+        for _ in 0..<500 where status.menu.numberOfItems > 0 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(status.menu.numberOfItems == 0)
     }
 

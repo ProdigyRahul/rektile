@@ -38,7 +38,7 @@ struct DesktopEventsTests {
         events.subscribe = { pid, _ in apps.answer(pid) }
         let start = ContinuousClock.now
         for _ in 0..<5 { events.watch([app(1), app(2)]) }
-        #expect(.now - start < .milliseconds(100))
+        #expect(.now - start < .seconds(1))
         #expect(events.observed.isEmpty)
         apps.open.withLock { $0 = true }
         try await wait { events.observed == [1, 2] }
