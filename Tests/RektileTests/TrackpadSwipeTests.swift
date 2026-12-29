@@ -64,6 +64,16 @@ struct TrackpadSwipeTests {
         #expect(!TrackpadSwipes.wanted(by: app))
     }
 
+    @Test func onlyRepeatedTimeoutsEndTheTap() {
+        var timeouts = TapTimeouts()
+        let start = ContinuousClock.now
+        func allowed(_ seconds: Int) -> Bool { timeouts.allowsAnother(at: start + .seconds(seconds)) }
+        #expect(allowed(0) && allowed(30))
+        #expect(allowed(60), "The first one is long ago")
+        #expect(allowed(125) && allowed(130))
+        #expect(!allowed(140), "Three within a minute")
+    }
+
     @Test func aSwipeStepsOnTheDisplayUnderThePointer() throws {
         let app = try Controller(persistent: false)
         let inside = CGPoint(x: 800, y: 450)

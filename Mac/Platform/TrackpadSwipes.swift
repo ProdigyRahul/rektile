@@ -10,6 +10,7 @@ final class TrackpadSwipes {
     private var port: CFMachPort?
     private var source: CFRunLoopSource?
     private var gesture = rektile_Swipe()
+    private var timeouts = TapTimeouts()
 
     /// With access to chosen apps macOS creates the tap, but never sends it
     /// an event. The setting says so instead.
@@ -25,6 +26,7 @@ final class TrackpadSwipes {
             return
         }
         gesture = rektile_Swipe()
+        timeouts = TapTimeouts()
         guard port == nil else { return }
         // CGEventType has no public constant for gestures. Its values are
         // those of NSEvent, which does name this one.
@@ -64,6 +66,12 @@ final class TrackpadSwipes {
 
     private func process(_ type: CGEventType, _ event: CGEvent) {
         guard let owner = controller else { return }
+        if type == .tapDisabledByTimeout, let port, timeouts.allowsAnother(at: .now) {
+            // Samples are missing, so ignore what is left of this swipe.
+            gesture.over = true
+            CGEvent.tapEnable(tap: port, enable: true)
+            return
+        }
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             stop()
             owner.swipesStopped = true
@@ -83,6 +91,19 @@ final class TrackpadSwipes {
     /// Natural scrolling in Trackpad settings, which is on unless turned off.
     private static var naturalScrolling: Bool {
         UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
+    }
+}
+
+/// macOS turns a tap off when Rektile was too busy to answer it. That can
+/// happen now and then, but a tap that times out all the time stays off.
+struct TapTimeouts {
+    private var recent: [ContinuousClock.Instant] = []
+
+    /// False for the third timeout within a minute.
+    mutating func allowsAnother(at now: ContinuousClock.Instant) -> Bool {
+        recent.removeAll { now - $0 >= .seconds(60) }
+        recent.append(now)
+        return recent.count < 3
     }
 }
 
