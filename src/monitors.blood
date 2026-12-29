@@ -92,7 +92,7 @@ priv fn remember(mut m: Model) {
 pub fn Model.activate(mut m: Model, page: u64) {
     if m.session.current == page || !m.has_page(page) { return }
     activate_page(mut m, page)
-    if m.policy.aero && m.index(m.focused()) is .Some(i) { mark_focused(mut m, i) }
+    if m.index(m.focused()) is .Some(i) { mark_focused(mut m, i) }
 }
 
 priv fn activate_page(mut m: Model, page: u64) {

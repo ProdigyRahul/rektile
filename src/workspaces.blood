@@ -48,7 +48,11 @@ pub fn Model.closest(m: Model, frame: Rect) -> u64 {
     best
 }
 
+/// The host reports the focus with every scan. That alone is no change.
 priv fn mark_focused(mut m: Model, i: u64) {
+    let latest = 0u64
+    for client in m.clients { if client.recency > latest { latest = client.recency } }
+    if latest != 0 && m.clients[i].recency == latest { return }
     m.session.serial += 1
     m.clients[i].recency = m.session.serial
 }
@@ -60,7 +64,7 @@ pub fn Model.focus(mut m: Model, id: u64) -> bool {
     let page = m.clients[i].page
     if m.session.current == page && m.focused() != id { remember(mut m) }
     activate_page(mut m, page)
-    if m.policy.aero { mark_focused(mut m, i) }
+    mark_focused(mut m, i)
     if m.desks[page - 1].focused != id {
         m.desks[page - 1].focused = id
         if !m.clients[i].floating { m.desks[page - 1].zoomed = 0 }

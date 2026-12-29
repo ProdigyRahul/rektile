@@ -38,8 +38,10 @@ private let example = (1...3).map {
     let first = model
     try model.execute("focus right")
     #expect(model.selected != first.selected && first.selected == 1)
-    #expect(address(model.tiles) == address(first.tiles))
     #expect(address(model.screens) == address(first.screens))
+    var other = first
+    try other.execute("workspace 2")
+    #expect(other.page == 2 && address(other.tiles) == address(first.tiles))
     let frames = first.tiles.map(\.frame.rect)
     try model.execute("move left")
     #expect(address(model.tiles) != address(first.tiles))

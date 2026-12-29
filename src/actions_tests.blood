@@ -182,7 +182,23 @@ test "binary tree insertion splits the focused leaf and removal collapses it" {
     assert m.clients[1].cut.order > m.clients[2].cut.order
     assert m.clients[2].frame == before[1].frame
     m.observe(obs[0..3], 1)
+    // Only the order of use differs.
+    for i in 0..3 { before[i].recency = m.clients[i].recency }
     assert m.clients == before
+}
+
+test "every keymap remembers the order of use, and a repeated focus is no news" {
+    let m = fixture(4)
+    let obs = [Observation { id: c.id, frame: c.frame } for c in m.clients]
+    for id in [3u64, 1, 4] { assert m.focus(id) }
+    assert m.clients[3].recency > m.clients[0].recency && m.clients[0].recency > m.clients[2].recency
+    assert m.clients[2].recency > m.clients[1].recency
+    let before = (m.clients.clone(), m.session.serial)
+    for _ in 0..3 { m.observe(obs, 4) }
+    assert m.clients == before.0 && m.session.serial == before.1
+    // A window that is sent away keeps its rank.
+    assert run_cmd(mut m, "place 1 2")
+    assert m.clients[m.index(1) ?? 0].recency < m.clients[m.index(4) ?? 0].recency
 }
 
 test "random action sequences keep window identity, focus and screens valid" (seed: u64) {
