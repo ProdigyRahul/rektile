@@ -263,3 +263,26 @@ test "dragging a snapped window away restores its earlier size under the pointer
     assert m.command("snap restore --window-id 1")
     assert m.clients[0].frame == now
 }
+
+test "fill takes the largest space that snapped windows leave free" {
+    let m = Model.new(Rect { w: 1600, h: 1000 })
+    m.policy = Policy { manual: true }
+    m.session.gap = 10
+    m.session.margin = 0
+    let seen: Vec<Observation> = []
+    for id in 1u64..6 { seen.push(Observation { id, frame: Rect { x: 100, y: 100, w: 500, h: 400 } }) }
+    m.observe(seen, 1)
+    assert !m.command("snap fill --window-id 2")
+    assert m.command("snap left-half --window-id 1")
+    assert m.command("snap fill --window-id 2")
+    assert m.clients[1].frame == Rect { x: 805, y: 0, w: 795, h: 1000 }
+    assert !m.command("snap fill --window-id 3")
+    // A quarter leaves an L shape, whose larger part comes first.
+    assert m.command("snap restore --window-id 2") && m.command("snap top-left --window-id 1")
+    assert m.command("snap fill --window-id 2") && m.command("snap fill --window-id 3")
+    let (first, second, third) = (m.clients[0].frame, m.clients[1].frame, m.clients[2].frame)
+    assert second == Rect { x: 805, y: 0, w: 795, h: 1000 }
+    assert third == Rect { x: 0, y: 505, w: 795, h: 495 } && first.intersection(third) == 0
+    assert !m.command("snap fill --window-id 4")
+    assert m.command("snap restore --window-id 3") && m.clients[2].frame.w == 500
+}

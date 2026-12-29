@@ -17,7 +17,7 @@ Usage
   rektile grid-overlay | focus app-next|app-prev | minimize-display
   rektile snap custom ANCHOR WIDTH HEIGHT OFFSET_X OFFSET_Y
   rektile snap ACTION [--window-id ID] | snap grid X Y W H COLUMNS ROWS
-  rektile snap size W H | snap position X Y | snap rect X Y W H | snap restore-all
+  rektile snap size W H | snap position X Y | snap rect X Y W H | snap restore-all | snap fill
   rektile list-{apps,monitors,windows,workspaces,modes,bindings} [--all|--focused] [--json|--count|--format FORMAT]
   rektile workspace NAME | workspace-back-and-forth | focus-back-and-forth
   rektile move-node-to-workspace [--window-id ID] [--focus-follows-window] NAME

@@ -23,7 +23,19 @@ struct SnappingSettings: View {
                 HStack(spacing: 10) {
                     Toggle("Snap at screen edges", isOn: toggle(\.snapEdges))
                         .help("Drag a window to a side, corner or edge and release to place it.")
-                    if !controller.input.keymap.manual {
+                    if controller.input.keymap.manual {
+                        Toggle(
+                            "Suggest windows for the rest",
+                            isOn: Binding(
+                                get: { controller.input.suggestsWindows == true },
+                                set: { value in
+                                    do { try controller.changeSnapping { $0.suggestsWindows = value } } catch {
+                                        controller.notify(error.localizedDescription)
+                                    }
+                                })
+                        ).padding(.leading, 14)
+                            .help("After a snap, choose another window for the free space.")
+                    } else {
                         Toggle("Add Rectangle shortcuts", isOn: toggle(\.rectangle)).padding(.leading, 14)
                             .help("Keep your keymap and add the available Rectangle shortcuts.")
                     }

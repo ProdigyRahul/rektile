@@ -12,8 +12,21 @@ final class RecentWindowsModel {
     }
 
     static let limit = 28
+    static let cell = CGSize(width: 112, height: 120)
     let items: [Item]
+    let columns: Int
     var selection = 0
+
+    /// Suggestions for a space of this size.
+    init(_ controller: Controller, windows: [UInt64], in size: CGSize) {
+        let fitting = max(1, Int((size.width - 24) / Self.cell.width))
+        let rows = max(1, Int((size.height - 24) / Self.cell.height))
+        let desk = OverviewModel(controller).desks.first { $0.id == controller.engine.page }
+        items = windows.prefix(min(Self.limit, fitting * rows)).compactMap { id in
+            desk.map { Item(id: id, label: controller.labels[id], desk: $0) }
+        }
+        columns = min(max(items.count, 1), fitting, 7)
+    }
 
     init(_ controller: Controller) {
         let engine = controller.engine
@@ -28,11 +41,10 @@ final class RecentWindowsModel {
         items = recent.prefix(Self.limit).compactMap { _, tile in
             desks[tile.page].map { Item(id: tile.id, label: controller.labels[tile.id], desk: $0) }
         }
+        columns = min(max(items.count, 1), 7)
         // The first one is the window in use, so start with the one before.
         if items.count > 1, items[0].id == engine.selected { selection = 1 }
     }
-
-    var columns: Int { min(max(items.count, 1), 7) }
 
     func move(_ step: Int) {
         guard !items.isEmpty else { return }
@@ -43,10 +55,25 @@ final class RecentWindowsModel {
         let next = selection + step * columns
         if items.indices.contains(next) { selection = next }
     }
+
+    /// Returns whether this is one of the keys that move the selection.
+    func move(with event: NSEvent) -> Bool {
+        switch event.keyCode {
+        case 48: move(event.modifierFlags.contains(.shift) ? -1 : 1)
+        case 123: move(-1)
+        case 124: move(1)
+        case 125: moveRow(1)
+        case 126: moveRow(-1)
+        default: return false
+        }
+        return true
+    }
 }
 
 struct RecentWindows: View {
     let model: RecentWindowsModel
+    /// All windows are on the same workspace, on a background of its own.
+    var plain = false
     let choose: (Int) -> Void
 
     var body: some View {
@@ -57,14 +84,18 @@ struct RecentWindows: View {
                 card(item, selected: index == model.selection)
                     .contentShape(Rectangle()).onTapGesture { choose(index) }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(item.label?.name ?? "Window"), \(item.desk.title)")
+                    .accessibilityLabel(
+                        plain
+                            ? item.label?.name ?? "Window"
+                            : "\(item.label?.name ?? "Window"), \(item.desk.title)"
+                    )
                     .accessibilityAddTraits(index == model.selection ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { choose(index) }
             }
         }
         .padding(14)
         .foregroundStyle(Ink.text)
-        .background(Ink.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(plain ? .clear : Ink.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .fixedSize()
     }
 
@@ -73,10 +104,16 @@ struct RecentWindows: View {
             ApplicationIcon(label: item.label, size: 54)
             VStack(spacing: 5) {
                 Text(item.label?.name ?? "Window").font(.system(size: 12.5, weight: .medium))
-                HStack(spacing: 5) {
-                    PlaceGlyph(desk: item.desk, window: item.id)
-                    Text(item.desk.named ? item.desk.title : item.desk.key)
-                        .font(.system(size: 11)).foregroundStyle(Ink.muted)
+                if !plain
+                    || model.items.contains(where: { $0.id != item.id && $0.label?.pid == item.label?.pid })
+                {
+                    HStack(spacing: 5) {
+                        PlaceGlyph(desk: item.desk, window: item.id)
+                        if !plain {
+                            Text(item.desk.named ? item.desk.title : item.desk.key)
+                                .font(.system(size: 11)).foregroundStyle(Ink.muted)
+                        }
+                    }
                 }
             }
             .lineLimit(1)
@@ -174,14 +211,9 @@ final class RecentWindowsPanel: TransientPanel {
 
     override func handle(_ event: NSEvent) -> Bool {
         switch event.keyCode {
-        case 48: model.move(event.modifierFlags.contains(.shift) ? -1 : 1)
-        case 123: model.move(-1)
-        case 124: model.move(1)
-        case 125: model.moveRow(1)
-        case 126: model.moveRow(-1)
         case 36, 76, 49: choose(model.selection)
         case 53: orderOut(nil)
-        default: return false
+        default: return model.move(with: event)
         }
         return true
     }

@@ -138,6 +138,36 @@ extension AccessibilityTests {
         await session.end()
     }
 
+    @Test @MainActor func aSnapSuggestsWindowsAndTheChosenOneFillsTheRest() async throws {
+        let session = try await Session()
+        let app = session.app
+        try app.selectProfile(.rectangle)
+        try app.changeSnapping { $0.suggestsWindows = true }
+        var panel: SpaceFillerPanel?
+        app.onOpenSpace = {
+            panel = SpaceFillerPanel(controller: app)
+            panel?.present()
+        }
+        #expect(try await session.eventually { app.engine.visibleTiles.count == 3 && app.engine.selected != 0 })
+        await app.writeTask?.value
+        try app.dispatch("snap left-half", activate: true)
+        #expect(try await session.eventually { panel?.isVisible == true })
+        // Neither the raised window nor a scan may take it away again.
+        try await Task.sleep(for: .milliseconds(500))
+        let space = try #require(app.openSpace)
+        let open = try #require(panel)
+        #expect(open.isVisible && open.model.items.map(\.id) == space.windows)
+        let enter = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
+        open.sendEvent(enter)
+        #expect(!open.isVisible && app.engine.selected == space.windows[0])
+        await app.writeTask?.value
+        #expect(session.shown().contains { $0.approximatelyEquals(space.frame, tolerance: 2) })
+        await session.end()
+    }
+
     @Test @MainActor func aRuleLeavesEveryKeyToTheAppInFront() async throws {
         let session = try await Session()
         let app = session.app

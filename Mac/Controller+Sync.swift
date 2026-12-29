@@ -334,6 +334,7 @@ extension Controller {
                 && (strayFocus || returnedHidden || lateFocus || unrestored != nil || engine.page != prior.page
                     || (engine.effective == .accordion && prior.selected != engine.selected))
             apply(focus: refocus, repair: true)
+            if drop != nil { suggestWindows() }
             if !engine.arranges(like: prior) { rememberSoon() }
             if result.incomplete || !result.seen.matches(lastSeen) { quietRepairs = 0 }
             lastSeen = result.seen

@@ -42,6 +42,8 @@ final class Controller {
     var onOverview: (() -> Void)?
     /// Receives the modifiers of the shortcut that asked, if it was one.
     var onRecentWindows: ((NSEvent.ModifierFlags) -> Void)?
+    var onOpenSpace: (() -> Void)?
+    @ObservationIgnored var suggesting: Task<Void, Never>?
     @ObservationIgnored var pressedShortcut: Shortcut?
     var onGrid: (() -> Void)?
     @ObservationIgnored var focusRevision: UInt64 = 0
@@ -375,6 +377,7 @@ final class Controller {
         if isLive {
             let changedFocus = old.page != engine.page || old.selected != engine.selected
             apply(focus: activate || changedFocus || action == "zoom" || engine.effective == .accordion)
+            if action.hasPrefix("snap ") { suggestWindows() }
         }
         rememberSoon()
         onChange?()

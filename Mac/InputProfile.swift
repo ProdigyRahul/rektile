@@ -26,6 +26,8 @@ struct InputProfile: Codable, Equatable {
     var gestures: Bool?
     /// Shortcuts with ⌥ use the left key only.
     var rightOptionTypes: Bool?
+    /// Offer the other windows for the space beside a snapped one.
+    var suggestsWindows: Bool?
     var plans: [WindowPlan]?
 
     var usesGestures: Bool { gestures ?? (keymap == .omarchy) }

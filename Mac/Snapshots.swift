@@ -172,6 +172,18 @@
             try controller.selectProfile(.rectangle)
             controller.perform("snap tile-all")
             try render("rectangle", width: 1024, height: 576)
+            while controller.engine.visibleTiles.count < 6 { controller.changePreviewCount(1) }
+            controller.perform("snap left-half")
+            for dark in [false, true] {
+                guard let filler = SpaceFillerPanel(controller: controller) else { break }
+                filler.alphaValue = 0
+                filler.orderFront(nil)
+                try render(
+                    dark ? "fill-space-dark" : "fill-space", dark: dark, width: Int(filler.frame.width),
+                    height: Int(filler.frame.height), panel: filler)
+                filler.close()
+            }
+            controller.resetPreview()
         }
 
         static func makeWindow(for controller: Controller) -> NSWindow {

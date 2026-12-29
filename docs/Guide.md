@@ -40,6 +40,8 @@ The optional [Omarchy for Mac profile](reference/Omarchy.md) maps Super to Contr
 
 **Snapping** offers a searchable [Rectangle and Spectacle catalog](reference/Rectangle.md). Keep the active keymap, add compatible Rectangle keys or switch to manual placement. The first snap preserves the old window state. Dragging to screen edges is opt-in.
 
+With the Rectangle or Spectacle keymap, **Snapping → Suggest windows for the rest** offers your other windows after a snap. The arrow keys and Return, or a click, choose the one that takes the free space.
+
 Use **Snapping → New** to create a placement or capture the current layout. The [Raycast comparison](reference/Raycast.md) lists the matching commands, the grid picker, saved layouts, privacy choices and remaining differences. See the [measured results](benchmarks/README.md) and [test protocol](../Benchmarks/README.md) for the paired Mac comparison and Blood performance data.
 
 ## Keyboard controls

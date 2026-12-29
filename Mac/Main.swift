@@ -116,6 +116,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 }
                 next?.present()
             }
+            manager.onOpenSpace = { [weak self, weak manager] in
+                guard let self, let manager else { return }
+                self.panel?.orderOut(nil)
+                self.toggle(SpaceFillerPanel.self) { SpaceFillerPanel(controller: manager) }?.present()
+            }
             manager.onGrid = { [weak self, weak manager] in
                 guard let manager else { return }
                 do { try self?.toggle(GridPanel.self) { try GridPanel(controller: manager) }?.present() } catch
@@ -197,14 +202,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     /// Closes the panel if it is open already. Otherwise returns a new one.
-    private func toggle<Panel: TransientPanel>(_ kind: Panel.Type, make: () throws -> Panel) rethrows -> Panel?
+    private func toggle<Panel: TransientPanel>(_ kind: Panel.Type, make: () throws -> Panel?) rethrows -> Panel?
     {
         let open = panel
         panel = nil
         open?.orderOut(nil)
         if open is Panel { return nil }
         installApplicationMenu()
-        let next = try make()
+        guard let next = try make() else { return nil }
         next.onDismiss = { [weak self, weak next] in
             if self?.panel === next { self?.panel = nil }
             WindowLabel.releaseIcons()

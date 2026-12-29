@@ -30,7 +30,7 @@ Compared on 29 December 2026: Rektile 0.5.0, [Spaceman 0.3.11](https://github.co
 | **Placement** | | | | |
 | Halves, thirds, quarters and smaller | Yes, all 144 Rectangle actions | No | No | Yes |
 | Drag to a screen edge to snap | Yes, off by default | No | No | Yes |
-| Suggests windows for the remaining space | No | No | No | Yes |
+| Suggests windows for the remaining space | Yes, off by default | No | No | Yes |
 | Custom placements | Yes | No | No | One specified size |
 | Saved multi-window layouts | Yes | Opens chosen apps with a workspace | No | No |
 | Undo | Undo and redo for layout changes | No | No | Restores the previous size |

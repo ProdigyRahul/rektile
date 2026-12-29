@@ -109,4 +109,38 @@ extension QuickPanelTests {
         try press(36, [], in: panel)
         #expect(!panel.isVisible && app.engine.selected == panel.model.items[1].id)
     }
+
+    @Test func aSnapOffersTheFreeSpaceToTheOtherWindows() throws {
+        let app = try Controller(persistent: false)
+        try app.selectProfile(.rectangle)
+        while app.engine.visibleTiles.count < 4 { app.changePreviewCount(1) }
+        #expect(app.openSpace == nil, "Nothing is snapped yet")
+        try app.dispatch("snap left-half", activate: false)
+        let snapped = app.engine.selected
+        let space = try #require(app.openSpace)
+        #expect(space.windows.count == 3 && !space.windows.contains(snapped))
+        #expect(space.frame.minX >= (app.engine.selectedTile?.frame.rect.maxX ?? .infinity))
+
+        let panel = try #require(SpaceFillerPanel(controller: app))
+        #expect(panel.model.items.map(\.id) == space.windows)
+        #expect(panel.model.columns * Int(RecentWindowsModel.cell.width) <= Int(space.frame.width))
+        #expect(panel.handle(try key(124)) && panel.model.selection == 1)
+        #expect(!panel.handle(try key(0)), "Letters choose nothing")
+        #expect(panel.handle(try key(36)))
+        #expect(app.engine.selected == space.windows[1])
+        #expect(app.engine.selectedTile?.frame.rect == space.frame)
+        #expect(app.openSpace == nil && SpaceFillerPanel(controller: app) == nil)
+
+        // Tiles fill the display by themselves.
+        try app.selectProfile(.rektile)
+        try app.dispatch("snap left-half", activate: false)
+        #expect(app.openSpace == nil)
+    }
+
+    private func key(_ code: UInt16) throws -> NSEvent {
+        try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+    }
 }

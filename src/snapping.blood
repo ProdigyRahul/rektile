@@ -1,5 +1,9 @@
 namespace rektile
 
+/// A smaller space is not worth filling.
+priv const FILL_WIDTH: i64 = 240
+priv const FILL_HEIGHT: i64 = 160
+
 // A snap is a reversible change to a floating frame, independent of the
 // per-workspace tiling algorithm. The first operation stores a checkpoint.
 priv fn stage_snap(mut m: Model, i: u64, code: u64, turns: u64, frame: Rect) {
@@ -192,6 +196,51 @@ priv fn custom_snap(c: Canvas, old: Rect, args: [str]) -> Option<Rect> {
     .None
 }
 
+priv fn clamped(edges: Vec<i64>, low: i64, high: i64) -> Vec<i64> {
+    let result: Vec<i64> = [low, high]
+    for edge in edges { if edge > low && edge < high { result.push(edge) } }
+    result.sort()
+    result
+}
+
+/// The largest rectangle beside the snapped windows of a workspace. Each of
+/// its sides lies on the edge of the display or on that of a window, with
+/// the usual gap in between.
+priv fn open_space(m: Model, page: u64, c: Canvas, exclude: u64) -> Option<Rect> {
+    let taken: Vec<Rect> = []
+    let columns: Vec<i64> = []
+    let rows: Vec<i64> = []
+    for client in m.clients {
+        if client.page != page || client.id == exclude || client.sleeping || client.state.concealed { continue }
+        if client.snap.page == 0 || taken.len() == 12 { continue }
+        let r = client.home
+        let wide = Rect { x: r.x - c.across, y: r.y - c.down, w: r.w + 2 * c.across, h: r.h + 2 * c.down }
+        taken.push(wide)
+        columns.push(wide.x); columns.push(wide.x + wide.w)
+        rows.push(wide.y); rows.push(wide.y + wide.h)
+    }
+    if taken.is_empty() { return .None }
+    let xs = clamped(columns, c.area.x, c.area.x + c.area.w)
+    let ys = clamped(rows, c.area.y, c.area.y + c.area.h)
+    let best: Option<Rect> = .None
+    let size = 0i64
+    for a in 0..xs.len() {
+        for b in a + 1..xs.len() {
+            if xs[b] - xs[a] < FILL_WIDTH { continue }
+            for top in 0..ys.len() {
+                for end in top + 1..ys.len() {
+                    let r = Rect { x: xs[a], y: ys[top], w: xs[b] - xs[a], h: ys[end] - ys[top] }
+                    if r.h < FILL_HEIGHT || r.w * r.h <= size { continue }
+                    let free = true
+                    for other in taken { if r.intersection(other) > 0 { free = false; break } }
+                    if free { best = .Some(r); size = r.w * r.h }
+                }
+            }
+        }
+    }
+    best
+}
+
 priv fn snap_run(mut m: Model, req: Request, id: u64) -> bool {
     if req.screen_id != 0 {
         let .Some(source) = m.index(id) else { return false }
@@ -213,6 +262,11 @@ priv fn snap_run(mut m: Model, req: Request, id: u64) -> bool {
     let full = snap_canvas(m, m.screens[si])
     let c = reserved(m, page, full, id)
     let old = m.clients[i].frame
+    if action == "fill" {
+        let .Some(frame) = open_space(m, page, c, id) else { return false }
+        stage_snap(mut m, i, 146, 0, frame)
+        return req.args.len() == 1
+    }
     if action == "custom" {
         let .Some(frame) = custom_frame(m.screens[si].area, old, req.args[1..req.args.len()]) else { return false }
         stage_snap(mut m, i, 147, 0, frame)
