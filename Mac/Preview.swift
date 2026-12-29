@@ -14,6 +14,12 @@ struct PreviewDesktop {
         ("Reminders", "com.apple.reminders"), ("Photos", "com.apple.Photos"),
         ("TextEdit", "com.apple.TextEdit"),
     ]
+    /// One window of every sample app.
+    static var labels: [WindowLabel] {
+        apps.enumerated().map { i, app in
+            WindowLabel(id: UInt64(i + 1), name: app.0, bundleID: app.1, pid: 0)
+        }
+    }
     private(set) var windows = Inventory()
     private var nextID: UInt64 = 1
 

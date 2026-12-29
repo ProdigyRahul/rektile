@@ -24,6 +24,7 @@ struct WindowSettingsTests {
         #expect(config.workspaces == Array(repeating: .init(name: "Code", layout: "grid", ratio: 60), count: 9))
         #expect(config.rules.map(\.behavior) == [.float] && config.bindings.map(\.keys) == ["off"])
         #expect(config.soloWidth == 0 && !config.focusFollowsMouse && config.swipeFingers == 0)
+        #expect(!config.workspaceIndicator)
         #expect(config == (try ResolvedSettings.parse(config.encoded()).config))
     }
 

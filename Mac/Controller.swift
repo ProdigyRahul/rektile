@@ -68,6 +68,7 @@ final class Controller {
     @ObservationIgnored let edges = EdgeSnapping()
     @ObservationIgnored let gestures = PointerGestures()
     @ObservationIgnored let swipes = TrackpadSwipes()
+    @ObservationIgnored let indicator = WorkspaceIndicator()
     @ObservationIgnored let persistent: Bool
     @ObservationIgnored var preview = PreviewDesktop(populated: false)
     @ObservationIgnored var refreshTask: Task<Void, Never>?
@@ -465,6 +466,7 @@ final class Controller {
         edges.stop()
         gestures.stop()
         swipes.stop()
+        indicator.stop()
         isDragging = false
         pointerTask?.cancel()
         pointerTask = nil

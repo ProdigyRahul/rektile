@@ -22,6 +22,7 @@
 - Record shortcuts for pinning and the scratchpad in the Rektile keymap, or find them in Quick Actions. They have no key by default.
 - Name the right permission on every macOS version. On macOS 27.3, show the steps for System & App Protection Override, and say which apps Rektile can't arrange if you allow only some.
 - Swipe between workspaces with three or four fingers on the trackpad. It goes to the next workspace with windows on the display under the pointer and follows your scrolling direction. Off by default.
+- Show the name of a workspace and its app icons for about a second when a display changes to it. Off by default.
 - Build with Blood 0.0.26. That release refuses to open a project that asks for an older compiler, so `make setup` failed on a Mac with the current Blood.
 - Release the project under the MIT license, with a shorter README, a user guide, and contributing and security guidelines.
 - Compare features and performance with the current AeroSpace 0.23.0-Beta and Rectangle 2.0.7.

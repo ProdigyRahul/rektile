@@ -32,6 +32,8 @@ pub struct Config {
     pub focus_mouse: bool = false
     @std.Json(rename: "swipeFingers")
     pub swipe_fingers: i64 = 0
+    @std.Json(rename: "workspaceIndicator")
+    pub indicator: bool = false
     pub modifier: str = "ctrl+alt"
     pub workspaces: Vec<WorkspaceConfig> = []
     pub rules: Vec<Rule> = []

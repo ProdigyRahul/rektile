@@ -32,6 +32,16 @@ struct WorkspaceOptions: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             checkSystemSwipe()
         }
+        HStack {
+            Text("Show the workspace name when it changes")
+            Spacer()
+            Toggle(
+                "Show the workspace name when it changes",
+                isOn: Binding(
+                    get: { controller.config.workspaceIndicator }, set: { controller.setIndicator($0) })
+            ).labelsHidden()
+        }
+        .help("Shows the name and the apps for about a second")
     }
 
     private var hint: String? {

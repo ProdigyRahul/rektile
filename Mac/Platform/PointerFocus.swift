@@ -15,11 +15,15 @@ struct OnScreenWindow: Equatable {
     }
 
     /// The Dock keeps a clear layer over the whole display, in front of
-    /// every ordinary window. Its windows never say what the user sees.
+    /// every ordinary window. Its windows never say what the user sees. The
+    /// workspace indicator is in front too, but the pointer goes through it.
     static func stack(at point: CGPoint, in list: [[String: Any]], dock: pid_t?) -> [Self] {
         list.compactMap { window in
             guard let pid = (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != dock,
                 (window[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1 > 0,
+                pid != getpid()
+                    || (window[kCGWindowLayer as String] as? NSNumber)?.intValue
+                        != WorkspaceIndicator.level.rawValue,
                 let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                 let frame = CGRect(dictionaryRepresentation: bounds), frame.contains(point)
             else { return nil }

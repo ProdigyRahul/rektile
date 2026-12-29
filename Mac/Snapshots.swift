@@ -76,6 +76,20 @@
             controller.accessScope = .allApps
             try render("general-swipes", dark: true, width: 1120, height: 760)
             try controller.editSettings { $0.swipeFingers = 0 }
+            let indicator = WorkspaceIndicator()
+            for (name, summary) in [
+                ("indicator", WorkspaceSummary(1, in: controller)),
+                ("indicator-many", WorkspaceSummary(name: "Code", apps: PreviewDesktop.labels)),
+                ("indicator-empty", WorkspaceSummary(name: "Workspace 9")),
+            ] {
+                let panel = indicator.prepare(summary, on: PreviewDesktop.display, primaryTop: 900)
+                panel.alphaValue = 0
+                panel.orderFront(nil)
+                let (width, height) = (Int(panel.frame.width), Int(panel.frame.height))
+                try render(name, width: width, height: height, panel: panel)
+                try render(name + "-dark", dark: true, width: width, height: height, panel: panel)
+            }
+            indicator.stop()
             controller.openSettings(.rules)
             try controller.editSettings { config in
                 config.rules = [
