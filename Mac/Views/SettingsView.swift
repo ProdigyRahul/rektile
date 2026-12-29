@@ -80,6 +80,22 @@ private struct General: View {
                     get: { controller.config.smart }, set: { controller.perform($0 ? "smart on" : "smart off") }
                 ))
             HStack {
+                Text("Largest width for a single window")
+                Spacer()
+                Picker(
+                    "Largest width for a single window",
+                    selection: Binding(
+                        get: { controller.config.soloWidth }, set: { controller.perform("solo-width \($0)") })
+                ) {
+                    Text("No limit").tag(UInt16(0))
+                    ForEach(widths, id: \.self) { Text("\($0) pt").tag($0) }
+                }.labelsHidden().fixedSize()
+            }
+            .disabled(controller.input.keymap.manual)
+            .help(
+                controller.input.keymap.manual
+                    ? "Used by keymaps that tile windows" : "Centers the window when the display is wider")
+            HStack {
                 Label("Accessibility", systemImage: "accessibility")
                 Spacer()
                 Text(controller.permissionGranted ? "Allowed" : "Required for tiling").foregroundStyle(
@@ -104,6 +120,13 @@ private struct General: View {
         .disabled(controller.lockedPreview)
         .toggleStyle(.switch).controlSize(.small)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Include a width set in the file or with a command.
+    private var widths: [UInt16] {
+        let common: [UInt16] = [1200, 1440, 1680, 1920, 2560]
+        let current = controller.config.soloWidth
+        return current == 0 || common.contains(current) ? common : (common + [current]).sorted()
     }
 
     private func option(_ title: String, _ enabled: Binding<Bool>) -> some View {

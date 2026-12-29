@@ -90,7 +90,7 @@ enum EngineError: LocalizedError, Equatable {
 /// mutated. Keep the old value for undo and discard a failed transaction.
 struct Engine {
     var session = rektile_Session(
-        current: 1, previous: 1, gap: 10, margin: 12, smart: false, pending: 0, branches: 0,
+        current: 1, previous: 1, gap: 10, margin: 12, smart: false, pending: 0, solo: 0, branches: 0,
         serial: 0, last_window: 0, last_page: 0)
     var policy = rektile_Policy(
         aero: false, manual: false, dwindle: false, snap: .init(), normalize: true, opposite: true, padding: 30,

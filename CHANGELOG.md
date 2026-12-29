@@ -16,6 +16,7 @@
 - Treat a window with an open sheet as focused, and keep watching an app that was too busy when it was first found.
 - Remember which workspace, tile and size every window had, and put them back after Rektile or the Mac restarts.
 - Keep dialogs and windows with a fixed size on their own workspace, floating. They used to stay on screen on every workspace. A dialog no longer ends zoom.
+- Limit the width of a single window on a wide display and center it, with every tiling keymap. Off by default.
 - Build with Blood 0.0.26. That release refuses to open a project that asks for an older compiler, so `make setup` failed on a Mac with the current Blood.
 - Release the project under the MIT license, with a shorter README, a user guide, and contributing and security guidelines.
 - Compare features and performance with the current AeroSpace 0.23.0-Beta and Rectangle 2.0.7.

@@ -18,13 +18,16 @@ priv fn run_cmd(mut m: Model, name: str) -> bool {
 test "the command language rejects invalid input and out-of-range values" {
     for bad in ["", " ", "float 2", "focus beyond", "raise 0", "layout not-found", "workspace 0",
                 "workspace 10", "gap 65", "margin -1", "ratio 19", "ratio 81", "send 2\nfloat",
-                "place 18446744073709551616 1", "focus  left", "smart 2", "swap 0 2"] {
+                "place 18446744073709551616 1", "focus  left", "smart 2", "swap 0 2",
+                "solo-width 479", "solo-width 7681", "solo-width 0x", "solo-width"] {
         assert parse(bad).is_none()
     }
     assert parse("send next-screen") == .Some(.Send(.NextScreen))
     assert parse("layout grid") == .Some(.Layout(.Grid))
     assert parse("split auto") == .Some(.Split(0))
     assert parse("ratio 80") == .Some(.Ratio(80))
+    assert parse("solo-width off") == .Some(.Solo(0))
+    assert parse("solo-width 7680") == .Some(.Solo(7680))
 }
 
 test "focus and swap select a spatial neighbor and keep the moving window focused" {

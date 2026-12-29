@@ -117,6 +117,23 @@ pub fn Model.indices(m: Model, page: u64, include_floating: bool) -> Vec<u64> {
     result
 }
 
+/// Center a tile that has a display to itself once the display is wider
+/// than the limit. A larger minimum size wins. Zoom is applied later.
+priv fn limit_lone(mut m: Model, page: u64) {
+    if m.session.solo == 0 || m.policy.manual { return }
+    let lone: Option<u64> = .None
+    for i in 0..m.clients.len() {
+        let client = m.clients[i]
+        if client.page != page || client.floating || client.sleeping || client.state.concealed { continue }
+        if lone.is_some() { return }
+        lone = .Some(i)
+    }
+    let .Some(i) = lone else { return }
+    let area = m.clients[i].frame
+    let width = std.num.max(m.session.solo.to_i64(), minimum(m.clients[i], true))
+    m.clients[i].frame = centered(area, width, area.h, false)
+}
+
 pub fn Model.arrange(mut m: Model) {
     normalize_tree(mut m)
     for client in mut m.clients { client.state.concealed = client.state.layer == STASHED }
@@ -143,6 +160,7 @@ pub fn Model.arrange(mut m: Model) {
                 m.clients[ids[i]].state.concealed = false
             }
         }
+        limit_lone(mut m, screen.page)
         for client in mut m.clients {
             if client.page != screen.page || client.sleeping { continue }
             if client.floating {

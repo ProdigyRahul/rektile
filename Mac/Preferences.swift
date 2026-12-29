@@ -56,6 +56,8 @@ struct Preferences: Encodable, Equatable, Sendable {
     var gap: Int64
     var margin: Int64
     var smart: Bool
+    /// The widest a lone window may be, in points. Zero means no limit.
+    var soloWidth: UInt16
     var modifier: String
     var workspaces: [DeskSettings]
     var rules: [AppRule]
@@ -72,6 +74,7 @@ struct Preferences: Encodable, Equatable, Sendable {
         model.session.gap = gap
         model.session.margin = margin
         model.session.smart = smart
+        model.session.solo = soloWidth
         for (index, workspace) in workspaces.enumerated() {
             model.desks[index].layout = workspace.arrangement.id
             model.desks[index].ratio = workspace.ratio
@@ -83,6 +86,7 @@ struct Preferences: Encodable, Equatable, Sendable {
         gap = model.session.gap
         margin = model.session.margin
         smart = model.session.smart
+        soloWidth = model.session.solo
         for (index, desk) in model.desks.prefix(workspaces.count).enumerated() {
             workspaces[index].layout = Arrangement(rawValue: desk.layout)?.name ?? "tall"
             workspaces[index].ratio = desk.ratio
@@ -149,16 +153,18 @@ extension Preferences {
         var gap: Int64 = 0
         var margin: Int64 = 0
         var smart = false
+        var soloWidth: UInt16 = 0
         var modifier = ""
         var workspaces: [DeskSettings] = []
         var rules: [AppRule] = []
         var bindings: [KeyOverride] = []
-        try input.object(8) { name, value in
+        try input.object(9) { name, value in
             switch name {
             case "version": version = try value.integer()
             case "gap": gap = try value.integer()
             case "margin": margin = try value.integer()
             case "smart": smart = try value.bool()
+            case "soloWidth": soloWidth = try value.integer()
             case "modifier": modifier = try value.string()
             case "workspaces": workspaces = try value.array { try DeskSettings(reading: &$0) }
             case "rules": rules = try value.array { try AppRule(reading: &$0) }
@@ -168,8 +174,8 @@ extension Preferences {
             return true
         }
         self.init(
-            version: version, gap: gap, margin: margin, smart: smart, modifier: modifier,
-            workspaces: workspaces, rules: rules, bindings: bindings)
+            version: version, gap: gap, margin: margin, smart: smart, soloWidth: soloWidth,
+            modifier: modifier, workspaces: workspaces, rules: rules, bindings: bindings)
     }
 }
 

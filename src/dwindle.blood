@@ -6,7 +6,14 @@ priv fn dwindle_parent(mut m: Model, page: u64, index: u64) -> u64 {
     let parent = m.clients[index].parent
     if tab_group(m, index) != 0 || m.desks[page - 1].scrolling { return parent }
     let parts = siblings(m, page, parent)
-    if parts.len() <= 1 { return parent }
+    if parts.len() <= 1 {
+        // The next splits follow this frame, so return the space that a
+        // lone tile left free on a wide display.
+        if m.session.solo > 0 && m.indices(page, false).len() == 1 && m.screen(page) is .Some(i) {
+            m.clients[index].frame = reserved(m, page, canvas(m, m.screens[i], true), 0).area
+        }
+        return parent
+    }
     let cursor = parent
     let depth = 0u64
     while cursor != 0 && depth < 48 { cursor = parent_of(m, cursor); depth += 1 }

@@ -429,6 +429,7 @@ extension Controller {
                 staged.session.smart = next.config.smart
                 staged.session.gap = next.config.gap
             }
+            staged.session.solo = next.config.soloWidth
             chosen.applyProfileOptions(to: &staged)
             staged.assign(displays, pins: imported?.pins ?? [])
             if !staged.screens.isEmpty { try staged.execute("refresh-layout") }

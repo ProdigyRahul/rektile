@@ -3,6 +3,10 @@ namespace rektile
 pub const WORKSPACES: u64 = 9
 pub const MAX_DESKS: u64 = 128
 pub const MAX_WINDOWS: u64 = 1024
+/// Limits for the width of a lone tile, in logical points. Below the first
+/// most apps refuse the size. The second is an 8K display at full scale.
+pub const SOLO_MIN: i64 = 480
+pub const SOLO_MAX: i64 = 7680
 
 // Plain records are also the native host boundary. No operating-system
 // handles, Swift references, allocations or strings cross it.
@@ -15,11 +19,15 @@ pub struct Session {
     pub margin: i64 = 12
     pub smart: bool = false
     pub pending: u8 = 0
+    /// The widest a lone tile may be. Zero leaves it unlimited.
+    pub solo: u16 = 0
     pub branches: u32 = 0
     pub serial: u64 = 0
     pub last_window: u64 = 0
     pub last_page: u64 = 0
 }
+
+pub fn valid_solo(width: i64) -> bool { width == 0 || (width >= SOLO_MIN && width <= SOLO_MAX) }
 
 @derive(Copy, Eq, Show)
 @repr(C)

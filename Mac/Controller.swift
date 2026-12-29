@@ -322,6 +322,7 @@ final class Controller {
             callback(aero?.onFocus ?? [])
         }
         captureSettings()
+        keepSoloWidth()
         revision &+= 1
         if isLive {
             let changedFocus = old.page != engine.page || old.selected != engine.selected
@@ -363,6 +364,14 @@ final class Controller {
         savedMemory = memory
         let url = memoryURL
         await Task.detached(priority: .utility) { try? memory.write(to: url) }.value
+    }
+
+    /// An imported keymap brings its own gaps and layouts, which are not
+    /// saved. The limit for a lone window belongs to every keymap.
+    private func keepSoloWidth() {
+        let width = engine.session.solo
+        guard width != config.soloWidth else { return }
+        do { try editSettings { $0.soloWidth = width } } catch { notify(error.localizedDescription) }
     }
 
     func start(prompt: Bool = true) {

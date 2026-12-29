@@ -38,6 +38,7 @@ Usage
   rektile split right|down|auto
   rektile cycle | rotate | grow | shrink | balance | float | zoom
   rektile gap 0..64 | margin 0..64 | ratio 20..80 | divider POINTS | smart on|off
+  rektile solo-width 480..7680 | solo-width off
   rektile raise ID | swap ID ID | place ID WORKSPACE
 
 Preview and config tools work offline. Use --debug before a command to talk to the debug app.

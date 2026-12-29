@@ -180,6 +180,7 @@ priv fn execute(mut m: Model, cmd: Command) -> bool {
         .Gap(n) => m.session.gap = n
         .Margin(n) => m.session.margin = n
         .Smart(on) => m.session.smart = on
+        .Solo(width) => m.session.solo = width.to_u16()
     }
     true
 }

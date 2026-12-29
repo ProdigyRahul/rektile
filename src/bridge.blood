@@ -12,7 +12,7 @@ priv fn valid_state(m: Model) -> bool {
     if m.screens.is_empty() || m.screens.len() > m.desks.len() || m.desks.len() > MAX_DESKS { return false }
     let s = m.session
     if !m.has_page(s.current) || !m.has_page(s.previous) || s.gap < 0 || s.gap > 4096 ||
-        s.margin < 0 || s.margin > 4096 || s.serial > std.u64.MAX - 4096 { return false }
+        s.margin < 0 || s.margin > 4096 || !valid_solo(s.solo.to_i64()) || s.serial > std.u64.MAX - 4096 { return false }
     let ids: Set<u64> = Set.new()
     for screen in m.screens {
         let g = screen.gaps

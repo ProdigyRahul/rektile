@@ -26,6 +26,8 @@ pub struct Config {
     pub gap: i64 = 10
     pub margin: i64 = 12
     pub smart: bool = false
+    @std.Json(rename: "soloWidth")
+    pub solo_width: i64 = 0
     pub modifier: str = "ctrl+alt"
     pub workspaces: Vec<WorkspaceConfig> = []
     pub rules: Vec<Rule> = []
@@ -69,6 +71,9 @@ pub fn preferences(text: str) -> Preferences fails { ConfigError } {
     if config.version != 1 { fail .Invalid("Unsupported settings version.") }
     if config.gap < 0 || config.gap > 64 || config.margin < 0 || config.margin > 64 {
         fail .Invalid("Gap and margin must be between 0 and 64 points.")
+    }
+    if !valid_solo(config.solo_width) {
+        fail .Invalid("Single window width must be 0 or between $SOLO_MIN and $SOLO_MAX points.")
     }
     if config.modifier != "ctrl+alt" && config.modifier != "alt" && config.modifier != "ctrl+cmd" {
         fail .Invalid("Choose ctrl+alt, alt or ctrl+cmd for the modifier.")

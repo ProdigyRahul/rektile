@@ -96,3 +96,89 @@ test "a zero gap partition covers every point exactly once" (seed: u64) {
         assert occupied == area.w * area.h
     }
 }
+
+priv fn lone_width(m: Model, id: u64) -> i64 {
+    let .Some(i) = m.index(id) else { return 0 }
+    m.clients[i].frame.w
+}
+
+test "a lone tile is limited and centered in every tiling keymap" {
+    let wide = Rect { x: -3440, y: 25, w: 3440, h: 1400 }
+    for (aero, dwindle, commands) in [
+        (false, false, ["layout tall", "layout grid", "layout split", "layout accordion"]),
+        (true, false, ["layout h_tiles", "layout v_tiles", "layout h_accordion", "scrolling on"]),
+        (true, true, ["layout h_tiles", "layout v_tiles", "layout v_accordion", "scrolling on"])
+    ] {
+        for style in commands {
+            let m = Model.new(wide)
+            m.policy = Policy { aero, dwindle }
+            if aero { m.desks = Vec.filled(WORKSPACES, Desk { layout: 2 }); m.attach() }
+            let one = Observation { id: 1, frame: wide }
+            let floating = Observation { id: 2, frame: Rect { x: -900, y: 90, w: 500, h: 400 }, floating: true }
+            m.observe([one, floating], 1)
+            let _ = m.command(style)
+            let full = wide.inset(12)
+            assert m.clients[0].frame == full
+            assert m.command("solo-width 1600")
+            assert m.clients[0].frame == Rect { x: full.x + 908, w: 1600, ..full }
+            assert m.command("focus --window-id 1")
+            assert m.command(if aero { "fullscreen" } else { "zoom" })
+            assert m.clients[0].frame == full
+            assert m.command(if aero { "fullscreen" } else { "zoom" })
+            assert lone_width(m, 1) == 1600
+            m.observe([Observation { min_width: 1900, ..one }, floating], 1)
+            assert lone_width(m, 1) == 1900
+            m.observe([one, Observation { id: 3, frame: wide }], 1)
+            assert lone_width(m, 1) > 1600
+            assert m.command("solo-width off")
+            m.observe([one], 1)
+            assert m.clients[0].frame == full
+            assert valid_state(m)
+        }
+    }
+}
+
+test "the lone tile limit ignores small displays and manual keymaps" {
+    let one = Observation { id: 1, frame: Rect { x: 40, y: 60, w: 700, h: 500 } }
+    let m = Model.new(Rect { w: 1440, h: 900 })
+    m.observe([one], 1)
+    let full = m.clients[0].frame
+    assert m.command("solo-width 1600")
+    assert m.clients[0].frame == full
+    let manual = Model.new(Rect { w: 3440, h: 1400 })
+    manual.policy.manual = true
+    manual.observe([one], 1)
+    assert manual.command("solo-width 1600")
+    assert manual.clients[0].frame == one.frame
+    assert manual.command("float")
+    assert lone_width(manual, 1) == 3416
+}
+
+test "a limited lone tile does not change how dwindle splits later windows" {
+    let area = Rect { w: 3440, h: 1400 }
+    let plain = Model.new(area)
+    plain.policy = Policy { aero: true, dwindle: true }
+    plain.desks = Vec.filled(WORKSPACES, Desk { layout: 2 })
+    plain.attach()
+    let limited = Model.new(area)
+    limited.policy = plain.policy
+    limited.desks = plain.desks.clone()
+    limited.attach()
+    assert limited.command("solo-width 900")
+    for count in [1u64, 4] {
+        let seen = [Observation { id: i + 1, frame: area } for i in 0..count]
+        plain.observe(seen, 1)
+        limited.observe(seen, 1)
+    }
+    assert [c.frame for c in limited.clients] == [c.frame for c in plain.clients]
+}
+
+test "a tab group that fills a workspace is limited like one window" {
+    let m = aero_fixture(2)
+    assert m.command("solo-width 600")
+    assert lone_width(m, 1) == 588
+    assert m.command("group join right")
+    assert lone_width(m, 1) == 600
+    assert m.command("group focus next")
+    assert lone_width(m, 2) == 600
+}
