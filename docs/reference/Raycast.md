@@ -4,7 +4,7 @@ This comparison covers window management on macOS. The [Raycast manual](https://
 
 ## Window commands
 
-In the Rektile column, prefix each command with `rektile`. Open **Settings → Snapping** to search the action catalog or assign a shortcut. A snap floats the selected tile and reflows remaining tiles in automatic profiles. **Rectangle** and **Spectacle** profiles keep unrelated new windows at their existing positions.
+In the Rektile column, prefix each command with `rektile`. Open **Snapping** to search the action catalog or assign a shortcut. A snap floats the selected tile and reflows remaining tiles in automatic profiles. **Rectangle** and **Spectacle** profiles keep unrelated new windows at their existing positions.
 
 | Raycast command or category | Rektile command | Notes |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ rektile window-plan 'Writing desk'
 rektile undo
 ```
 
-Enable links from **Settings → Snapping → Options** if another app should be able to request window placement. A link may reference an existing layout by name or use explicit dimensions. Links never run the CLI. The Debug build uses the scheme `rektile-debug`.
+Enable links from **Snapping → Options** if another app should be able to request window placement. A link may reference an existing layout by name or use explicit dimensions. Links never run the CLI. The Debug build uses the scheme `rektile-debug`.
 
 ```text
 rektile://window?action=left-half

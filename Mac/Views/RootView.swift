@@ -13,7 +13,7 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(.horizontal, 32).padding(.top, 33).padding(.bottom, 28)
+            .padding(.horizontal, 20).padding(.bottom, 20)
         }
         .background(Ink.surface).foregroundStyle(Ink.text)
         .font(.system(size: 13))
@@ -51,12 +51,40 @@ private struct WorkspaceView: View {
     @FocusState private var focused: Bool
 
     private var model: Engine { controller.engine }
-    private var compact: Bool {
-        controller.mode == .waiting || controller.settingsIssue != nil || !controller.blockedApps.isEmpty
-    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+            notice
+            HStack(alignment: .top, spacing: 22) {
+                VStack(spacing: 0) {
+                    caption
+                    WorkspaceMap(controller: controller).padding(.horizontal, 14)
+                    Group {
+                        if model.policy.dwindle || model.policy.manual {
+                            WindowTools(controller: controller)
+                        } else {
+                            LayoutChooser(controller: controller)
+                        }
+                    }
+                    .padding(.vertical, 14)
+                }
+                .background(Ink.stage, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                Inspector(controller: controller).frame(width: 212)
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .alert("Another tiling app is running", isPresented: $showConflict) {
+            Button("Cancel", role: .cancel) {}
+            Button("Start anyway") { controller.start() }
+        } message: {
+            Text("Pause the other window manager first to keep the two apps from moving the same windows.")
+        }
+    }
+
+    /// What needs an answer before tiling can work, one thing at a time.
+    @ViewBuilder private var notice: some View {
+        Group {
             if controller.mode == .waiting {
                 let pane = controller.access.pane
                 AccessNotice(symbol: "lock.open", title: "Allow Rektile in \(pane.path).", detail: pane.steps) {
@@ -65,13 +93,10 @@ private struct WorkspaceView: View {
                 }
                 .help(pane.alternative ?? "")
             } else if let issue = controller.settingsIssue {
-                HStack {
-                    Text(issue).lineLimit(2).foregroundStyle(Ink.accent)
-                    Spacer()
+                AccessNotice(symbol: "exclamationmark.circle", title: issue) {
                     Button("Show file") { controller.revealConfig() }
                     Button("Reload") { controller.perform("reload") }
                 }
-                .padding(.top, 14)
             } else if !controller.blockedApps.isEmpty {
                 let apps = controller.blockedApps
                 AccessNotice(
@@ -82,73 +107,8 @@ private struct WorkspaceView: View {
                 }
                 .help(Set(apps.map(\.name)).sorted().joined(separator: ", "))
             }
-            HStack(alignment: .top, spacing: 26) {
-                VStack(spacing: 12) {
-                    previewToolbar
-                    WorkspaceMap(controller: controller)
-                }
-                Group {
-                    if controller.input.keymap.manual {
-                        ManualInspector(controller: controller)
-                    } else {
-                        Inspector(controller: controller, compact: compact)
-                    }
-                }.frame(width: 206).padding(.top, 4)
-            }
-            .frame(maxHeight: .infinity)
-            .padding(.top, compact ? 12 : 24)
-            HStack(spacing: 6) {
-                Text(
-                    controller.input.keymap.manual
-                        ? "Snap windows" : (model.policy.dwindle ? "Window controls" : "Layout")
-                ).sectionTitle()
-                if model.effective != model.arrangement && !model.workspace.scrolling && !model.policy.manual {
-                    Text("Using \(model.effective.title) to fit window sizes")
-                        .font(.system(size: 12)).foregroundStyle(Ink.muted)
-                        .help("Your chosen layout returns as soon as the windows fit.")
-                }
-                Spacer()
-                if model.policy.dwindle {
-                    if !model.groupMembers.isEmpty {
-                        Button("Leave group") { controller.perform("group leave") }.buttonStyle(.borderless)
-                            .padding(.trailing, 12)
-                    }
-                    if model.selected != 0 {
-                        Button(
-                            model.selectedTile?.state.layer == 3
-                                ? "Return from scratchpad" : "Send to scratchpad"
-                        ) {
-                            controller.perform("scratchpad move", activate: true)
-                        }.buttonStyle(.borderless)
-                    }
-                } else if let binding = controller.currentShortcuts.first(where: { $0.command == "cycle" }),
-                    binding.keys != "off"
-                {
-                    Button {
-                        controller.perform("cycle")
-                    } label: {
-                        HStack(spacing: 7) {
-                            Text("Cycle").font(.system(size: 12)).foregroundStyle(Ink.muted)
-                            Keycaps(keys: binding.keys)
-                        }.contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Cycle to the next layout")
-                }
-            }
-            .padding(.top, compact ? 12 : 25).padding(.bottom, compact ? 9 : 11)
-            if model.policy.dwindle || model.policy.manual {
-                WindowTools(controller: controller)
-            } else {
-                LayoutChooser(controller: controller)
-            }
         }
-        .alert("Another tiling app is running", isPresented: $showConflict) {
-            Button("Cancel", role: .cancel) {}
-            Button("Start anyway") { controller.start() }
-        } message: {
-            Text("Pause the other window manager first to keep the two apps from moving the same windows.")
-        }
+        .padding(.bottom, 14)
     }
 
     private var header: some View {
@@ -161,10 +121,10 @@ private struct WorkspaceView: View {
                 proposedName = controller.config.workspaces[Int(model.page) - 1].name
                 editingName = true
             } label: {
-                HStack(spacing: 8) {
-                    Text(controller.windowName).font(.system(size: 23, weight: .semibold)).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(controller.windowName).pageTitle()
                     Image(systemName: controller.aero == nil ? "chevron.down" : "keyboard").font(
-                        .system(size: 11, weight: .semibold)
+                        .system(size: 10, weight: .semibold)
                     )
                     .foregroundStyle(Ink.muted)
                 }.contentShape(Rectangle())
@@ -188,8 +148,6 @@ private struct WorkspaceView: View {
                 Button("Leave \(controller.bindingMode) mode") { controller.perform("mode main") }
                     .buttonStyle(.bordered)
             }
-            SymbolButton(symbol: "magnifyingglass", title: "Quick actions") { controller.perform("palette") }
-                .padding(.trailing, 6)
             SymbolButton(symbol: "arrow.uturn.backward", title: "Undo") { controller.perform("undo") }
                 .disabled(!controller.history.canUndo)
             SymbolButton(symbol: "arrow.uturn.forward", title: "Redo") { controller.perform("redo") }
@@ -222,29 +180,21 @@ private struct WorkspaceView: View {
                 .help(
                     controller.isLive ? "Restore windows and release shortcuts" : "Arrange windows on your Mac")
             }
-        }.frame(height: 34)
+        }.frame(height: 52)
     }
 
-    private var previewToolbar: some View {
+    /// Above the displays: what they show, and what fits no other place.
+    private var caption: some View {
         HStack(spacing: 7) {
-            Image(systemName: controller.isLive ? "display" : "rectangle.on.rectangle")
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(Ink.muted)
-                .accessibilityHidden(true)
-            if controller.isLive && model.screens.count > 1 {
-                Menu(controller.currentDisplay?.name ?? "Display") {
-                    ForEach(model.screens, id: \.id) { screen in
-                        let title = controller.displays.first { $0.id == screen.id }?.name ?? "Display"
-                        Button(title) { controller.selectWorkspace(screen.page) }
-                    }
-                }.menuStyle(.borderlessButton).fixedSize()
-            } else {
-                Text(
-                    controller.isLive
-                        ? (controller.currentDisplay?.name ?? "Display")
-                        : (controller.isPreview ? "Preview" : "Paused")
-                )
-                .sectionTitle()
+            Text(
+                controller.isLive
+                    ? (controller.currentDisplay?.name ?? "Display")
+                    : (controller.isPreview ? "Preview" : "Paused")
+            )
+            .fontWeight(.medium).lineLimit(1)
+            if model.effective != model.arrangement && !model.workspace.scrolling && !model.policy.manual {
+                Text("Using \(model.effective.title) to fit window sizes").foregroundStyle(Ink.muted)
+                    .lineLimit(1).help("Your chosen layout returns as soon as the windows fit.")
             }
             Spacer()
             if !model.groupMembers.isEmpty { GroupNavigator(controller: controller) }
@@ -269,7 +219,7 @@ private struct WorkspaceView: View {
                 }.disabled(model.tiles.filter { $0.page == model.page && !$0.sleeping }.count >= 12)
             }
         }
-        .frame(height: 24)
+        .padding(.leading, 16).padding(.trailing, 10).frame(height: 42)
     }
 
     private func rename() {

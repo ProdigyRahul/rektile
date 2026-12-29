@@ -6,42 +6,33 @@ struct WorkspaceOptions: View {
     @State private var systemSwipe = false
 
     var body: some View {
-        Text("Workspaces").sectionTitle()
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Swipe between workspaces")
-                Spacer()
-                Picker(
-                    "Swipe between workspaces",
-                    selection: Binding(
-                        get: { controller.config.swipeFingers }, set: { controller.setSwipeFingers($0) })
-                ) {
-                    Text("Off").tag(0)
-                    Text("Three fingers").tag(3)
-                    Text("Four fingers").tag(4)
-                }.labelsHidden().fixedSize()
-            }
-            .help("Goes to the next or previous workspace with windows on the display under the pointer")
-            if let hint {
-                Label(hint, systemImage: "exclamationmark.circle").foregroundStyle(Ink.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        SettingRow(title: "Swipe between workspaces", note: hint) {
+            Picker(
+                "Swipe between workspaces",
+                selection: Binding(
+                    get: { controller.config.swipeFingers }, set: { controller.setSwipeFingers($0) })
+            ) {
+                Text("Off").tag(0)
+                Text("Three fingers").tag(3)
+                Text("Four fingers").tag(4)
+            }.labelsHidden().fixedSize()
         }
+        .help("Goes to the next or previous workspace with windows on the display under the pointer")
         .onAppear(perform: checkSystemSwipe)
         .onChange(of: controller.config.swipeFingers) { checkSystemSwipe() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             checkSystemSwipe()
         }
-        HStack {
-            Text("Show the workspace name when it changes")
-            Spacer()
-            Toggle(
-                "Show the workspace name when it changes",
-                isOn: Binding(
-                    get: { controller.config.workspaceIndicator }, set: { controller.setIndicator($0) })
-            ).labelsHidden()
+        Divided {
+            SettingRow(title: "Show the workspace name when it changes") {
+                Toggle(
+                    "Show the workspace name when it changes",
+                    isOn: Binding(
+                        get: { controller.config.workspaceIndicator }, set: { controller.setIndicator($0) })
+                ).labelsHidden()
+            }
+            .help("Shows the name and the apps for about a second")
         }
-        .help("Shows the name and the apps for about a second")
     }
 
     private var hint: String? {

@@ -1,5 +1,12 @@
 # Changes
 
+## Unreleased
+
+- Redesign the window. The map shows every connected display where it stands on your desk, and you can drag windows between them. Layouts sit in a toolbar below it, spacing and window controls beside it.
+- Open Shortcuts, Snapping, App rules and General from the sidebar. Shortcuts and placements use two columns, so far more of them fit on one screen.
+- Show the number of windows in a workspace's layout icon, and list empty workspaces in one compact row.
+- Move the selected window to another workspace from the inspector.
+
 ## 0.5.0 · 29 December 2026
 
 - Remember windows that leave an app's list without closing. Entering fullscreen, changing macOS Space or locking the screen no longer moves them to the current workspace.

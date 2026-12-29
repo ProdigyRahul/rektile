@@ -12,114 +12,134 @@ struct ShortcutList: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Keymap").foregroundStyle(Ink.muted)
-                Picker(
-                    "Keymap",
-                    selection: Binding(
-                        get: { controller.input.keymap },
-                        set: { source in
-                            do {
-                                try controller.selectProfile(source)
-                                selectedMode = "main"
-                            } catch { controller.notify(error.localizedDescription) }
-                        })
-                ) {
-                    ForEach(Keymap.allCases) { source in Text(source.title).tag(source) }
-                }
-                .labelsHidden().fixedSize()
-                Spacer()
-                if let profile = controller.aero {
-                    if search.isEmpty {
-                        let modes = Picker("Mode", selection: $selectedMode) {
-                            ForEach(profile.modes, id: \.self) { name in
-                                Text(name.capitalized).tag(name)
-                            }
-                        }.labelsHidden()
-                        ViewThatFits(in: .horizontal) {
-                            modes.pickerStyle(.segmented).fixedSize()
-                            modes.pickerStyle(.menu).frame(maxWidth: 180)
-                        }
-                    }
-                    if controller.input.keymap == .personal {
-                        SymbolButton(symbol: "arrow.clockwise", title: "Reload AeroSpace config") {
-                            controller.perform("reload-config")
-                            selectedMode = "main"
-                        }
-                    }
-                } else if controller.input.keymap.manual {
-                    Text("New windows keep their size and position.").foregroundStyle(Ink.muted)
-                } else {
-                    Text("Modifiers").foregroundStyle(Ink.muted)
-                    Picker(
-                        "Default modifiers",
-                        selection: Binding(
-                            get: { controller.config.modifier },
-                            set: { value in
-                                do { try controller.editSettings { $0.modifier = value } } catch {
+        ShortcutPage(controller: controller, matches: matches) {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Text("Keymap")
+                    keymaps
+                    Spacer()
+                    if let profile = controller.aero {
+                        modes(profile)
+                    } else if controller.input.keymap.manual {
+                        Text("New windows keep their size and position").foregroundStyle(Ink.muted)
+                    } else {
+                        if !controller.config.bindings.isEmpty {
+                            Button("Restore defaults") {
+                                do { try controller.editSettings { $0.bindings = [] } } catch {
                                     controller.notify(error.localizedDescription)
                                 }
-                            })
-                    ) {
-                        Text("⌃ Control  ⌥ Option").tag("ctrl+alt")
-                        Text("⌥ Option").tag("alt")
-                        Text("⌃ Control  ⌘ Command").tag("ctrl+cmd")
-                    }
-                    .labelsHidden().fixedSize()
-                    if !controller.config.bindings.isEmpty {
-                        Button("Restore defaults") {
-                            do { try controller.editSettings { $0.bindings = [] } } catch {
-                                controller.notify(error.localizedDescription)
                             }
                         }
+                        modifiers
+                    }
+                }
+                .padding(.horizontal, 14).frame(height: 48)
+                if controller.input.keymap == .omarchy {
+                    Divided {
+                        SettingRow(
+                            title: "Hold ⌃⌘ to drag, right-drag to resize, or scroll through workspaces",
+                            note: controller.accessScope == .chosenApps
+                                ? "Mouse gestures need Override System Protections. They don’t work with Choose Apps."
+                                : nil
+                        ) {
+                            Toggle(
+                                "Mouse gestures",
+                                isOn: Binding(
+                                    get: { controller.input.gestures != false },
+                                    set: { enabled in
+                                        do { try controller.changeSnapping { $0.gestures = enabled } } catch {
+                                            controller.notify(error.localizedDescription)
+                                        }
+                                    })
+                            ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+                        }.onAppear { controller.refreshAccess() }
+                    }
+                }
+                if let message = controller.aero?.warnings.first {
+                    Divided { warning(message).foregroundStyle(Ink.muted) }
+                }
+                if !controller.conflicts.isEmpty {
+                    Divided { warning("In use by another app or macOS").foregroundStyle(Ink.accent) }
+                }
+                if let secure = controller.secureInput {
+                    Divided {
+                        SettingRow(
+                            title: "Secure Input is on. Letters, digits and symbols need ⌃ or ⌘ to work.",
+                            note: secure.app.map { "macOS reports \($0)" }
+                        ) {
+                            Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+                        }
+                        .foregroundStyle(Ink.accent)
+                        .help("Apps turn it on to keep a password private. It ends when they let go.")
                     }
                 }
             }
-            if controller.input.keymap == .omarchy {
-                Toggle(
-                    "Hold ⌃⌘ to drag, right-drag to resize, or scroll through workspaces",
-                    isOn: Binding(
-                        get: { controller.input.gestures != false },
-                        set: { enabled in
-                            do { try controller.changeSnapping { $0.gestures = enabled } } catch {
-                                controller.notify(error.localizedDescription)
-                            }
-                        })
-                ).toggleStyle(.switch).controlSize(.small).onAppear { controller.refreshAccess() }
-                if controller.accessScope == .chosenApps {
-                    Label(
-                        "Mouse gestures need Override System Protections. They don’t work with Choose Apps.",
-                        systemImage: "exclamationmark.circle"
-                    ).foregroundStyle(Ink.muted)
-                }
-            }
-            if let message = controller.aero?.warnings.first {
-                Label(message, systemImage: "exclamationmark.circle").foregroundStyle(Ink.muted).lineLimit(1)
-            }
-            if !controller.conflicts.isEmpty {
-                Label("In use by another app or macOS", systemImage: "exclamationmark.circle")
-                    .foregroundStyle(Ink.accent)
-            }
-            if let secure = controller.secureInput {
-                HStack {
-                    Label(
-                        "Secure Input is on. Letters, digits and symbols need ⌃ or ⌘ to work as shortcuts.",
-                        systemImage: "exclamationmark.circle"
-                    )
-                    .foregroundStyle(Ink.accent)
-                    .help("Apps turn it on to keep a password private. It ends when they let go.")
-                    .layoutPriority(1)
-                    Spacer()
-                    if let app = secure.app { Text("macOS reports \(app)").foregroundStyle(Ink.muted) }
-                }.lineLimit(1)
-            }
-            Hairline()
-            ShortcutGroups(controller: controller, matches: matches)
+            .card()
         }
         .onAppear { controller.checkSecureInput() }
         .onChange(of: controller.input.keymap) { _, _ in selectedMode = "main" }
         .onDisappear { if controller.recording != nil { controller.record(nil) } }
+    }
+
+    private var keymaps: some View {
+        Picker(
+            "Keymap",
+            selection: Binding(
+                get: { controller.input.keymap },
+                set: { source in
+                    do {
+                        try controller.selectProfile(source)
+                        selectedMode = "main"
+                    } catch { controller.notify(error.localizedDescription) }
+                })
+        ) {
+            ForEach(Keymap.allCases) { source in Text(source.title).tag(source) }
+        }
+        .labelsHidden().fixedSize()
+    }
+
+    private var modifiers: some View {
+        HStack(spacing: 10) {
+            Text("Modifiers")
+            Picker(
+                "Default modifiers",
+                selection: Binding(
+                    get: { controller.config.modifier },
+                    set: { value in
+                        do { try controller.editSettings { $0.modifier = value } } catch {
+                            controller.notify(error.localizedDescription)
+                        }
+                    })
+            ) {
+                Text("⌃ Control  ⌥ Option").tag("ctrl+alt")
+                Text("⌥ Option").tag("alt")
+                Text("⌃ Control  ⌘ Command").tag("ctrl+cmd")
+            }
+            .labelsHidden().fixedSize()
+        }
+    }
+
+    @ViewBuilder private func modes(_ profile: AeroProfile) -> some View {
+        if search.isEmpty && profile.modes.count > 1 {
+            let modes = Picker("Mode", selection: $selectedMode) {
+                ForEach(profile.modes, id: \.self) { name in Text(name.capitalized).tag(name) }
+            }.labelsHidden()
+            ViewThatFits(in: .horizontal) {
+                modes.pickerStyle(.segmented).fixedSize()
+                modes.pickerStyle(.menu).frame(maxWidth: 180)
+            }
+        }
+        if controller.input.keymap == .personal {
+            SymbolButton(symbol: "arrow.clockwise", title: "Reload AeroSpace config") {
+                controller.perform("reload-config")
+                selectedMode = "main"
+            }
+        }
+    }
+
+    private func warning(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.circle").lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).frame(height: 38)
     }
 }
 
@@ -132,30 +152,58 @@ extension Shortcut {
     }
 }
 
-struct ShortcutGroups: View {
+/// Options on top and every matching shortcut below, in two columns that
+/// scroll together. A key stays close to what it does.
+struct ShortcutPage<Options: View>: View {
     let controller: Controller
     let matches: [Shortcut]
+    @ViewBuilder let options: Options
+
+    private struct Group: Identifiable {
+        let id: String
+        let items: [Shortcut]
+    }
+
+    /// Fill the shorter column first, in the order of the keymap.
+    private var columns: [[Group]] {
+        let grouped = Dictionary(grouping: matches, by: \.group)
+        var names: [String] = []
+        for item in matches where !names.contains(item.group) { names.append(item.group) }
+        if let saved = names.firstIndex(of: "Saved") { names.insert(names.remove(at: saved), at: 0) }
+        var columns: [[Group]] = [[], []]
+        var heights = [0, 0]
+        for name in names {
+            let items = grouped[name] ?? []
+            let shorter = heights[1] < heights[0] ? 1 : 0
+            columns[shorter].append(Group(id: name, items: items))
+            heights[shorter] += items.count + 2
+        }
+        return columns
+    }
 
     var body: some View {
-        if matches.isEmpty {
-            Text("No matching shortcuts").foregroundStyle(Ink.muted)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            let grouped = Dictionary(grouping: matches, by: \.group)
-            let unique = NSOrderedSet(array: matches.map(\.group)).array.compactMap { $0 as? String }
-            let groups = unique.contains("Saved") ? ["Saved"] + unique.filter { $0 != "Saved" } : unique
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(groups, id: \.self) { group in
-                        Text(group).sectionTitle().frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 10)
-                        ForEach(grouped[group] ?? []) { binding in
-                            ShortcutRow(controller: controller, binding: binding)
+        ScrollingPage {
+            VStack(spacing: 22) {
+                options
+                if matches.isEmpty {
+                    Text("No matching shortcuts").foregroundStyle(Ink.muted).padding(.top, 90)
+                } else {
+                    HStack(alignment: .top, spacing: 20) {
+                        ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
+                            LazyVStack(spacing: 22) {
+                                ForEach(column) { group in
+                                    SettingsGroup(title: group.id) {
+                                        ForEach(group.items) {
+                                            ShortcutRow(controller: controller, binding: $0)
+                                        }
+                                        .padding(.horizontal, 4)
+                                    }
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
                         }
-                        Spacer().frame(height: 14)
                     }
                 }
-                .padding(.trailing, 8)
             }
         }
     }
@@ -211,20 +259,6 @@ private struct ShortcutRow: View {
                         })
                 SymbolButton(symbol: "xmark", title: "Cancel recording") { controller.record(nil) }
             } else {
-                Button {
-                    controller.record(binding.command)
-                } label: {
-                    Group {
-                        if binding.keys == "off" {
-                            Text(hovered ? "Add shortcut" : "Unassigned").foregroundStyle(Ink.muted)
-                        } else {
-                            Keycaps(keys: binding.keys)
-                        }
-                    }
-                    .frame(minWidth: 94, minHeight: 28, alignment: .trailing).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).help("Record a new shortcut").accessibilityLabel("Change \(binding.title)")
-                .accessibilityValue(binding.keys)
                 Menu {
                     if let saved {
                         Button("Edit…") { controller.editingPlan = saved }
@@ -246,12 +280,32 @@ private struct ShortcutRow: View {
                     Image(systemName: "ellipsis").frame(width: 20, height: 26).contentShape(Rectangle())
                 }
                 .tint(Ink.muted).menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .opacity(hovered ? 1 : 0.65)
+                .opacity(hovered ? 1 : 0)
                 .accessibilityLabel("More actions for \(binding.title)")
+                Button {
+                    controller.record(binding.command)
+                } label: {
+                    Group {
+                        if binding.keys == "off" {
+                            if hovered {
+                                Text("Add shortcut").foregroundStyle(Ink.muted)
+                            } else {
+                                Image(systemName: "plus").font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(Ink.quiet)
+                            }
+                        } else {
+                            Keycaps(keys: binding.keys)
+                        }
+                    }
+                    .frame(minWidth: 40, minHeight: 28, alignment: .trailing).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).help("Record a new shortcut").accessibilityLabel("Change \(binding.title)")
+                .accessibilityValue(binding.keys == "off" ? "No shortcut" : binding.keys)
             }
         }
-        .padding(.horizontal, 8).frame(height: 36)
-        .background(hovered || isRecording ? Ink.hover : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .lineLimit(1)
+        .padding(.horizontal, 10).frame(height: 34)
+        .background(hovered || isRecording ? Ink.selected : .clear, in: RoundedRectangle(cornerRadius: 8))
         .onHover { hovered = $0 }
         .alert("Delete “\(binding.title)”?", isPresented: $removing) {
             Button("Cancel", role: .cancel) {}

@@ -17,6 +17,7 @@ if [ "$identifier" = app.rektile.mac.debug ]; then scheme=rektile-debug; fi
 test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$plist")" = "$scheme"
 test -s "$bundle/Contents/Resources/Rektile.icns"
 test -s "$bundle/Contents/Resources/Sunrise.png"
+test -s "$bundle/Contents/Resources/Sunrise-soft.jpg"
 for file in AeroSpace-default.toml Omarchy.toml Licenses/Blood.txt Licenses/Rectangle.txt Licenses/AeroSpace.txt; do
     test -s "$bundle/Contents/Resources/$file"
 done

@@ -48,6 +48,13 @@
             controller.perform("float")
             try render("floating")
             controller.resetPreview()
+            let second = CGRect(x: 1600, y: -240, width: 1920, height: 1080)
+            controller.displays.append(Display(id: 2, name: "Studio Display", bounds: second, usable: second))
+            try controller.engine.observe(
+                controller.preview.windows.seen, areas: controller.displays.map(\.workArea), active: 1)
+            try render("two-displays")
+            try render("two-displays-dark", dark: true, width: 1000, height: 576)
+            controller.resetPreview()
             controller.openSettings(.shortcuts)
             try render("shortcuts")
             try controller.editSettings { $0.modifier = "alt" }

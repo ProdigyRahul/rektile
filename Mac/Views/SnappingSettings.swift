@@ -17,40 +17,45 @@ struct SnappingSettings: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 22) {
-                Toggle("Snap at screen edges", isOn: toggle(\.snapEdges))
-                    .help("Drag a window to a side, corner or edge and release to place it.")
-                if controller.input.keymap.manual {
-                    Text(controller.input.keymap.title + " shortcuts").foregroundStyle(Ink.muted)
-                } else {
-                    Toggle("Add Rectangle shortcuts", isOn: toggle(\.rectangle))
-                        .help("Keep your keymap and add the available Rectangle shortcuts.")
-                }
-                Spacer()
-                Button("Grid…") { controller.perform("grid-overlay") }.disabled(controller.engine.selected == 0)
-                Menu("New") {
-                    Button("Custom placement…") { controller.editingPlan = WindowPlan() }
-                    Button("Save current layout…") {
-                        do { controller.editingPlan = try controller.captureLayout(name: "") } catch {
-                            controller.notify(error.localizedDescription)
-                        }
+        ShortcutPage(controller: controller, matches: controller.snapLayer.items.filter { $0.matches(search) })
+        {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Toggle("Snap at screen edges", isOn: toggle(\.snapEdges))
+                        .help("Drag a window to a side, corner or edge and release to place it.")
+                    if !controller.input.keymap.manual {
+                        Toggle("Add Rectangle shortcuts", isOn: toggle(\.rectangle)).padding(.leading, 14)
+                            .help("Keep your keymap and add the available Rectangle shortcuts.")
                     }
-                }.fixedSize()
-                Button("Options…") { editing = true }
+                    Spacer()
+                    Menu("New") {
+                        Button("Custom placement…") { controller.editingPlan = WindowPlan() }
+                        Button("Save current layout…") {
+                            do { controller.editingPlan = try controller.captureLayout(name: "") } catch {
+                                controller.notify(error.localizedDescription)
+                            }
+                        }
+                    }.fixedSize()
+                    Button("Grid…") { controller.perform("grid-overlay") }
+                        .disabled(controller.engine.selected == 0)
+                    Button("Options…") { editing = true }
+                }
+                .toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+                .padding(.horizontal, 14).frame(height: 48)
+                if !controller.snapLayer.skipped.isEmpty {
+                    let skipped = controller.snapLayer.skipped
+                    Divided {
+                        Label(
+                            "\(skipped.count) shortcuts kept by \(controller.input.keymap.title)",
+                            systemImage: "exclamationmark.circle"
+                        )
+                        .foregroundStyle(Ink.muted).help(skipped.joined(separator: ", "))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14).frame(height: 38)
+                    }
+                }
             }
-            .toggleStyle(.switch).controlSize(.small)
-            if !controller.snapLayer.skipped.isEmpty {
-                let skipped = controller.snapLayer.skipped
-                Label(
-                    "\(skipped.count) shortcuts kept by \(controller.input.keymap.title)",
-                    systemImage: "exclamationmark.circle"
-                )
-                .foregroundStyle(Ink.muted).help(skipped.joined(separator: ", "))
-            }
-            Hairline()
-            let items = controller.snapLayer.items.filter { $0.matches(search) }
-            ShortcutGroups(controller: controller, matches: items)
+            .card()
         }
         .sheet(isPresented: $editing) {
             SnapOptionsView(controller: controller, draft: controller.input.snapping)

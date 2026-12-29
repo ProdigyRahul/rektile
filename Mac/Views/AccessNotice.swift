@@ -20,7 +20,6 @@ struct AccessNotice<Actions: View>: View {
             actions
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Ink.input, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .padding(.top, 12)
+        .card()
     }
 }

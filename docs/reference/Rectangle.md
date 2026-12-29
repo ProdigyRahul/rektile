@@ -2,7 +2,7 @@
 
 The reference is [Rectangle v2.0.7](https://github.com/rxhanson/Rectangle/tree/v2.0.7). Its [action catalog](https://github.com/rxhanson/Rectangle/blob/v2.0.7/Rectangle/WindowAction/WindowAction.swift) contains 144 active actions. The current Rectangle preset assigns 22 shortcuts and the alternate Spectacle preset assigns 16. The tables below show both. A dash means no default shortcut. Names and key assignments are covered by the [Rectangle license](../../Resources/Licenses/Rectangle.txt).
 
-Choose **Shortcuts → Keymap → Rectangle** or **Spectacle** to start new windows at their original sizes. To keep automatic tiling, choose another profile and enable **Settings → Snapping → Add Rectangle shortcuts**. Primary bindings win any conflicts. The Snapping view lets you search, try, assign or disable each action independently. Use `rektile snap left-half` on the command line, substituting any action in the table. A first snap floats a tile and saves its original state. Restore returns it to its old position or tiling slot. Use `snap restore-all` for the current workspace or Undo to reverse a single change.
+Choose **Shortcuts → Keymap → Rectangle** or **Spectacle** to start new windows at their original sizes. To keep automatic tiling, choose another profile and enable **Snapping → Add Rectangle shortcuts**. Primary bindings win any conflicts. The Snapping view lets you search, try, assign or disable each action independently. Use `rektile snap left-half` on the command line, substituting any action in the table. A first snap floats a tile and saves its original state. Restore returns it to its old position or tiling slot. Use `snap restore-all` for the current workspace or Undo to reverse a single change.
 
 ## Dragging and behavior
 

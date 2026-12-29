@@ -38,7 +38,7 @@ Choose a profile under **Shortcuts → Keymap**. Rektile uses nine workspaces by
 
 The optional [Omarchy for Mac profile](reference/Omarchy.md) maps Super to Control–Command and adds groups, a scratchpad, pinning, a scrolling layout and modifier drags.
 
-**Settings → Snapping** offers a searchable [Rectangle and Spectacle catalog](reference/Rectangle.md). Keep the active keymap, add compatible Rectangle keys or switch to manual placement. The first snap preserves the old window state. Dragging to screen edges is opt-in.
+**Snapping** offers a searchable [Rectangle and Spectacle catalog](reference/Rectangle.md). Keep the active keymap, add compatible Rectangle keys or switch to manual placement. The first snap preserves the old window state. Dragging to screen edges is opt-in.
 
 Use **Snapping → New** to create a placement or capture the current layout. The [Raycast comparison](reference/Raycast.md) lists the matching commands, the grid picker, saved layouts, privacy choices and remaining differences. See the [measured results](benchmarks/README.md) and [test protocol](../Benchmarks/README.md) for the paired Mac comparison and Blood performance data.
 
@@ -70,7 +70,7 @@ Some actions have no key until you record one in **Shortcuts**, including **Pin 
 
 Shortcuts work locally in the workspace preview. Global shortcuts are registered only during live tiling. If a key is already taken, the app flags it in Shortcuts. The Option-only preset can interfere with typing accented characters.
 
-macOS Secure Input keeps typing private, for example in a password field. While an app holds it, macOS types letters, digits and symbols into that app unless the shortcut includes Control or Command. Arrows, Return, Tab and function keys keep working. If one of your active shortcuts is affected, the menu bar menu and **Settings → Shortcuts** say so and show the app that macOS reports. That is usually the app in front, even if another one holds Secure Input.
+macOS Secure Input keeps typing private, for example in a password field. While an app holds it, macOS types letters, digits and symbols into that app unless the shortcut includes Control or Command. Arrows, Return, Tab and function keys keep working. If one of your active shortcuts is affected, the menu bar menu and **Shortcuts** say so and show the app that macOS reports. That is usually the app in front, even if another one holds Secure Input.
 
 ## Layout behavior
 
@@ -78,15 +78,15 @@ Drag a window's border to resize its tile, or its title bar onto another tile to
 
 Rektile preserves a tile's slot while it floats. If an app enforces a minimum size, Rektile redistributes space and can reduce gutters. When a layout cannot fit, the preview indicates a temporary Grid or Accordion fallback. The requested layout returns when it fits again. A window larger than the entire usable display can still exceed its bounds.
 
-**Settings → General → Largest width for a single window** centers a window that has a workspace to itself on a wide display. It is off by default and works with every tiling keymap. Floating windows do not count, zoom still fills the display and an app's own minimum width wins. A display narrower than the limit is not affected.
+**General → Largest width of a single window** centers a window that has a workspace to itself on a wide display. It is off by default and works with every tiling keymap. Floating windows do not count, zoom still fills the display and an app's own minimum width wins. A display narrower than the limit is not affected.
 
-**Settings → General → Open new windows floating** lets a new window keep its own size above the tiles. It is off by default. **Float** tiles the window. [App rules](#configuration) and imported AeroSpace rules that tile or float an app come first. Windows that were already open when tiling began or resumed, or that Rektile recognizes from its last session, are not affected. Neither are windows that come into view with another macOS Space. In keymaps that leave windows where they are, every window floats anyway.
+**General → Open new windows floating** lets a new window keep its own size above the tiles. It is off by default. **Float** tiles the window. [App rules](#configuration) and imported AeroSpace rules that tile or float an app come first. Windows that were already open when tiling began or resumed, or that Rektile recognizes from its last session, are not affected. Neither are windows that come into view with another macOS Space. In keymaps that leave windows where they are, every window floats anyway.
 
-**Settings → General → Focus the window under the pointer** selects a window once the pointer has moved onto it and rested for a moment. It is off by default and works with every tiling keymap. Nothing changes while a menu, dialog or another app's window covers the tile. An AeroSpace file with `focus-follows-mouse.enabled = true` turns it on by itself.
+**General → Focus the window under the pointer** selects a window once the pointer has moved onto it and rested for a moment. It is off by default and works with every tiling keymap. Nothing changes while a menu, dialog or another app's window covers the tile. An AeroSpace file with `focus-follows-mouse.enabled = true` turns it on by itself.
 
-**Settings → General → Swipe between workspaces** steps through workspaces with three or four fingers on the trackpad. It is off by default. A swipe goes to the next or previous workspace that has windows, on the display under the pointer, and stops at the last one. It follows the natural scrolling setting of macOS: with natural scrolling, swipe left for the next workspace. One swipe is one step, however long it is. Lift all fingers before the next one. Short or mostly vertical movements, a pinch and a pressed mouse button do nothing. If macOS uses the same number of fingers to swipe between full-screen apps, both respond. Change one of them, in Rektile or in **System Settings → Trackpad → More Gestures**. On macOS 27.3, swipes do not work with **Choose Apps**.
+**General → Swipe between workspaces** steps through workspaces with three or four fingers on the trackpad. It is off by default. A swipe goes to the next or previous workspace that has windows, on the display under the pointer, and stops at the last one. It follows the natural scrolling setting of macOS: with natural scrolling, swipe left for the next workspace. One swipe is one step, however long it is. Lift all fingers before the next one. Short or mostly vertical movements, a pinch and a pressed mouse button do nothing. If macOS uses the same number of fingers to swipe between full-screen apps, both respond. Change one of them, in Rektile or in **System Settings → Trackpad → More Gestures**. On macOS 27.3, swipes do not work with **Choose Apps**.
 
-**Settings → General → Show the workspace name when it changes** names the new workspace and shows the icons of its apps for about a second, low on the display that changed. It is off by default. It appears after the windows are in place, takes no clicks and never the keyboard. Nothing is shown if every display keeps its workspace, for example when you only move to another display. With **Reduce motion** in macOS it disappears without fading.
+**General → Show the workspace name when it changes** names the new workspace and shows the icons of its apps for about a second, low on the display that changed. It is off by default. It appears after the windows are in place, takes no clicks and never the keyboard. Nothing is shown if every display keeps its workspace, for example when you only move to another display. With **Reduce motion** in macOS it disappears without fading.
 
 These workspaces are separate from macOS Spaces. Each connected display shows a distinct workspace. Switching to one already visible focuses its display. Keep one native Space per display for predictable results. Native fullscreen, hidden apps and manually minimized windows are left alone, and return to their tile afterwards. A window with native tabs is one tile. Dialogs and windows of a fixed size float on their workspace. Some third-party apps expose incomplete or nonstandard Accessibility behavior.
 
@@ -115,7 +115,7 @@ rt="$HOME/Applications/Rektile.app/Contents/Helpers/rektile"
 
 ## Configuration
 
-Rektile saves settings to `~/.config/rektile/config.json`. **Settings → General → Show in Finder** creates it if needed. After editing, run the following commands.
+Rektile saves settings to `~/.config/rektile/config.json`. **General → Show in Finder** creates it if needed. After editing, run the following commands.
 
 ```sh
 dist/rektile check-config "$HOME/.config/rektile/config.json"
