@@ -78,6 +78,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
             item("Grid overlay…", "grid-overlay", symbol: "square.grid.3x3", in: menu)
         }
         item("Show Rektile", "show", symbol: "macwindow", in: menu)
+        if !manager.blockedApps.isEmpty {
+            item("Some apps can’t be arranged…", "access", symbol: "lock", in: menu)
+        }
         if manager.isLive {
             item("Pause and restore windows", "pause", symbol: "pause", in: menu)
         } else if manager.persistent {
@@ -160,6 +163,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         switch action {
         case "settings", "shortcuts":
             manager.openSettings(action == "settings" ? .general : .shortcuts)
+            manager.onShow?()
+        case "access":
+            manager.section = .workspace
             manager.onShow?()
         case "start":
             if !manager.hasCompetitor && manager.permissionGranted {

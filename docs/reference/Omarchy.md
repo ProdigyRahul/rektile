@@ -26,7 +26,7 @@ Select **Shortcuts → Keymap → Omarchy for Mac**. The mappings adapt the [Oma
 | ⌃⌘ + right drag | Resize a floating window from the nearest edges or change the selected split |
 | ⌃⌘ + scroll | Cycle workspaces |
 
-The overlay previews each modifier drag. Release to commit a single undoable edit. A change to the layout invalidates an in-progress gesture. Turn mouse controls off in **Shortcuts**. The handler only receives mouse events while the profile is active in live mode. It never receives keyboard events.
+The overlay previews each modifier drag. Release to commit a single undoable edit. A change to the layout invalidates an in-progress gesture. Turn mouse controls off in **Shortcuts**. On macOS 27.3 and later they need **Override System Protections**. With **Choose Apps**, macOS does not pass these mouse events to Rektile, and the keyboard shortcuts keep working. The handler only receives mouse events while the profile is active in live mode. It never receives keyboard events.
 
 Scrolling uses a viewport of one to four whole columns. Width controls change the number visible. Other columns and inactive group members use the same parking and recovery mechanism as hidden workspaces. This keeps neighboring displays clear. The selected group’s app icons above the preview switch tabs.
 

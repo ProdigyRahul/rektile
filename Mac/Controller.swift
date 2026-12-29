@@ -50,7 +50,12 @@ final class Controller {
         }
     }
 
-    var permissionGranted: Bool { Accessibility.trusted }
+    var access = WindowAccess()
+    /// What macOS allowed at the last check, and the running apps it refuses.
+    var accessScope = AccessScope.allApps
+    var blockedApps: [ApplicationInfo] = []
+    @ObservationIgnored var accessChecked: ContinuousClock.Instant?
+    var permissionGranted: Bool { access.trusted() }
     var configURL: URL { store.url }
 
     @ObservationIgnored let desktop: DesktopSource
@@ -407,6 +412,7 @@ final class Controller {
         previousPID = nil
         returnedFocus = 0
         events.start()
+        refreshAccess()
         trackPointer()
         registerShortcuts()
         scheduleScan(.structure, immediately: true)
@@ -463,6 +469,8 @@ final class Controller {
         checkedRefusal = false
         unlistedPID = nil
         knownApps = []
+        blockedApps = []
+        accessChecked = nil
         catalogTask?.cancel()
         catalogTask = nil
         installedApps = []

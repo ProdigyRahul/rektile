@@ -107,7 +107,7 @@ make run
 ## First steps
 
 1. Pause any other tiling window manager.
-2. Choose **Start tiling** and allow Rektile in **System Settings → Privacy & Security → Accessibility**.
+2. Choose **Start tiling** and allow Rektile in **System Settings → Privacy & Security**. The setting is called **Accessibility** up to macOS 26, **Device Control and Data Access** in 27.0 to 27.2 and **System & App Protection Override** since 27.3. The guide has the [steps for each version](docs/Guide.md#window-access).
 3. Close the window. Rektile keeps running in the menu bar.
 
 | Keys | Action |

@@ -7,7 +7,7 @@ struct Inspector: View {
     private var model: Engine { controller.engine }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 8 : 16) {
+        VStack(alignment: .leading, spacing: compact ? 6 : 16) {
             HStack {
                 Text("Spacing").sectionTitle()
                 Spacer()

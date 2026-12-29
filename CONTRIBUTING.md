@@ -70,7 +70,7 @@ Always build and test Swift through these targets. They recompile Swift when the
 
 ## Signing local builds
 
-Builds are ad hoc signed by default, and macOS can ask for Accessibility access again after each rebuild. If you have an Apple Development certificate, set it once and use `make install`:
+Builds are ad hoc signed by default, and macOS can ask you to allow Rektile again after each rebuild. If you have an Apple Development certificate, set it once and use `make install`:
 
 ```sh
 git config --local rektile.installIdentity "Apple Development"

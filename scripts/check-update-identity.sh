@@ -24,4 +24,9 @@ if ! codesign -dv "$previous" 2>&1 | grep -q '^Signature=adhoc$' &&
     exit 1
 fi
 echo 'Rektile’s code signature changed. macOS may still list a previous approval.' >&2
-echo 'In Privacy & Security → Accessibility, remove the previous Rektile entry and add the installed copy.' >&2
+case $(sw_vers -productVersion) in
+    27 | 27.[0-2] | 27.[0-2].*) pane='Device Control and Data Access' ;;
+    1?.* | 2[0-6] | 2[0-6].*) pane='Accessibility' ;;
+    *) pane='System & App Protection Override' ;;
+esac
+echo "In Privacy & Security → $pane, remove the previous Rektile entry and add the installed copy." >&2

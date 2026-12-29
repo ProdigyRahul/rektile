@@ -20,6 +20,7 @@
 - Focus the window under the pointer, now a setting for every tiling keymap. It waits until the pointer rests and no longer raises a tile through a dialog, menu or other window that covers it.
 - Say in the menu and in Shortcuts when macOS Secure Input pauses some of your shortcuts, with the app that macOS reports.
 - Record shortcuts for pinning and the scratchpad in the Rektile keymap, or find them in Quick Actions. They have no key by default.
+- Name the right permission on every macOS version. On macOS 27.3, show the steps for System & App Protection Override, and say which apps Rektile can't arrange if you allow only some.
 - Build with Blood 0.0.26. That release refuses to open a project that asks for an older compiler, so `make setup` failed on a Mac with the current Blood.
 - Release the project under the MIT license, with a shorter README, a user guide, and contributing and security guidelines.
 - Compare features and performance with the current AeroSpace 0.23.0-Beta and Rectangle 2.0.7.

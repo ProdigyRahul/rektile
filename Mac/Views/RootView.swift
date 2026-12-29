@@ -51,21 +51,20 @@ private struct WorkspaceView: View {
     @FocusState private var focused: Bool
 
     private var model: Engine { controller.engine }
-    private var compact: Bool { controller.mode == .waiting || controller.settingsIssue != nil }
+    private var compact: Bool {
+        controller.mode == .waiting || controller.settingsIssue != nil || !controller.blockedApps.isEmpty
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
             if controller.mode == .waiting {
-                HStack(spacing: 8) {
-                    Image(systemName: "lock.open")
-                    Text("Allow Rektile in Privacy & Security → Accessibility.")
-                    Spacer()
+                let pane = controller.access.pane
+                AccessNotice(symbol: "lock.open", title: "Allow Rektile in \(pane.path).", detail: pane.steps) {
                     Button("Open Settings") { Accessibility.openSettings() }
                     Button("Cancel") { controller.cancelWaiting() }
                 }
-                .padding(.top, 14)
-            }
-            if controller.mode != .waiting, let issue = controller.settingsIssue {
+                .help(pane.alternative ?? "")
+            } else if let issue = controller.settingsIssue {
                 HStack {
                     Text(issue).lineLimit(2).foregroundStyle(Ink.accent)
                     Spacer()
@@ -73,6 +72,15 @@ private struct WorkspaceView: View {
                     Button("Reload") { controller.perform("reload") }
                 }
                 .padding(.top, 14)
+            } else if !controller.blockedApps.isEmpty {
+                let apps = controller.blockedApps
+                AccessNotice(
+                    symbol: "lock", title: "Rektile can’t arrange \(apps.summary).",
+                    detail: controller.access.pane.remedy(for: apps)
+                ) {
+                    Button("Open Settings") { Accessibility.openSettings() }
+                }
+                .help(Set(apps.map(\.name)).sorted().joined(separator: ", "))
             }
             HStack(alignment: .top, spacing: 26) {
                 VStack(spacing: 12) {
@@ -128,7 +136,7 @@ private struct WorkspaceView: View {
                     .help("Cycle to the next layout")
                 }
             }
-            .padding(.top, compact ? 14 : 25).padding(.bottom, 11)
+            .padding(.top, compact ? 12 : 25).padding(.bottom, compact ? 9 : 11)
             if model.policy.dwindle || model.policy.manual {
                 WindowTools(controller: controller)
             } else {

@@ -57,4 +57,4 @@ Press **⌥⇧Semicolon**, then one key. Each command returns to Main.
 | Escape / Return | Leave service mode. |
 | Backspace | **Close the other windows on this workspace.** This can affect unsaved work. |
 
-If shortcuts only work in the preview, run `rektile status`. Global controls require `mode` to be `live` and `accessibility` to be true. In `waiting` mode, enable the installed Rektile in **System Settings → Privacy & Security → Accessibility**. The running app will start when it detects access. Use `rektile enable off` to cancel or pause.
+If shortcuts only work in the preview, run `rektile status`. Global controls require `mode` to be `live` and `accessibility` to be true. In `waiting` mode, allow the installed Rektile in **System Settings → Privacy & Security**. The [guide](../Guide.md#window-access) names the setting for each macOS version. If `blockedApps` is not 0, macOS keeps Rektile away from that many running apps. The running app will start when it detects access. Use `rektile enable off` to cancel or pause.

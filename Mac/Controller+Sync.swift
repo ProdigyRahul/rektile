@@ -57,7 +57,7 @@ extension Controller {
         guard isLive else { return }
         guard permissionGranted else {
             pause()
-            notify("Accessibility access was removed. Re-enable it to manage windows.")
+            notify("Tiling paused. Allow Rektile again in \(access.pane.path).")
             return
         }
         // Only read focus once the last requested placement has settled.
@@ -82,7 +82,7 @@ extension Controller {
         // Most focus events only echo a window that Rektile just raised.
         // Ask for that one window before reading every window again.
         if !refreshWindows, !full, !refreshApps, fullscreen.isEmpty, let frontmost,
-            !events.unobserved.contains(frontmost),
+            !events.unobserved.contains(frontmost), !blockedApps.contains(where: { $0.pid == frontmost }),
             activatedPID == nil || activatedPID == frontmost
         {
             let requested = revision
@@ -102,16 +102,17 @@ extension Controller {
         }
         let currentRevision = revision
         let apps = refreshApps ? desktop.applications() : knownApps
+        let blocked = blockedProcesses(in: apps, renew: refreshApps)
         if refreshApps || full {
             let ignored = Set(config.rules.filter { $0.behavior == .ignore }.map(\.bundleID))
-            events.watch(apps.filter { !ignored.contains($0.bundleID) })
+            events.watch(apps.filter { !ignored.contains($0.bundleID) && !blocked.contains($0.pid) })
         }
         if !expected.isEmpty {
             await server.expect(expected)
             expected = []
         }
         let result = await server.scan(
-            apps: apps, frontmost: frontmost,
+            apps: apps.map { blocked.contains($0.pid) ? $0.leftAlone : $0 }, frontmost: frontmost,
             rules: config.rules.filter { ($0.workspace ?? 0) <= engine.names.count }, displays: screens)
         guard isLive, !Task.isCancelled else { return }
         guard currentRevision == revision else {
@@ -497,6 +498,7 @@ extension Controller {
             data["mode"] = mode.rawValue
             if command == "status" {
                 data["accessibility"] = permissionGranted
+                data["blockedApps"] = blockedApps.count
                 data["conflicts"] = conflicts.count
                 data["workspaces"] = engine.names.count
                 data["profileWarnings"] = aero?.warnings.count ?? 0

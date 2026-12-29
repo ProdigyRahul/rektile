@@ -81,8 +81,25 @@
             try render("rules-filled")
             controller.selectWorkspace(1)
             controller.mode = .waiting
-            try render("access", width: 1024, height: 576)
-            controller.cancelWaiting()
+            for (pane, name) in [
+                (AccessPane.accessibility, "access"), (.deviceControl, "access-27"),
+                (.protectionOverride, "access-27.3"),
+            ] {
+                controller.access.pane = pane
+                try render(name, width: 1000, height: 576)
+            }
+            try render("access-27.3-dark", dark: true)
+            controller.mode = .live
+            controller.accessScope = .chosenApps
+            controller.blockedApps = ["Calendar", "Mail", "Notes", "Safari", "Music"].enumerated().map {
+                ApplicationInfo(
+                    pid: pid_t($0.offset), name: $0.element, bundleID: "example.\($0.element)", launched: 0,
+                    hidden: false)
+            }
+            try render("access-chosen-apps", width: 1000, height: 576)
+            try render("access-chosen-apps-dark", dark: true)
+            controller.mode = .preview
+            controller.blockedApps = []
             controller.selectWorkspace(6)
             try render("empty")
             controller.selectWorkspace(1)
@@ -94,6 +111,10 @@
             controller.resetPreview()
             try controller.selectProfile(.omarchy)
             try render("omarchy")
+            controller.openSettings(.shortcuts)
+            try render("omarchy-keys-chosen-apps", width: 1024, height: 576)
+            controller.accessScope = .allApps
+            controller.section = .workspace
             controller.perform("group join right")
             try render("group", dark: true, width: 1024, height: 576)
             controller.perform("scratchpad move")

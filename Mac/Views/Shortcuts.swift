@@ -86,7 +86,13 @@ struct ShortcutList: View {
                                 controller.notify(error.localizedDescription)
                             }
                         })
-                ).toggleStyle(.switch).controlSize(.small)
+                ).toggleStyle(.switch).controlSize(.small).onAppear { controller.refreshAccess() }
+                if controller.accessScope == .chosenApps {
+                    Label(
+                        "Mouse gestures need Override System Protections. They don’t work with Choose Apps.",
+                        systemImage: "exclamationmark.circle"
+                    ).foregroundStyle(Ink.muted)
+                }
             }
             if let message = controller.aero?.warnings.first {
                 Label(message, systemImage: "exclamationmark.circle").foregroundStyle(Ink.muted).lineLimit(1)

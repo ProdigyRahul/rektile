@@ -4,17 +4,46 @@ import AppKit
 enum Accessibility {
     static var trusted: Bool { AXIsProcessTrusted() }
 
-    @MainActor static func request() {
-        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        let _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+    /// The option that names an app, and its value for all of them. Both are
+    /// public since macOS 27.3. Reading them by name keeps older SDKs working
+    /// and finds nothing on earlier systems.
+    private static let target: (option: String, everyApp: String)? = {
+        func constant(_ name: String) -> String? {
+            let anyLibrary = UnsafeMutableRawPointer(bitPattern: -2)
+            guard let symbol = dlsym(anyLibrary, name) else { return nil }
+            return symbol.assumingMemoryBound(to: CFString.self).pointee as String
+        }
+        guard let option = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+            let everyApp = constant("kAXTrustedCheckTargetAllApplications")
+        else { return nil }
+        return (option, everyApp)
+    }()
+
+    /// Whether macOS allows requests to one app, or to every app without a
+    /// name. This asks macOS and not the app. Returns nil before macOS 27.3.
+    static func allows(_ bundleID: String? = nil) -> Bool? {
+        guard let target else { return nil }
+        return AXIsProcessTrustedWithOptions([target.option: bundleID ?? target.everyApp] as CFDictionary)
     }
 
-    @MainActor static func openSettings() {
-        if let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
-        {
-            NSWorkspace.shared.open(url)
-        }
+    /// Since macOS 27.3 this shows nothing. It only offers Rektile among the
+    /// recent requests when the user adds an app in System Settings.
+    @MainActor static func request() {
+        var options: [String: Any] = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        if let target { options[target.option] = target.everyApp }
+        let _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
+
+    /// The first link opens the right list under each of its names. If macOS
+    /// drops it, open Privacy & Security, or at least System Settings.
+    static let settingsLinks = [
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+        "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension",
+        "file:///System/Applications/System%20Settings.app",
+    ].compactMap(URL.init(string:))
+
+    @MainActor static func openSettings(with open: (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
+        _ = settingsLinks.first(where: open)
     }
 
     /// False behind the lock screen, for a user who is switched out and

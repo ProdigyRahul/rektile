@@ -107,10 +107,9 @@ private struct General: View {
                     ? "Used by keymaps that tile windows"
                     : imported ? "Turned on in your AeroSpace configuration" : "Waits until the pointer rests")
             HStack {
-                Label("Accessibility", systemImage: "accessibility")
+                Label(controller.access.pane.title, systemImage: "hand.raised")
                 Spacer()
-                Text(controller.permissionGranted ? "Allowed" : "Required for tiling").foregroundStyle(
-                    Ink.muted)
+                Text(controller.accessStatus).foregroundStyle(Ink.muted)
                 Button("Open Settings") { Accessibility.openSettings() }
             }
             Hairline()
@@ -127,7 +126,10 @@ private struct General: View {
             Spacer(minLength: 0)
             Text(BuildInfo.label).font(.system(size: 12)).foregroundStyle(Ink.muted)
         }
-        .onAppear { controller.refreshLoginStatus() }
+        .onAppear {
+            controller.refreshLoginStatus()
+            controller.refreshAccess()
+        }
         .disabled(controller.lockedPreview)
         .toggleStyle(.switch).controlSize(.small)
         .frame(maxWidth: .infinity, alignment: .leading)

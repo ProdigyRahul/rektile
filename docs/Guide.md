@@ -1,17 +1,36 @@
 # Using Rektile
 
-[Start](#start-tiling) · [Keymaps](#keymaps-and-placement) · [Shortcuts](#keyboard-controls) · [Layouts](#layout-behavior) · [Command line](#command-line) · [Configuration](#configuration) · [Privacy and recovery](#privacy-and-recovery)
+[Start](#start-tiling) · [Access](#window-access) · [Keymaps](#keymaps-and-placement) · [Shortcuts](#keyboard-controls) · [Layouts](#layout-behavior) · [Command line](#command-line) · [Configuration](#configuration) · [Privacy and recovery](#privacy-and-recovery)
 
 ## Start tiling
 
-Open **Rektile.app**. The first launch shows an interactive desktop with sample windows. Try a layout, drag a tile onto another tile or workspace, and press **Control–Option–P** to search for a window or command. You can do all of this without Accessibility access.
+Open **Rektile.app**. The first launch shows an interactive desktop with sample windows. Try a layout, drag a tile onto another tile or workspace, and press **Control–Option–P** to search for a window or command. You can do all of this before you give Rektile access to your windows.
 
 1. Pause any other automatic tiler, including AeroSpace. Two managers can compete for the same windows.
-2. Choose **Start tiling**. If macOS prompts, allow Rektile in **System Settings → Privacy & Security → Accessibility**. Rektile starts arranging eligible windows once access is available.
+2. Choose **Start tiling** and allow Rektile in **System Settings → Privacy & Security**. [Window access](#window-access) has the steps for your macOS version. Rektile starts arranging eligible windows once access is available.
 3. Close the window to keep working. The tiled menu bar icon shows your current workspace number. Choose **Show Rektile** to reopen the controls. Rektile runs as a menu bar app and stays out of the Dock and ⌘Tab. Switching apps with ⌘Tab can bring a window’s workspace forward. Hold ⌘ and drag the icon to reposition it on a crowded menu bar.
 4. **Pause tiling** restores original window positions and releases global shortcuts. Resume to reapply the session's workspaces. **Quit Rektile** restores managed windows and ends the session.
 
-To start from a terminal, run `rektile enable on`. If macOS still needs your decision, `rektile enable on --wait` waits silently in the current process. Check `rektile status` for `mode`, `accessibility` and `conflicts`. Cancel a pending start with `rektile enable off` or **Cancel**. A pending request ends when the app quits.
+To start from a terminal, run `rektile enable on`. If macOS still needs your decision, `rektile enable on --wait` waits silently in the current process. Check `rektile status` for `mode`, `accessibility`, `blockedApps` and `conflicts`. Cancel a pending start with `rektile enable off` or **Cancel**. A pending request ends when the app quits.
+
+## Window access
+
+macOS only lets an app move other apps' windows with your permission. The setting is in **System Settings → Privacy & Security**. Its name and steps depend on your version.
+
+| macOS | Setting | Steps |
+| --- | --- | --- |
+| 15 and 26 | **Accessibility** | macOS asks. Turn on Rektile in the list |
+| 27.0 to 27.2 | **Device Control and Data Access** | macOS asks. Turn on Rektile in the list |
+| 27.3 and later | **System & App Protection Override** | macOS does not ask. Click **+**, choose Rektile, then pick one of the two options below |
+
+Access from before an update to 27.3 stays in place. For a new permission, 27.3 offers two options:
+
+- **Override System Protections** lets Rektile arrange every app. macOS lists what an app could do with this access, such as reading messages and seeing what you type, and you confirm each item. Rektile does none of this. [Security](../SECURITY.md) says what it uses.
+- **Choose Apps** limits Rektile to the apps you add. Set each one to **At Any Time**. With **Ask First**, macOS would ask again whenever Rektile looks at the app, so Rektile leaves it alone, like an app you did not add. Omarchy mouse gestures do not work with this option.
+
+Rektile keeps tiling the apps it can reach and names the others above the workspace map. `blockedApps` in `rektile status` counts them. To add one, click ⓘ next to Rektile in the list. An app that should stay out can be set to **Ignore** in **App rules**. To switch to every app, remove Rektile from the list and add it again.
+
+macOS 27.3 also shows an indicator while Rektile controls other apps. That is expected.
 
 ## Keymaps and placement
 
@@ -107,4 +126,4 @@ The selected keymap, shortcut additions, custom placements and saved layouts liv
 
 Rektile works locally. The map uses app icons and geometry. It does not capture screenshots, record keystrokes, read window titles or upload desktop data. A private Unix-domain socket accepts bounded commands from the current account.
 
-Inactive workspaces park windows at the screen edge, with minimization as a fallback when an app prevents that move. Before parking, Rektile records process identity and frame information in `~/Library/Application Support/Rektile/recovery.json`. After an interrupted session, start tiling again to recover matching windows, then pause to restore them. Recovery depends on the same processes still running, Accessibility access and a matching parked frame. The layout of the session is kept next to it in `session.json`: app identifiers, process identities, frames and workspaces, never window titles. Delete the file while Rektile is not running to forget it.
+Inactive workspaces park windows at the screen edge, with minimization as a fallback when an app prevents that move. Before parking, Rektile records process identity and frame information in `~/Library/Application Support/Rektile/recovery.json`. After an interrupted session, start tiling again to recover matching windows, then pause to restore them. Recovery depends on the same processes still running, window access and a matching parked frame. The layout of the session is kept next to it in `session.json`: app identifiers, process identities, frames and workspaces, never window titles. Delete the file while Rektile is not running to forget it.
