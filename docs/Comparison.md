@@ -46,7 +46,7 @@ Compared on 29 December 2026: Rektile 0.7.0, [Spaceman 0.3.11](https://github.co
 | Shortcuts off in chosen apps | Yes | No | No | Yes, by ignoring the app |
 | Right ⌥ types while left ⌥ runs shortcuts | Yes, off by default | No | No | No |
 | Command line | Yes, with shell completion | Yes | Yes, with manual pages and shell completion | No, URL actions |
-| Reacts to window events | Event stream for your scripts | No | Runs your commands | No |
+| Reacts to window events | Event stream for your scripts | No | Event stream and runs your commands | No |
 | App rules | Yes, without window titles | Yes, including window titles | Yes, including window titles | Ignore an app |
 | Suggests a rule for what you keep doing | Yes | No | No | No |
 | Drag a border to resize, a title bar to rearrange | Yes | Yes | Yes | No |
