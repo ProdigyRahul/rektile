@@ -103,7 +103,7 @@ struct HabitTests {
 
     @Test func theQuestionNeverTakesTheKeyboardAndLeaves() async throws {
         let app = try Controller(persistent: false)
-        let question = RuleSuggestion()
+        let question = RuleSuggestion(alpha: 0)
         question.show(
             AppRule(bundleID: "com.apple.Notes", behavior: .float, workspace: nil), for: app,
             time: .milliseconds(60))

@@ -129,6 +129,7 @@ extension QuickPanelTests {
     @Test func menuItemsAreReleasedAfterClosingButNotWhileReopened() async throws {
         _ = NSApplication.shared
         let status = StatusMenu(manager: try Controller(persistent: false))
+        status.status.isVisible = false
         status.menuNeedsUpdate(status.menu)
         let count = status.menu.numberOfItems
         #expect(count > 5)
@@ -151,6 +152,7 @@ extension QuickPanelTests {
         let manager = try Controller(persistent: false, desktop: desktop)
         try manager.selectProfile(.aerospace)
         let status = StatusMenu(manager: manager)
+        status.status.isVisible = false
         // Only the state is read. No shortcut is registered here.
         manager.mode = .live
         defer { manager.mode = .preview }

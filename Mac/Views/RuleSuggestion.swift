@@ -43,6 +43,9 @@ final class RuleSuggestion {
 
     private(set) var panel: NSPanel?
     private var hiding: Task<Void, Never>?
+    private let alpha: CGFloat
+
+    init(alpha: CGFloat = 1) { self.alpha = alpha }
 
     func show(_ rule: AppRule, for owner: Controller, time: Duration = time) {
         stop()
@@ -57,6 +60,7 @@ final class RuleSuggestion {
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.title = "Suggested rule"
         panel.isReleasedWhenClosed = false
+        panel.alphaValue = alpha
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true

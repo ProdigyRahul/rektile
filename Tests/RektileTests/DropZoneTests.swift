@@ -67,7 +67,7 @@ struct DropZoneTests {
 
     @Test func shiftShowsTheZonesAndAReleaseUsesTheMarkedOne() throws {
         let app = try controller(zones: "thirds")
-        let edges = EdgeSnapping()
+        let edges = EdgeSnapping(alpha: 0)
         let zones = app.dropZones(on: 1)
         let point = CGPoint(x: zones[2].frame.midX, y: zones[2].frame.midY)
         edges.update(app, at: point, shift: false)
@@ -101,7 +101,7 @@ struct DropZoneTests {
     }
 
     @Test func movesNextToAChangeOfSizeBelongToADraggedBorder() {
-        let edges = EdgeSnapping()
+        let edges = EdgeSnapping(alpha: 0)
         let start = ContinuousClock.now
         edges.report(resized: false, at: start)
         #expect(!edges.isResizing)
@@ -122,7 +122,7 @@ struct DropZoneTests {
 
     @Test func zonesAreOffUntilChosenAndKeptInTheSettings() throws {
         let app = try controller(zones: nil)
-        let edges = EdgeSnapping()
+        let edges = EdgeSnapping(alpha: 0)
         edges.update(app, at: CGPoint(x: 400, y: 400), shift: true)
         #expect(edges.target == nil && !edges.overlay.isVisible && app.dropZones(on: 1).isEmpty)
         var snap = SnapPreferences()

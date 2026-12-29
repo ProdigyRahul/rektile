@@ -54,8 +54,11 @@ extension Controller {
 final class ZoneOverlay {
     private var panel: NSPanel?
     private var shown: (zones: [DropZone], marked: DropZone?)?
+    private let alpha: CGFloat
     var frames: [CGRect] { panel?.contentView?.layer?.sublayers?.map(\.frame) ?? [] }
     var isVisible: Bool { panel?.isVisible == true }
+
+    init(alpha: CGFloat = 1) { self.alpha = alpha }
 
     func hide() {
         guard shown != nil else { return }
@@ -100,6 +103,7 @@ final class ZoneOverlay {
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.title = "Drop zones"
         panel.isReleasedWhenClosed = false
+        panel.alphaValue = alpha
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false

@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor
 final class StatusMenu: NSObject, NSMenuDelegate {
-    private let status: NSStatusItem
+    let status: NSStatusItem
 
     /// AppKit's saved position wins. On a crowded notched display the
     /// default leftmost slot can land underneath the camera housing.

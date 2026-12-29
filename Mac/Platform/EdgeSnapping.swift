@@ -54,8 +54,8 @@ struct EdgeTarget: Equatable {
 
 @MainActor
 final class EdgeSnapping {
-    private let footprint = WindowFootprint()
-    let overlay = ZoneOverlay()
+    private let footprint: WindowFootprint
+    let overlay: ZoneOverlay
     private var task: Task<Void, Never>?
     private(set) var target: DropTarget?
     /// The zones on the display under the pointer.
@@ -63,6 +63,12 @@ final class EdgeSnapping {
     /// A window whose border is dragged is not looking for a place.
     private(set) var isResizing = false
     private var resizedAt = ContinuousClock.now
+
+    /// Tests draw nothing that can be seen.
+    init(alpha: CGFloat = 1) {
+        footprint = WindowFootprint(alpha: alpha)
+        overlay = ZoneOverlay(alpha: alpha)
+    }
 
     private func takesPart(_ controller: Controller) -> Bool {
         controller.isLive && (controller.input.snapEdges || controller.input.snapping.zones != nil)
@@ -157,6 +163,9 @@ final class EdgeSnapping {
 @MainActor
 final class WindowFootprint {
     private var panel: NSPanel?
+    private let alpha: CGFloat
+
+    init(alpha: CGFloat = 1) { self.alpha = alpha }
 
     func hide() { panel?.orderOut(nil) }
 
@@ -167,6 +176,7 @@ final class WindowFootprint {
                 contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                 backing: .buffered, defer: false)
             view.isReleasedWhenClosed = false
+            view.alphaValue = alpha
             view.isOpaque = false
             view.backgroundColor = .clear
             view.hasShadow = false

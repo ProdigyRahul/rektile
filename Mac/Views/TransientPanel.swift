@@ -5,7 +5,8 @@ import AppKit
 @MainActor
 class TransientPanel: NSPanel {
     var onDismiss: (() -> Void)?
-    override var canBecomeKey: Bool { true }
+    /// A panel that is drawn unseen must not take the keyboard from anyone.
+    override var canBecomeKey: Bool { alphaValue > 0 }
     override var canBecomeMain: Bool { false }
 
     init(title: String, size: CGSize) {
