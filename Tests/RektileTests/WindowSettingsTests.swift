@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 
 @testable import Rektile
@@ -23,7 +23,7 @@ struct WindowSettingsTests {
         #expect(config.gap == 7 && config.margin == 0 && config.smart && config.modifier == "alt")
         #expect(config.workspaces == Array(repeating: .init(name: "Code", layout: "grid", ratio: 60), count: 9))
         #expect(config.rules.map(\.behavior) == [.float] && config.bindings.map(\.keys) == ["off"])
-        #expect(config.soloWidth == 0)
+        #expect(config.soloWidth == 0 && !config.focusFollowsMouse)
         #expect(config == (try ResolvedSettings.parse(config.encoded()).config))
     }
 
@@ -48,5 +48,76 @@ struct WindowSettingsTests {
         #expect(app.engine.session.solo == 900)
         #expect(try Controller(store: store, support: store.directory).engine.session.solo == 900)
         #expect(throws: EngineError.invalidCommand) { try app.dispatch("solo-width 479", activate: false) }
+    }
+}
+
+@MainActor
+struct PointerFocusTests {
+    @Test func dockLayersAndClearWindowsAreNotInFront() {
+        func window(_ pid: Int, alpha: Double = 1, x: Int = 0) -> [String: Any] {
+            [
+                kCGWindowOwnerPID as String: pid, kCGWindowAlpha as String: alpha,
+                kCGWindowBounds as String: ["X": x, "Y": 0, "Width": 400, "Height": 300],
+            ]
+        }
+        let list = [window(9), window(5, alpha: 0), window(6, x: 500), window(7), window(8)]
+        let stack = OnScreenWindow.stack(at: CGPoint(x: 100, y: 100), in: list, dock: 9)
+        #expect(stack.map(\.pid) == [7, 8])
+    }
+
+    @Test func onlyAVisibleTileTakesFocus() throws {
+        var stack: [OnScreenWindow] = []
+        var lookups = 0
+        var desktop = DesktopSource()
+        desktop.windows = { _ in
+            lookups += 1
+            return stack
+        }
+        let app = try Controller(persistent: false, desktop: desktop)
+        let tile = try #require(app.engine.visibleTiles.first { $0.id != app.engine.selected })
+        let selected = try #require(app.engine.selectedTile?.frame.rect)
+        app.labels[tile.id] = WindowLabel(id: tile.id, name: "Notes", bundleID: "org.example.Notes", pid: 70)
+        let frame = tile.frame.rect
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        let own = OnScreenWindow(pid: 70, frame: frame.insetBy(dx: 6, dy: 9))
+        let dialog = frame.insetBy(dx: 90, dy: 90)
+
+        #expect(app.windowToFocus(at: CGPoint(x: selected.midX, y: selected.midY)) == nil && lookups == 0)
+        #expect(app.windowToFocus(at: point) == nil && lookups == 1)
+        stack = [own, .init(pid: 80, frame: frame)]
+        #expect(app.windowToFocus(at: point) == tile.id)
+        stack = [.init(pid: 80, frame: dialog), own]
+        #expect(app.windowToFocus(at: point) == nil, "Another app's menu or dialog covers the tile")
+        stack = [.init(pid: 70, frame: dialog), own]
+        #expect(app.windowToFocus(at: point) == nil, "A dialog of the same app covers the tile")
+    }
+
+    @Test func pointerMustMoveAndThenRest() {
+        var rest = PointerRest()
+        func settles(_ x: CGFloat, focus: UInt64 = 1) -> Bool {
+            rest.settles(at: .init(x: x, y: 0), focus: focus)
+        }
+        #expect([5, 5, 5, 5].map { settles($0) } == [false, false, false, false])
+        #expect([6, 7, 8, 8, 8, 8, 8].map { settles($0) } == [false, false, false, false, true, false, false])
+        #expect([9, 9].map { settles($0) } == [false, false])
+        #expect(!settles(9, focus: 2) && !settles(9, focus: 2), "A key press chose another window")
+        #expect(!settles(1) && !settles(1))
+        rest.interrupt()
+        #expect([1, 1, 1].map { settles($0) } == [false, false, false])
+    }
+
+    @Test func everyTilingKeymapCanFollowThePointer() throws {
+        let app = try Controller(persistent: false)
+        for keymap in [Keymap.rektile, .aerospace, .omarchy, .rectangle, .spectacle] {
+            try app.selectProfile(keymap)
+            app.setFocusFollowsMouse(false)
+            #expect(!app.focusFollowsMouse)
+            app.setFocusFollowsMouse(true)
+            #expect(app.focusFollowsMouse == !keymap.manual)
+        }
+        app.setFocusFollowsMouse(false)
+        let source = "focus-follows-mouse.enabled = true\n[mode.main.binding]\nalt-h = \"focus left\""
+        try app.useProfile(.init(keymap: .aerospace), imported: .parse(Data(source.utf8)))
+        #expect(app.focusFollowsMouse && !app.config.focusFollowsMouse)
     }
 }

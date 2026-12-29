@@ -167,6 +167,8 @@ struct DesktopSource {
     var activate: (pid_t) -> Void = { pid in
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
     }
+    /// The windows on screen at a point, front to back.
+    var windows: (CGPoint) -> [OnScreenWindow] = { OnScreenWindow.stack(at: $0) }
 }
 
 extension Array where Element == Display {

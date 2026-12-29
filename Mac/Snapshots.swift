@@ -57,10 +57,12 @@
             try render("aerospace-keys", dark: true, width: 1024, height: 576)
             try controller.selectProfile(.rektile)
             controller.openSettings(.general)
-            try render("general-light")
             try render("general", dark: true)
             controller.openSettings(.rules)
             try render("rules")
+            controller.openSettings(.general)
+            try render("general-compact", width: 1024, height: 576)
+            controller.openSettings(.rules)
             try controller.editSettings { config in
                 config.rules = [
                     AppRule(bundleID: "com.apple.Safari", behavior: .tile, workspace: 2),

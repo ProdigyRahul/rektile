@@ -65,7 +65,7 @@ private struct General: View {
     @AppStorage("autoResume") private var autoResume = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 18) {
             Text("Startup").sectionTitle()
             option(
                 "Open Rektile at login",
@@ -95,6 +95,17 @@ private struct General: View {
             .help(
                 controller.input.keymap.manual
                     ? "Used by keymaps that tile windows" : "Centers the window when the display is wider")
+            let imported = controller.aero?.focusMouse == true
+            option(
+                "Focus the window under the pointer",
+                Binding(
+                    get: { controller.focusFollowsMouse }, set: { controller.setFocusFollowsMouse($0) })
+            )
+            .disabled(imported || controller.input.keymap.manual)
+            .help(
+                controller.input.keymap.manual
+                    ? "Used by keymaps that tile windows"
+                    : imported ? "Turned on in your AeroSpace configuration" : "Waits until the pointer rests")
             HStack {
                 Label("Accessibility", systemImage: "accessibility")
                 Spacer()

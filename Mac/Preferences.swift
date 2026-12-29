@@ -58,6 +58,7 @@ struct Preferences: Encodable, Equatable, Sendable {
     var smart: Bool
     /// The widest a lone window may be, in points. Zero means no limit.
     var soloWidth: UInt16
+    var focusFollowsMouse: Bool
     var modifier: String
     var workspaces: [DeskSettings]
     var rules: [AppRule]
@@ -154,17 +155,19 @@ extension Preferences {
         var margin: Int64 = 0
         var smart = false
         var soloWidth: UInt16 = 0
+        var focusFollowsMouse = false
         var modifier = ""
         var workspaces: [DeskSettings] = []
         var rules: [AppRule] = []
         var bindings: [KeyOverride] = []
-        try input.object(9) { name, value in
+        try input.object(10) { name, value in
             switch name {
             case "version": version = try value.integer()
             case "gap": gap = try value.integer()
             case "margin": margin = try value.integer()
             case "smart": smart = try value.bool()
             case "soloWidth": soloWidth = try value.integer()
+            case "focusFollowsMouse": focusFollowsMouse = try value.bool()
             case "modifier": modifier = try value.string()
             case "workspaces": workspaces = try value.array { try DeskSettings(reading: &$0) }
             case "rules": rules = try value.array { try AppRule(reading: &$0) }
@@ -175,7 +178,8 @@ extension Preferences {
         }
         self.init(
             version: version, gap: gap, margin: margin, smart: smart, soloWidth: soloWidth,
-            modifier: modifier, workspaces: workspaces, rules: rules, bindings: bindings)
+            focusFollowsMouse: focusFollowsMouse, modifier: modifier, workspaces: workspaces, rules: rules,
+            bindings: bindings)
     }
 }
 

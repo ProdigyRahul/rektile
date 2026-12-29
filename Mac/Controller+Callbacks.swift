@@ -37,31 +37,25 @@ extension Controller {
     func trackPointer() {
         gestures.configure(self)
         updateLauncher()
-        guard isLive && aero?.focusMouse == true && desktop.controlsPointer else {
+        guard isLive && focusFollowsMouse && desktop.controlsPointer else {
             pointerTask?.cancel()
             pointerTask = nil
             return
         }
         guard pointerTask == nil else { return }
         pointerTask = Task { [weak self] in
-            var last: CGPoint?
+            var rest = PointerRest()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(65))
                 guard let self, !Task.isCancelled, self.isLive else { return }
                 guard NSEvent.pressedMouseButtons == 0, !NSApp.isActive,
-                    let point = CGEvent(source: nil)?.location, point != last
-                else { continue }
-                last = point
-                guard let display = self.engine.screens.first(where: { $0.area.rect.contains(point) }) else {
+                    let point = CGEvent(source: nil)?.location
+                else {
+                    rest.interrupt()
                     continue
                 }
-                let visible = self.engine.tiles.filter {
-                    $0.page == display.page && !$0.sleeping && !$0.state.concealed
-                        && $0.frame.rect.contains(point)
-                }
-                if visible.contains(where: { $0.id == self.engine.selected }) { continue }
-                if let top = visible.max(by: { $0.recency < $1.recency }) {
-                    self.perform("raise \(top.id)", activate: true)
+                if rest.settles(at: point, focus: self.focusRevision), let id = self.windowToFocus(at: point) {
+                    self.perform("raise \(id)", activate: true)
                 }
             }
         }

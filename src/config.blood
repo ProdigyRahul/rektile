@@ -28,6 +28,8 @@ pub struct Config {
     pub smart: bool = false
     @std.Json(rename: "soloWidth")
     pub solo_width: i64 = 0
+    @std.Json(rename: "focusFollowsMouse")
+    pub focus_mouse: bool = false
     pub modifier: str = "ctrl+alt"
     pub workspaces: Vec<WorkspaceConfig> = []
     pub rules: Vec<Rule> = []

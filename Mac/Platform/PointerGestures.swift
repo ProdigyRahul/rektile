@@ -12,10 +12,8 @@ struct PointerDrag {
 
     init?(model: Engine, point: CGPoint, resize: Bool, revision: UInt64) {
         guard Self.accepts(point) else { return nil }
-        let id = rt_pointer_window(
-            model.screens, model.screens.count, model.tiles, model.tiles.count,
-            model.selected, Int64(floor(point.x)), Int64(floor(point.y)))
-        guard blood_last_trap_code() == 0, id != 0 else { return nil }
+        let id = model.window(at: point)
+        guard id != 0 else { return nil }
         window = id
         start = point
         self.resize = resize

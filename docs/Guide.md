@@ -57,6 +57,8 @@ Rektile preserves a tile's slot while it floats. If an app enforces a minimum si
 
 **Settings → General → Largest width for a single window** centers a window that has a workspace to itself on a wide display. It is off by default and works with every tiling keymap. Floating windows do not count, zoom still fills the display and an app's own minimum width wins. A display narrower than the limit is not affected.
 
+**Settings → General → Focus the window under the pointer** selects a window once the pointer has moved onto it and rested for a moment. It is off by default and works with every tiling keymap. Nothing changes while a menu, dialog or another app's window covers the tile. An AeroSpace file with `focus-follows-mouse.enabled = true` turns it on by itself.
+
 These workspaces are separate from macOS Spaces. Each connected display shows a distinct workspace. Switching to one already visible focuses its display. Keep one native Space per display for predictable results. Native fullscreen, hidden apps and manually minimized windows are left alone, and return to their tile afterwards. A window with native tabs is one tile. Dialogs and windows of a fixed size float on their workspace. Some third-party apps expose incomplete or nonstandard Accessibility behavior.
 
 ## Command line
@@ -91,7 +93,7 @@ dist/rektile check-config "$HOME/.config/rektile/config.json"
 dist/rektile reload
 ```
 
-See [the example](../examples/config.json) for workspace names, app rules and shortcut overrides. The app validates the complete document before applying it. If the file changed since Rektile loaded it, automatic saving stops. Reload to adopt the file and discard pending in-app changes. Unknown fields, duplicate bindings, conflicting keys and out-of-range values fail validation. Gap and margin values range from 0 to 64 logical points. Main pane ratios range from 20 to 80 percent. `soloWidth`, the largest width for a single window, is 0 for no limit or 480 to 7680 points. `rektile solo-width 1600` and `rektile solo-width off` change it from a terminal.
+See [the example](../examples/config.json) for workspace names, app rules and shortcut overrides. The app validates the complete document before applying it. If the file changed since Rektile loaded it, automatic saving stops. Reload to adopt the file and discard pending in-app changes. Unknown fields, duplicate bindings, conflicting keys and out-of-range values fail validation. Gap and margin values range from 0 to 64 logical points. Main pane ratios range from 20 to 80 percent. `soloWidth`, the largest width for a single window, is 0 for no limit or 480 to 7680 points. `rektile solo-width 1600` and `rektile solo-width off` change it from a terminal. `focusFollowsMouse` is `true` or `false`.
 
 Native app rules match exact bundle identifiers. Imported AeroSpace rules can also use ordered predicates and regular expressions. New windows can tile, float or go to a workspace. Ignored apps are excluded. Putting a rule on an already open window does not retroactively route it. Names, preferred layouts, ratios, gaps, rules and shortcut changes survive a restart. So do window order and workspace assignments. Rektile matches open windows by process and frame, and windows of an app that was reopened by app and frame, for 90 seconds after it starts.
 
