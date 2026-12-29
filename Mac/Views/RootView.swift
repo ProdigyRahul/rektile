@@ -18,10 +18,12 @@ struct RootView: View {
         .background(Ink.surface).foregroundStyle(Ink.text)
         .font(.system(size: 13))
         .tint(Ink.accent)
-        .overlay(alignment: .bottomTrailing) {
+        // The middle of the title row is the one place without any control.
+        .overlay(alignment: .top) {
             if let message = controller.message {
+                let short = message.count < 60
                 HStack(spacing: 12) {
-                    Text(message).fixedSize(horizontal: false, vertical: true)
+                    Text(message).fixedSize(horizontal: short, vertical: true)
                     Button {
                         controller.message = nil
                     } label: {
@@ -30,10 +32,10 @@ struct RootView: View {
                     .buttonStyle(.plain).accessibilityLabel("Dismiss")
                 }
                 .foregroundStyle(.white).padding(.vertical, 10).padding(.leading, 15).padding(.trailing, 9)
-                .frame(maxWidth: 410)
-                .background(Color(white: 0.17), in: RoundedRectangle(cornerRadius: 12))
+                .frame(maxWidth: short ? nil : 372)
+                .background(Color(white: 0.2), in: RoundedRectangle(cornerRadius: 12))
                 .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
-                .padding(20)
+                .padding(.top, 7).padding(.leading, 216).padding(.trailing, 66)
             }
         }
         .ignoresSafeArea()
@@ -211,7 +213,9 @@ private struct WorkspaceView: View {
                     controller.changePreviewCount(-1)
                 }.disabled(model.selected == 0)
             }
-            Text("\(model.visibleTiles.count) \(model.visibleTiles.count == 1 ? "window" : "windows")")
+            // Those behind the tabs of a group count too.
+            let count = model.tiles.filter { $0.page == model.page && !$0.sleeping }.count
+            Text(count == 1 ? "1 window" : "\(count) windows")
                 .monospacedDigit().foregroundStyle(Ink.muted)
             if controller.isPreview {
                 SymbolButton(symbol: "plus", title: "Add preview window", size: 24) {

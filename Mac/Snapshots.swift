@@ -68,6 +68,11 @@
             grid.orderFront(nil)
             try render("grid-overlay", width: 960, height: 530, panel: grid)
             grid.close()
+            controller.notify("Couldn’t arrange Terminal.")
+            try render("message", width: 1000, height: 576)
+            controller.notify("Couldn’t restore Calendar, Mail, Messages, Notes, Preview, Safari and Terminal.")
+            try render("message-long", dark: true, width: 1000, height: 576)
+            controller.message = nil
             controller.perform("send 2")
             controller.selectWorkspace(2)
             try render("second-workspace", dark: true)

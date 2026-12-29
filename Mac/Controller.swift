@@ -394,7 +394,7 @@ final class Controller {
         } else {
             try engine.execute(action)
             if !changingValue && !action.hasPrefix("raise ") && !action.hasPrefix("focus ") {
-                history.record(old, title(of: action))
+                history.record(old, title(of: action, from: old))
             }
         }
         followMonitor(from: old.currentScreen?.id)
@@ -414,11 +414,9 @@ final class Controller {
     }
 
     /// What the history calls a command.
-    func title(of command: String) -> String {
+    private func title(of command: String, from old: Engine) -> String {
+        if engine.page == old.page, engine.arrangement != old.arrangement { return engine.arrangement.title }
         let plain = command.components(separatedBy: " --window-id").first ?? command
-        if let layout = Arrangement.allCases.first(where: { "layout " + $0.name == plain }) {
-            return layout.title
-        }
         if let known = (primaryShortcuts + snapLayer.items).first(where: { $0.command == plain }) {
             return known.title
         }

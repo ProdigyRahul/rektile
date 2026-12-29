@@ -136,11 +136,11 @@ final class TimelinePanel: TransientPanel {
     private var watching: Task<Void, Never>?
 
     init(
-        controller: Controller, modifiers: NSEvent.ModifierFlags,
+        controller: Controller, modifiers: NSEvent.ModifierFlags, width: CGFloat? = nil,
         pressed: @escaping () -> NSEvent.ModifierFlags = { NSEvent.modifierFlags }
     ) {
         let area = controller.currentScreen?.visibleFrame
-        model = TimelineModel(controller, width: area?.width ?? 1280)
+        model = TimelineModel(controller, width: width ?? area?.width ?? 1280)
         self.controller = controller
         // Shift goes forward, so letting go of it chooses nothing.
         let held = modifiers.subtracting(.shift)

@@ -17,6 +17,7 @@
 **Better**
 
 - Undo keeps working after a window opens, closes or is minimized. Windows that closed are left out, and new ones stay on their workspace.
+- Messages appear in the title row of the window and no longer cover the layouts.
 
 ## 0.6.0 · 29 December 2026
 
