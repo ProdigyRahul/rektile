@@ -61,7 +61,7 @@ struct ShortcutList: View {
                                         controller.notify(error.localizedDescription)
                                     }
                                 })
-                        ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+                        ).labelsHidden().toggleStyle(SmallSwitch())
                     }.onAppear { controller.refreshAccess() }
                 }
                 if controller.currentShortcuts.contains(where: { Chord($0.keys, modal: true)?.types == true }) {
@@ -76,7 +76,7 @@ struct ShortcutList: View {
                                             try controller.changeSnapping { $0.rightOptionTypes = enabled }
                                         } catch { controller.notify(error.localizedDescription) }
                                     })
-                            ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+                            ).labelsHidden().toggleStyle(SmallSwitch())
                         }
                         .help("Shortcuts with ⌥ then use the left key only")
                     }
@@ -95,7 +95,7 @@ struct ShortcutList: View {
                                             }
                                         } catch { controller.notify(error.localizedDescription) }
                                     })
-                            ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+                            ).labelsHidden().toggleStyle(SmallSwitch())
                         }
                     }
                 }

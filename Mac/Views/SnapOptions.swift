@@ -23,7 +23,7 @@ struct SnapOptionsView: View {
                     system
                 }
             }
-            .toggleStyle(.switch).controlSize(.small).tint(Ink.mark).monospacedDigit()
+            .toggleStyle(SmallSwitch()).monospacedDigit()
             if let problem { Text(problem).foregroundStyle(Ink.accent) }
             HStack {
                 Button("Reset shortcuts") { draft.bindings[controller.input.snapPreset] = [] }
@@ -123,8 +123,8 @@ struct SnapOptionsView: View {
                     selection: Binding(get: { draft.stageInset ?? 0 }, set: { draft.stageInset = $0 })
                 ) {
                     Text("None").tag(Int16(0))
-                    Text("72 pt on the left").tag(Int16(72))
-                    Text("72 pt on the right").tag(Int16(-72))
+                    Text("72 pt left").tag(Int16(72))
+                    Text("72 pt right").tag(Int16(-72))
                 }.popUp().fixedSize()
             }
             Divided {

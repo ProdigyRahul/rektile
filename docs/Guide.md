@@ -106,7 +106,7 @@ Rektile preserves a tile's slot while it floats. If an app enforces a minimum si
 
 **General → Keep floating windows above other tiles** brings floating and pinned windows back up when you go from one tile to another. It is off by default. The window you are using can still cover them, because macOS keeps it on top. A floating window of the app you are using stays where it is, since raising it would take the keyboard. An app that comes to the front by itself when its window is raised is left alone until Rektile restarts.
 
-**General → Outline the window you are using** draws a red line around the window with the keyboard, for a moment **After a switch** or **Always**. It is off by default and works with every keymap. The line fills three points of the gap around the window, so nothing covers the content. It hides while you drag a window and in full screen.
+**General → Outline the active window** draws a red line around the window with the keyboard, for a moment **After a switch** or **Always**. It is off by default and works with every keymap. The line fills three points of the gap around the window, so nothing covers the content. It hides while you drag a window and in full screen.
 
 **General → Focus the window under the pointer** selects a window once the pointer has moved onto it and rested for a moment. It is off by default and works with every tiling keymap. Nothing changes while a menu, dialog or another app's window covers the tile. An AeroSpace file with `focus-follows-mouse.enabled = true` turns it on by itself.
 

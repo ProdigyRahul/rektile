@@ -15,7 +15,7 @@ struct Inspector: View {
             .padding(.trailing, 1)
         }
         .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
-        .toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+        .toggleStyle(SmallSwitch())
     }
 
     private var spacing: some View {
@@ -136,7 +136,7 @@ struct Inspector: View {
     @ViewBuilder private func tabs(_ tile: Tile) -> some View {
         let others = model.visibleTiles.filter { $0.id != tile.id && !$0.floating }
         if !model.groupMembers.isEmpty {
-            row("Tabs") { Button("Take out") { controller.perform("group leave") } }
+            row("Tabs") { Button("Leave group") { controller.perform("group leave") } }
         } else if !others.isEmpty {
             row("Tabs") {
                 Menu("Group with") {
@@ -202,6 +202,7 @@ struct Inspector: View {
                     if editing { controller.beginChange() } else { controller.endChange() }
                 }
             )
+            .controlSize(.small).tint(Ink.mark)
             .accessibilityLabel(help).accessibilityValue("\(value)\(suffix)")
             Text("\(value)\(suffix)").monospacedDigit().foregroundStyle(Ink.muted)
                 .frame(width: 38, alignment: .trailing)

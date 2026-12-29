@@ -80,9 +80,9 @@ private struct General: View {
                                 : only(manual, "Waits until the pointer rests"))
                     }
                     Divided {
-                        SettingRow(title: "Outline the window you are using") {
+                        SettingRow(title: "Outline the active window") {
                             Picker(
-                                "Outline the window you are using",
+                                "Outline the active window",
                                 selection: Binding(
                                     get: { controller.input.outline },
                                     set: { mode in
@@ -162,7 +162,7 @@ private struct General: View {
             controller.refreshAccess()
         }
         .disabled(controller.lockedPreview)
-        .toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+        .toggleStyle(SmallSwitch())
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -283,7 +283,7 @@ private struct Rules: View {
                             controller.notify(error.localizedDescription)
                         }
                     })
-            ).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+            ).labelsHidden().toggleStyle(SmallSwitch())
         }
         .card()
         .disabled(manual || controller.lockedPreview)

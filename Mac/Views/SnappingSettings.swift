@@ -54,7 +54,7 @@ struct SnappingSettings: View {
                         .disabled(controller.engine.selected == 0)
                     Button("Options…") { editing = true }
                 }
-                .toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
+                .toggleStyle(SmallSwitch())
                 .padding(.horizontal, 14).frame(height: 48)
                 if !controller.snapLayer.skipped.isEmpty {
                     let skipped = controller.snapLayer.skipped

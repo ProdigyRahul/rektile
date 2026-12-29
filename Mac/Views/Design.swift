@@ -194,7 +194,7 @@ struct SettingRow<Control: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(title).fixedSize(horizontal: false, vertical: true)
                 if let note {
                     Text(note).font(.system(size: 12)).foregroundStyle(Ink.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -253,6 +253,14 @@ struct ToolBar<Content: View>: View {
                 RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Ink.surface)
                     .shadow(color: .black.opacity(0.07), radius: 4, y: 1.5)
             }
+    }
+}
+
+/// Only the switch is small. The size would otherwise pass on to the menus and
+/// buttons around it.
+struct SmallSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration).toggleStyle(.switch).controlSize(.small).tint(Ink.mark)
     }
 }
 

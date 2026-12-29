@@ -12,6 +12,8 @@
 
 - With Rektile's own shortcuts, focusing left, right, up or down goes on to the display that lies there, or to the next area of a split display, once there is no window left on this one.
 - The options for snapping are sorted into groups and look like the other settings.
+- Buttons and menus have the same size on every settings page, and long labels wrap instead of being cut off.
+- The history names grouping, moving and borrowing windows instead of calling them "Change".
 - The marked place for a dragged window has the color of the rest of the app.
 
 **Fixed**
