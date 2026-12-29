@@ -1,0 +1,236 @@
+case,windows,first,second,metric,blocks,valid,second_lower,ties,median_second_minus_first,min_delta,max_delta
+split,2,AeroSpace,Rectangle,p50_ms,5,5,0,0,1.079917,0.39148,1.551354
+split,2,AeroSpace,Rectangle,p95_ms,5,5,0,0,1.122865,0.585331,1.389994
+split,2,AeroSpace,Rectangle,cpu_ms,5,5,5,0,-3.130067,-3.21554,-3.08013
+split,2,AeroSpace,Rectangle,idle_footprint_mib,5,5,5,0,-3.101631,-3.273506,-3.039108
+split,2,AeroSpace,Rectangle,startup_ms,5,5,5,0,-23.281251,-26.969749,-13.255916
+split,2,AeroSpace,Spaceman,p50_ms,5,5,0,0,0.712104,0.251709,0.938459
+split,2,AeroSpace,Spaceman,p95_ms,5,5,0,0,0.878521,0.734252,1.489363
+split,2,AeroSpace,Spaceman,cpu_ms,5,5,0,0,2.774693,2.44156,2.926807
+split,2,AeroSpace,Spaceman,idle_footprint_mib,5,5,5,0,-2.226585,-2.382835,-2.15625
+split,2,AeroSpace,Spaceman,startup_ms,5,5,4,0,-12.968917,-27.105958,1.159542
+split,2,AeroSpace,Spaceman Blood,p50_ms,5,5,0,0,1.380042,1.084896,2.237
+split,2,AeroSpace,Spaceman Blood,p95_ms,5,5,0,0,1.462037,1.073005,2.526533
+split,2,AeroSpace,Spaceman Blood,cpu_ms,5,5,0,0,4.007135,3.914776,4.153926
+split,2,AeroSpace,Spaceman Blood,idle_footprint_mib,5,5,0,0,1.726746,1.632973,1.820518
+split,2,AeroSpace,Spaceman Blood,startup_ms,5,5,1,0,5.09775,-2.616874,12.171875
+split,2,AeroSpace,Rektile,p50_ms,5,5,5,0,-2.7145,-3.234916,-2.466958
+split,2,AeroSpace,Rektile,p95_ms,5,5,5,0,-2.263395,-2.974342,-1.89
+split,2,AeroSpace,Rektile,cpu_ms,5,5,5,0,-3.510601,-3.743051,-3.433793
+split,2,AeroSpace,Rektile,idle_footprint_mib,5,5,5,0,-4.656273,-4.843784,-4.570312
+split,2,AeroSpace,Rektile,startup_ms,5,5,4,0,-22.495375,-34.985583,47.419624
+split,2,Rectangle,Spaceman,p50_ms,5,5,4,0,-0.269,-0.612895,0.008729
+split,2,Rectangle,Spaceman,p95_ms,5,5,2,0,0.039742,-0.244343,0.148921
+split,2,Rectangle,Spaceman,cpu_ms,5,5,0,0,5.854823,5.567537,6.056874
+split,2,Rectangle,Spaceman,idle_footprint_mib,5,5,0,0,0.882858,0.875046,0.890671
+split,2,Rectangle,Spaceman,startup_ms,5,5,1,0,6.803208,-0.136209,14.415458
+split,2,Rectangle,Spaceman Blood,p50_ms,5,5,1,0,0.381521,-0.048229,1.058958
+split,2,Rectangle,Spaceman Blood,p95_ms,5,5,1,0,0.425394,-0.306681,1.340121
+split,2,Rectangle,Spaceman Blood,cpu_ms,5,5,0,0,7.130315,7.07508,7.301464
+split,2,Rectangle,Spaceman Blood,idle_footprint_mib,5,5,0,0,4.843956,4.828354,4.906479
+split,2,Rectangle,Spaceman Blood,startup_ms,5,5,0,0,25.427791,22.483458,31.512125
+split,2,Rectangle,Rektile,p50_ms,5,5,5,0,-3.645001,-4.265854,-3.532396
+split,2,Rectangle,Rektile,p95_ms,5,5,5,0,-3.307655,-3.653389,-3.012865
+split,2,Rectangle,Rektile,cpu_ms,5,5,5,0,-0.361492,-0.617075,-0.286256
+split,2,Rectangle,Rektile,idle_footprint_mib,5,5,5,0,-1.570278,-1.609329,-1.523392
+split,2,Rectangle,Rektile,startup_ms,5,5,4,0,-3.285542,-8.496625,70.700875
+split,2,Spaceman,Spaceman Blood,p50_ms,5,5,0,0,0.569124,0.372792,1.544854
+split,2,Spaceman,Spaceman Blood,p95_ms,5,5,1,0,0.669738,-0.406051,1.513384
+split,2,Spaceman,Spaceman Blood,cpu_ms,5,5,0,0,1.327276,1.095053,1.507543
+split,2,Spaceman,Spaceman Blood,idle_footprint_mib,5,5,0,0,3.961098,3.937683,4.015808
+split,2,Spaceman,Spaceman Blood,startup_ms,5,5,0,0,17.870917,11.012333,24.489084
+split,2,Spaceman,Rektile,p50_ms,5,5,5,0,-3.504959,-3.652959,-3.159104
+split,2,Spaceman,Rektile,p95_ms,5,5,5,0,-3.134392,-3.752759,-2.768521
+split,2,Spaceman,Rektile,cpu_ms,5,5,5,0,-6.211137,-6.437408,-6.093189
+split,2,Spaceman,Rektile,idle_footprint_mib,5,5,5,0,-2.460949,-2.484375,-2.414062
+split,2,Spaceman,Rektile,startup_ms,5,5,4,0,-9.526458,-22.912083,64.000999
+split,2,Spaceman Blood,Rektile,p50_ms,5,5,5,0,-4.217626,-4.703958,-3.913917
+split,2,Spaceman Blood,Rektile,p95_ms,5,5,5,0,-3.438259,-4.647776,-3.346708
+split,2,Spaceman Blood,Rektile,cpu_ms,5,5,5,0,-7.53246,-7.692155,-7.443579
+split,2,Spaceman Blood,Rektile,idle_footprint_mib,5,5,5,0,-6.437706,-6.476757,-6.351746
+split,2,Spaceman Blood,Rektile,startup_ms,5,5,4,0,-32.368709,-34.797667,41.659333
+split,6,AeroSpace,Rectangle,p50_ms,5,5,0,0,2.988729,2.458084,3.866625
+split,6,AeroSpace,Rectangle,p95_ms,5,5,0,0,3.166675,2.723428,3.760885
+split,6,AeroSpace,Rectangle,cpu_ms,5,5,5,0,-2.774881,-2.87137,-2.732796
+split,6,AeroSpace,Rectangle,idle_footprint_mib,5,5,5,0,-3.062569,-3.109467,-3.015671
+split,6,AeroSpace,Rectangle,startup_ms,5,5,5,0,-16.151417,-24.193708,-1.266667
+split,6,AeroSpace,Spaceman,p50_ms,5,5,1,0,1.100541,-1.083209,2.627604
+split,6,AeroSpace,Spaceman,p95_ms,5,5,1,0,1.244802,-0.326148,2.263798
+split,6,AeroSpace,Spaceman,cpu_ms,5,5,0,0,1.904021,1.567108,2.011791
+split,6,AeroSpace,Spaceman,idle_footprint_mib,5,5,5,0,-2.156273,-2.218796,-2.101562
+split,6,AeroSpace,Spaceman,startup_ms,5,5,4,0,-7.324333,-18.337291,1.137041
+split,6,AeroSpace,Spaceman Blood,p50_ms,5,5,2,0,0.449666,-1.284105,1.566354
+split,6,AeroSpace,Spaceman Blood,p95_ms,5,5,1,0,1.617431,-0.005159,2.064599
+split,6,AeroSpace,Spaceman Blood,cpu_ms,5,5,0,0,3.282851,2.347224,3.462442
+split,6,AeroSpace,Spaceman Blood,idle_footprint_mib,5,5,0,0,1.757973,1.734558,1.929848
+split,6,AeroSpace,Spaceman Blood,startup_ms,5,5,0,0,10.558,0.617542,32.647583
+split,6,AeroSpace,Rektile,p50_ms,5,5,5,0,-8.127001,-8.445479,-6.442833
+split,6,AeroSpace,Rektile,p95_ms,5,5,5,0,-5.81574,-6.351987,-5.068536
+split,6,AeroSpace,Rektile,cpu_ms,5,5,5,0,-3.751021,-3.920402,-3.711273
+split,6,AeroSpace,Rektile,idle_footprint_mib,5,5,5,0,-4.65625,-4.664108,-4.640648
+split,6,AeroSpace,Rektile,startup_ms,5,5,5,0,-24.929917,-32.312167,-18.617166
+split,6,Rectangle,Spaceman,p50_ms,5,5,5,0,-2.233354,-4.071938,-0.881792
+split,6,Rectangle,Spaceman,p95_ms,5,5,5,0,-2.131199,-3.685238,-0.902877
+split,6,Rectangle,Spaceman,cpu_ms,5,5,0,0,4.687796,4.341989,4.883161
+split,6,Rectangle,Spaceman,idle_footprint_mib,5,5,0,0,0.906296,0.882858,0.92971
+split,6,Rectangle,Spaceman,startup_ms,5,5,0,0,6.987041,2.403708,8.827084
+split,6,Rectangle,Spaceman Blood,p50_ms,5,5,5,0,-3.025167,-4.272834,-1.620458
+split,6,Rectangle,Spaceman Blood,p95_ms,5,5,5,0,-1.549244,-3.364248,-0.865004
+split,6,Rectangle,Spaceman Blood,cpu_ms,5,5,0,0,6.05193,5.216425,6.213266
+split,6,Rectangle,Spaceman Blood,idle_footprint_mib,5,5,0,0,4.867439,4.750229,4.992416
+split,6,Rectangle,Spaceman Blood,startup_ms,5,5,0,0,26.709417,23.197958,40.688333
+split,6,Rectangle,Rektile,p50_ms,5,5,5,0,-11.11573,-12.305895,-10.028042
+split,6,Rectangle,Rektile,p95_ms,5,5,5,0,-9.0272,-9.518662,-8.32013
+split,6,Rectangle,Rektile,cpu_ms,5,5,5,0,-1.018225,-1.151323,-0.877841
+split,6,Rectangle,Rektile,idle_footprint_mib,5,5,5,0,-1.578091,-1.648415,-1.554642
+split,6,Rectangle,Rektile,startup_ms,5,5,5,0,-13.362166,-17.350499,-2.349501
+split,6,Spaceman,Spaceman Blood,p50_ms,5,5,5,0,-0.738667,-1.06125,-0.200896
+split,6,Spaceman,Spaceman Blood,p95_ms,5,5,2,0,0.320989,-0.646367,1.234006
+split,6,Spaceman,Spaceman Blood,cpu_ms,5,5,0,0,1.364134,0.443203,1.871277
+split,6,Spaceman,Spaceman Blood,idle_footprint_mib,5,5,0,0,3.976768,3.867371,4.086121
+split,6,Spaceman,Spaceman Blood,startup_ms,5,5,0,0,18.954833,17.074916,33.701292
+split,6,Spaceman,Rektile,p50_ms,5,5,5,0,-9.115396,-9.54602,-7.043792
+split,6,Spaceman,Rektile,p95_ms,5,5,5,0,-6.444789,-8.615785,-5.489592
+split,6,Spaceman,Rektile,cpu_ms,5,5,5,0,-5.651063,-5.912259,-5.278381
+split,6,Spaceman,Rektile,idle_footprint_mib,5,5,5,0,-2.484386,-2.554688,-2.445312
+split,6,Spaceman,Rektile,startup_ms,5,5,5,0,-19.754207,-22.18925,-6.592626
+split,6,Spaceman Blood,Rektile,p50_ms,5,5,5,0,-8.323583,-8.895145,-6.842896
+split,6,Spaceman Blood,Rektile,p95_ms,5,5,5,0,-7.422937,-8.162195,-5.810581
+split,6,Spaceman Blood,Rektile,cpu_ms,5,5,5,0,-7.149658,-7.213463,-6.094266
+split,6,Spaceman Blood,Rektile,idle_footprint_mib,5,5,5,0,-6.422081,-6.570518,-6.382996
+split,6,Spaceman Blood,Rektile,startup_ms,5,5,5,0,-40.071583,-55.628625,-25.547459
+split,12,AeroSpace,Rectangle,p50_ms,5,5,0,0,7.507728,6.759625,9.009688
+split,12,AeroSpace,Rectangle,p95_ms,5,5,0,0,8.540387,4.852431,10.639735
+split,12,AeroSpace,Rectangle,cpu_ms,5,5,5,0,-2.000165,-2.204011,-1.744916
+split,12,AeroSpace,Rectangle,idle_footprint_mib,5,5,5,0,-3.039131,-3.187546,-2.968842
+split,12,AeroSpace,Rectangle,startup_ms,5,5,5,0,-15.578,-36.25575,-11.882876
+split,12,AeroSpace,Spaceman,p50_ms,5,5,0,0,1.868333,1.325312,4.045292
+split,12,AeroSpace,Spaceman,p95_ms,5,5,0,0,1.786769,1.344094,3.625131
+split,12,AeroSpace,Spaceman,cpu_ms,5,5,0,0,2.030094,1.715382,2.349108
+split,12,AeroSpace,Spaceman,idle_footprint_mib,5,5,5,0,-2.023438,-2.109421,-1.914085
+split,12,AeroSpace,Spaceman,startup_ms,5,5,5,0,-8.291375,-24.124875,-0.533667
+split,12,AeroSpace,Spaceman Blood,p50_ms,5,5,0,0,2.151438,1.79923,3.387208
+split,12,AeroSpace,Spaceman Blood,p95_ms,5,5,2,0,0.7397,-3.016435,2.80299
+split,12,AeroSpace,Spaceman Blood,cpu_ms,5,5,0,0,2.707995,2.507398,2.753006
+split,12,AeroSpace,Spaceman Blood,idle_footprint_mib,5,5,0,0,1.7892,1.757984,1.890785
+split,12,AeroSpace,Spaceman Blood,startup_ms,5,5,1,0,10.361875,-7.601374,19.348541
+split,12,AeroSpace,Rektile,p50_ms,5,5,5,0,-1.832792,-2.068709,-1.57927
+split,12,AeroSpace,Rektile,p95_ms,5,5,5,0,-4.59966,-5.114423,-3.758358
+split,12,AeroSpace,Rektile,cpu_ms,5,5,5,0,-3.351722,-3.583226,-3.264089
+split,12,AeroSpace,Rektile,idle_footprint_mib,5,5,5,0,-4.67971,-4.726585,-4.601562
+split,12,AeroSpace,Rektile,startup_ms,5,5,5,0,-29.230249,-41.50925,-22.848958
+split,12,Rectangle,Spaceman,p50_ms,5,5,5,0,-6.182416,-7.362001,-2.714333
+split,12,Rectangle,Spaceman,p95_ms,5,5,5,0,-6.873555,-8.910012,-1.2273
+split,12,Rectangle,Spaceman,cpu_ms,5,5,0,0,3.795614,3.571141,4.349273
+split,12,Rectangle,Spaceman,idle_footprint_mib,5,5,0,0,1.046921,0.859421,1.164108
+split,12,Rectangle,Spaceman,startup_ms,5,5,0,0,8.982376,3.517958,14.339541
+split,12,Rectangle,Spaceman Blood,p50_ms,5,5,5,0,-5.356291,-7.210458,-3.372416
+split,12,Rectangle,Spaceman Blood,p95_ms,5,5,5,0,-7.594208,-13.656171,-2.049441
+split,12,Rectangle,Spaceman Blood,cpu_ms,5,5,0,0,4.563754,4.384782,4.957017
+split,12,Rectangle,Spaceman Blood,idle_footprint_mib,5,5,0,0,4.906479,4.758041,4.961166
+split,12,Rectangle,Spaceman Blood,startup_ms,5,5,0,0,28.654376,24.215708,34.428792
+split,12,Rectangle,Rektile,p50_ms,5,5,5,0,-9.576437,-10.788313,-8.592417
+split,12,Rectangle,Rektile,p95_ms,5,5,5,0,-12.933568,-15.754158,-9.924735
+split,12,Rectangle,Rektile,cpu_ms,5,5,5,0,-1.495963,-1.591526,-1.060077
+split,12,Rectangle,Rektile,idle_footprint_mib,5,5,5,0,-1.570267,-1.749931,-1.53904
+split,12,Rectangle,Rektile,startup_ms,5,5,5,0,-10.983667,-19.935792,-5.2535
+split,12,Spaceman,Spaceman Blood,p50_ms,5,5,3,0,-0.069103,-0.658083,0.826125
+split,12,Spaceman,Spaceman Blood,p95_ms,5,5,4,0,-0.822141,-4.803204,1.34489
+split,12,Spaceman,Spaceman Blood,cpu_ms,5,5,0,0,0.710384,0.390378,0.992613
+split,12,Spaceman,Spaceman Blood,idle_footprint_mib,5,5,0,0,3.804871,3.750172,3.898621
+split,12,Spaceman,Spaceman Blood,startup_ms,5,5,0,0,16.523501,10.895542,30.910834
+split,12,Spaceman,Rektile,p50_ms,5,5,5,0,-3.596874,-5.878084,-3.394021
+split,12,Spaceman,Rektile,p95_ms,5,5,5,0,-6.09266,-8.697435,-5.102452
+split,12,Spaceman,Rektile,cpu_ms,5,5,5,0,-5.339165,-5.751621,-5.067104
+split,12,Spaceman,Rektile,idle_footprint_mib,5,5,5,0,-2.617188,-2.750023,-2.609352
+split,12,Spaceman,Rektile,startup_ms,5,5,5,0,-19.966043,-34.275333,-10.788916
+split,12,Spaceman Blood,Rektile,p50_ms,5,5,5,0,-4.220146,-5.220001,-3.527771
+split,12,Spaceman Blood,Rektile,p95_ms,5,5,5,0,-5.33936,-7.875294,-2.063306
+split,12,Spaceman Blood,Rektile,cpu_ms,5,5,5,0,-6.059717,-6.141998,-5.976308
+split,12,Spaceman Blood,Rektile,idle_footprint_mib,5,5,5,0,-6.500206,-6.554893,-6.359547
+split,12,Spaceman Blood,Rektile,startup_ms,5,5,5,0,-41.69975,-45.170875,-33.907876
+snap,1,Rectangle,Rektile,p50_ms,4,4,4,0,-2.853948,-3.408646,-2.754334
+snap,1,Rectangle,Rektile,p95_ms,4,4,4,0,-2.532356,-2.692057,-2.168358
+snap,1,Rectangle,Rektile,cpu_ms,4,4,4,0,-0.822489,-0.964428,-0.761041
+snap,1,Rectangle,Rektile,idle_footprint_mib,4,4,4,0,-1.60154,-1.624954,-1.515579
+snap,1,Rectangle,Rektile,startup_ms,4,4,4,0,-5.709,-8.58975,-0.066708
+workspace,2,AeroSpace,Spaceman,p50_ms,4,4,0,0,22.607625,22.270729,23.15977
+workspace,2,AeroSpace,Spaceman,p95_ms,4,4,0,0,33.184542,31.895136,34.137917
+workspace,2,AeroSpace,Spaceman,cpu_ms,4,4,0,0,5.822473,5.722116,6.344058
+workspace,2,AeroSpace,Spaceman,idle_footprint_mib,4,4,4,0,-2.203136,-2.25,-2.179688
+workspace,2,AeroSpace,Spaceman,startup_ms,4,4,4,0,-8.379771,-15.445501,-2.722251
+workspace,2,AeroSpace,Spaceman Blood,p50_ms,4,4,0,0,22.088447,21.447395,22.269396
+workspace,2,AeroSpace,Spaceman Blood,p95_ms,4,4,0,0,30.165469,28.671333,33.510781
+workspace,2,AeroSpace,Spaceman Blood,cpu_ms,4,4,0,0,4.796855,4.668232,4.877757
+workspace,2,AeroSpace,Spaceman Blood,idle_footprint_mib,4,4,0,0,1.734524,1.711098,1.804871
+workspace,2,AeroSpace,Spaceman Blood,startup_ms,4,4,0,0,15.47175,5.580416,20.165708
+workspace,2,AeroSpace,Rektile,p50_ms,4,4,4,0,-5.59275,-5.907521,-5.566249
+workspace,2,AeroSpace,Rektile,p95_ms,4,4,4,0,-3.37789,-5.79648,-2.913718
+workspace,2,AeroSpace,Rektile,cpu_ms,4,4,4,0,-6.790435,-6.822717,-6.733827
+workspace,2,AeroSpace,Rektile,idle_footprint_mib,4,4,4,0,-4.656239,-4.750034,-4.570312
+workspace,2,AeroSpace,Rektile,startup_ms,4,4,4,0,-23.842104,-30.080375,-20.616043
+workspace,2,Spaceman,Spaceman Blood,p50_ms,4,4,4,0,-0.772563,-1.205604,-0.001333
+workspace,2,Spaceman,Spaceman Blood,p95_ms,4,4,4,0,-2.623125,-4.015698,-0.627136
+workspace,2,Spaceman,Spaceman Blood,cpu_ms,4,4,4,0,-0.99007,-1.675826,-0.915456
+workspace,2,Spaceman,Spaceman Blood,idle_footprint_mib,4,4,0,0,3.953285,3.929848,3.984558
+workspace,2,Spaceman,Spaceman Blood,startup_ms,4,4,0,0,24.390459,14.335584,28.500417
+workspace,2,Spaceman,Rektile,p50_ms,4,4,4,0,-28.34451,-28.758166,-27.857833
+workspace,2,Spaceman,Rektile,p95_ms,4,4,4,0,-37.36975,-38.12624,-35.002375
+workspace,2,Spaceman,Rektile,cpu_ms,4,4,4,0,-12.634776,-13.077885,-12.501098
+workspace,2,Spaceman,Rektile,idle_footprint_mib,4,4,4,0,-2.441395,-2.523449,-2.390625
+workspace,2,Spaceman,Rektile,startup_ms,4,4,4,0,-16.073791,-17.893792,-13.411958
+workspace,2,Spaceman Blood,Rektile,p50_ms,4,4,4,0,-27.67077,-27.8565,-27.354916
+workspace,2,Spaceman Blood,Rektile,p95_ms,4,4,4,0,-34.887979,-36.424499,-31.778572
+workspace,2,Spaceman Blood,Rektile,cpu_ms,4,4,4,0,-11.58729,-11.700475,-11.40206
+workspace,2,Spaceman Blood,Rektile,idle_footprint_mib,4,4,4,0,-6.414223,-6.468922,-6.320473
+workspace,2,Spaceman Blood,Rektile,startup_ms,4,4,4,0,-38.786583,-45.267709,-32.229376
+apps,6,AeroSpace,Rectangle,p50_ms,5,5,0,0,16.686312,16.504605,17.522687
+apps,6,AeroSpace,Rectangle,p95_ms,5,5,0,0,19.239548,17.850985,21.297848
+apps,6,AeroSpace,Rectangle,cpu_ms,5,5,5,0,-7.280477,-7.702044,-7.100652
+apps,6,AeroSpace,Rectangle,idle_footprint_mib,5,5,5,0,-3.570404,-3.609467,-3.461006
+apps,6,AeroSpace,Rectangle,startup_ms,5,5,2,0,2.229625,-9.757625,11.955459
+apps,6,AeroSpace,Spaceman,p50_ms,5,5,0,0,0.488542,0.292021,0.710707
+apps,6,AeroSpace,Spaceman,p95_ms,5,5,1,0,0.379286,-0.050371,0.45966
+apps,6,AeroSpace,Spaceman,cpu_ms,5,5,1,0,0.366689,-0.058347,0.602753
+apps,6,AeroSpace,Spaceman,idle_footprint_mib,5,5,5,0,-2.515648,-2.562546,-2.406273
+apps,6,AeroSpace,Spaceman,startup_ms,5,5,5,0,-12.4235,-20.91825,-1.420209
+apps,6,AeroSpace,Spaceman Blood,p50_ms,5,5,0,0,0.438937,0.362333,0.524209
+apps,6,AeroSpace,Spaceman Blood,p95_ms,5,5,1,0,0.264044,-0.507075,0.999561
+apps,6,AeroSpace,Spaceman Blood,cpu_ms,5,5,0,0,1.677012,1.292215,1.860706
+apps,6,AeroSpace,Spaceman Blood,idle_footprint_mib,5,5,0,0,1.38295,1.328228,1.50016
+apps,6,AeroSpace,Spaceman Blood,startup_ms,5,5,0,0,28.686291,17.141583,35.224333
+apps,6,AeroSpace,Rektile,p50_ms,5,5,5,0,-2.316167,-2.756083,-1.841813
+apps,6,AeroSpace,Rektile,p95_ms,5,5,5,0,-1.988817,-2.216913,-1.171696
+apps,6,AeroSpace,Rektile,cpu_ms,5,5,5,0,-7.688919,-8.101747,-7.578918
+apps,6,AeroSpace,Rektile,idle_footprint_mib,5,5,5,0,-5.031296,-5.085983,-4.906273
+apps,6,AeroSpace,Rektile,startup_ms,5,5,5,0,-15.918001,-18.589249,-5.053125
+apps,6,Rectangle,Spaceman,p50_ms,5,5,5,0,-16.110167,-17.168062,-15.975604
+apps,6,Rectangle,Spaceman,p95_ms,5,5,5,0,-18.854211,-20.918562,-17.827672
+apps,6,Rectangle,Spaceman,cpu_ms,5,5,0,0,7.644077,7.639201,7.703405
+apps,6,Rectangle,Spaceman,idle_footprint_mib,5,5,0,0,1.046921,0.968796,1.109421
+apps,6,Rectangle,Spaceman,startup_ms,5,5,5,0,-13.217708,-23.147875,-2.665875
+apps,6,Rectangle,Spaceman Blood,p50_ms,5,5,5,0,-16.247375,-17.160354,-15.983875
+apps,6,Rectangle,Spaceman Blood,p95_ms,5,5,5,0,-18.533816,-21.082664,-18.281345
+apps,6,Rectangle,Spaceman Blood,cpu_ms,5,5,0,0,8.99426,8.777664,9.133217
+apps,6,Rectangle,Spaceman Blood,idle_footprint_mib,5,5,0,0,4.945541,4.914257,4.992416
+apps,6,Rectangle,Spaceman Blood,startup_ms,5,5,0,0,26.456666,23.268874,29.933667
+apps,6,Rectangle,Rektile,p50_ms,5,5,5,0,-19.12225,-19.606604,-18.621916
+apps,6,Rectangle,Rektile,p95_ms,5,5,5,0,-21.456461,-22.469544,-20.02865
+apps,6,Rectangle,Rektile,cpu_ms,5,5,5,0,-0.399702,-0.545497,-0.306406
+apps,6,Rectangle,Rektile,idle_footprint_mib,5,5,5,0,-1.445267,-1.531181,-1.421829
+apps,6,Rectangle,Rektile,startup_ms,5,5,5,0,-17.008584,-26.501792,-7.467125
+apps,6,Spaceman,Spaceman Blood,p50_ms,5,5,1,0,0.010853,-0.271771,0.136958
+apps,6,Spaceman,Spaceman Blood,p95_ms,5,5,2,0,0.314414,-0.530388,0.572866
+apps,6,Spaceman,Spaceman Blood,cpu_ms,5,5,0,0,1.350563,1.074259,1.494016
+apps,6,Spaceman,Spaceman Blood,idle_footprint_mib,5,5,0,0,3.914246,3.804836,4.015808
+apps,6,Spaceman,Spaceman Blood,startup_ms,5,5,0,0,37.696583,29.565083,49.604541
+apps,6,Spaceman,Rektile,p50_ms,5,5,5,0,-3.012083,-3.265959,-2.133833
+apps,6,Spaceman,Rektile,p95_ms,5,5,5,0,-2.200977,-2.60225,-1.550982
+apps,6,Spaceman,Rektile,cpu_ms,5,5,5,0,-8.043399,-8.228339,-7.945607
+apps,6,Spaceman,Rektile,idle_footprint_mib,5,5,5,0,-2.5,-2.554688,-2.46875
+apps,6,Spaceman,Rektile,startup_ms,5,5,3,0,-3.632916,-13.284084,4.443083
+apps,6,Spaceman Blood,Rektile,p50_ms,5,5,5,0,-2.755104,-3.276813,-2.270791
+apps,6,Spaceman Blood,Rektile,p95_ms,5,5,5,0,-2.25286,-3.175116,-1.38688
+apps,6,Spaceman Blood,Rektile,cpu_ms,5,5,5,0,-9.393962,-9.554149,-9.248751
+apps,6,Spaceman Blood,Rektile,idle_footprint_mib,5,5,5,0,-6.414246,-6.515785,-6.359524
+apps,6,Spaceman Blood,Rektile,startup_ms,5,5,5,0,-40.277458,-50.980667,-35.730832

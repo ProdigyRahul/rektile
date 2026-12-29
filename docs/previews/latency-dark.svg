@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 728" width="760" height="728" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 828" width="760" height="828" role="img" aria-labelledby="t d">
 <title id="t">Median time per action</title>
-<desc id="d">Tile 2 windows: Rektile 7.1 ms, Spaceman 10.5 ms, AeroSpace 9.6 ms, Rectangle 10.4 ms. Tile 6 windows: Rektile 13.4 ms, Spaceman 21.2 ms, AeroSpace 19.6 ms, Rectangle 24.8 ms. Tile 12 windows: Rektile 23.5 ms, Spaceman 26.5 ms, AeroSpace 25.5 ms, Rectangle 34.6 ms. Tile 6 windows of 6 apps: Rektile 6.7 ms, Spaceman 9.3 ms, AeroSpace 9.1 ms, Rectangle 26.8 ms. Snap one window: Rektile 1.9 ms, Rectangle 5.7 ms. Switch workspaces and move windows: Rektile 7.0 ms, Spaceman 39.4 ms, AeroSpace 12.2 ms.</desc>
+<desc id="d">Tile 2 windows: Rektile 6.2 ms, Spaceman 9.6 ms, Spaceman Blood 10.4 ms, AeroSpace 8.9 ms, Rectangle 9.9 ms. Tile 6 windows: Rektile 12.9 ms, Spaceman 21.6 ms, Spaceman Blood 20.7 ms, AeroSpace 20.7 ms, Rectangle 23.8 ms. Tile 12 windows: Rektile 20.8 ms, Spaceman 24.8 ms, Spaceman Blood 25.0 ms, AeroSpace 22.6 ms, Rectangle 30.7 ms. Tile 6 windows of 6 apps: Rektile 6.5 ms, Spaceman 9.5 ms, Spaceman Blood 9.5 ms, AeroSpace 9.0 ms, Rectangle 26.0 ms. Snap one window: Rektile 1.7 ms, Rectangle 4.7 ms. Switch workspaces and move windows: Rektile 6.3 ms, Spaceman 34.7 ms, Spaceman Blood 34.0 ms, AeroSpace 11.9 ms.</desc>
 <style>
 text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;fill:#efefef}
 .t{font-size:16px;font-weight:600}.h{font-weight:600}.s,.n{fill:#9c9c9c}.n{text-anchor:end}
@@ -9,78 +9,93 @@ text{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-
 <text x="0" y="16" class="t">Median time per action</text>
 <text x="0" y="36" class="s">Milliseconds until every window is in place. Shorter is better.</text>
 <text x="0" y="70" class="h">Tile 2 windows</text>
-<text x="82" y="93" class="n b">Rektile</text>
-<path d="M92 82h104.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-104.2z" fill="#f03a4c"/>
-<text x="208.2" y="93" class="v b">7.1 ms</text>
-<text x="82" y="113" class="n">Spaceman</text>
-<path d="M92 102h155.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-155.9z" fill="#6e6e6e"/>
-<text x="259.9" y="113" class="v">10.5 ms</text>
-<text x="82" y="133" class="n">AeroSpace</text>
-<path d="M92 122h141.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-141.6z" fill="#6e6e6e"/>
-<text x="245.6" y="133" class="v">9.6 ms</text>
-<text x="82" y="153" class="n">Rectangle</text>
-<path d="M92 142h154.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-154.5z" fill="#6e6e6e"/>
-<text x="258.5" y="153" class="v">10.4 ms</text>
-<path d="M91.5 79V159" stroke="#474747"/>
-<text x="0" y="194" class="h">Tile 6 windows</text>
-<text x="82" y="217" class="n b">Rektile</text>
-<path d="M92 206h199.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-199.1z" fill="#f03a4c"/>
-<text x="303.1" y="217" class="v b">13.4 ms</text>
-<text x="82" y="237" class="n">Spaceman</text>
-<path d="M92 226h317.8a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-317.8z" fill="#6e6e6e"/>
-<text x="421.8" y="237" class="v">21.2 ms</text>
-<text x="82" y="257" class="n">AeroSpace</text>
-<path d="M92 246h294.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-294.0z" fill="#6e6e6e"/>
-<text x="398.0" y="257" class="v">19.6 ms</text>
-<text x="82" y="277" class="n">Rectangle</text>
-<path d="M92 266h372.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-372.3z" fill="#6e6e6e"/>
-<text x="476.3" y="277" class="v">24.8 ms</text>
-<path d="M91.5 203V283" stroke="#474747"/>
-<text x="0" y="318" class="h">Tile 12 windows</text>
-<text x="82" y="341" class="n b">Rektile</text>
-<path d="M92 330h352.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-352.6z" fill="#f03a4c"/>
-<text x="456.6" y="341" class="v b">23.5 ms</text>
-<text x="82" y="361" class="n">Spaceman</text>
-<path d="M92 350h398.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-398.4z" fill="#6e6e6e"/>
-<text x="502.4" y="361" class="v">26.5 ms</text>
-<text x="82" y="381" class="n">AeroSpace</text>
-<path d="M92 370h383.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-383.2z" fill="#6e6e6e"/>
-<text x="487.2" y="381" class="v">25.5 ms</text>
-<text x="82" y="401" class="n">Rectangle</text>
-<path d="M92 390h520.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-520.6z" fill="#6e6e6e"/>
-<text x="624.6" y="401" class="v">34.6 ms</text>
-<path d="M91.5 327V407" stroke="#474747"/>
-<text x="0" y="442" class="h">Tile 6 windows of 6 apps</text>
-<text x="82" y="465" class="n b">Rektile</text>
-<path d="M92 454h97.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-97.7z" fill="#f03a4c"/>
-<text x="201.7" y="465" class="v b">6.7 ms</text>
-<text x="82" y="485" class="n">Spaceman</text>
-<path d="M92 474h136.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-136.7z" fill="#6e6e6e"/>
-<text x="240.7" y="485" class="v">9.3 ms</text>
-<text x="82" y="505" class="n">AeroSpace</text>
-<path d="M92 494h134.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-134.7z" fill="#6e6e6e"/>
-<text x="238.7" y="505" class="v">9.1 ms</text>
-<text x="82" y="525" class="n">Rectangle</text>
-<path d="M92 514h403.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-403.0z" fill="#6e6e6e"/>
-<text x="507.0" y="525" class="v">26.8 ms</text>
-<path d="M91.5 451V531" stroke="#474747"/>
-<text x="0" y="566" class="h">Snap one window</text>
-<text x="82" y="589" class="n b">Rektile</text>
-<path d="M92 578h24.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-24.3z" fill="#f03a4c"/>
-<text x="128.3" y="589" class="v b">1.9 ms</text>
-<text x="82" y="609" class="n">Rectangle</text>
-<path d="M92 598h82.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-82.3z" fill="#6e6e6e"/>
-<text x="186.3" y="609" class="v">5.7 ms</text>
-<path d="M91.5 575V615" stroke="#474747"/>
-<text x="0" y="650" class="h">Switch workspaces and move windows</text>
-<text x="82" y="673" class="n b">Rektile</text>
-<path d="M92 662h102.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-102.0z" fill="#f03a4c"/>
-<text x="206.0" y="673" class="v b">7.0 ms</text>
-<text x="82" y="693" class="n">Spaceman</text>
-<path d="M92 682h594.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-594.0z" fill="#6e6e6e"/>
-<text x="698.0" y="693" class="v">39.4 ms</text>
-<text x="82" y="713" class="n">AeroSpace</text>
-<path d="M92 702h181.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-181.2z" fill="#6e6e6e"/>
-<text x="285.2" y="713" class="v">12.2 ms</text>
-<path d="M91.5 659V719" stroke="#474747"/>
+<text x="108" y="93" class="n b">Rektile</text>
+<path d="M118 82h97.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-97.4z" fill="#f03a4c"/>
+<text x="227.4" y="93" class="v b">6.2 ms</text>
+<text x="108" y="113" class="n">Spaceman</text>
+<path d="M118 102h154.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-154.6z" fill="#6e6e6e"/>
+<text x="284.6" y="113" class="v">9.6 ms</text>
+<text x="108" y="133" class="n">Spaceman Blood</text>
+<path d="M118 122h167.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-167.0z" fill="#6e6e6e"/>
+<text x="297.0" y="133" class="v">10.4 ms</text>
+<text x="108" y="153" class="n">AeroSpace</text>
+<path d="M118 142h141.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-141.9z" fill="#6e6e6e"/>
+<text x="271.9" y="153" class="v">8.9 ms</text>
+<text x="108" y="173" class="n">Rectangle</text>
+<path d="M118 162h159.8a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-159.8z" fill="#6e6e6e"/>
+<text x="289.8" y="173" class="v">9.9 ms</text>
+<path d="M117.5 79V179" stroke="#474747"/>
+<text x="0" y="214" class="h">Tile 6 windows</text>
+<text x="108" y="237" class="n b">Rektile</text>
+<path d="M118 226h207.8a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-207.8z" fill="#f03a4c"/>
+<text x="337.8" y="237" class="v b">12.9 ms</text>
+<text x="108" y="257" class="n">Spaceman</text>
+<path d="M118 246h352.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-352.1z" fill="#6e6e6e"/>
+<text x="482.1" y="257" class="v">21.6 ms</text>
+<text x="108" y="277" class="n">Spaceman Blood</text>
+<path d="M118 266h337.7a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-337.7z" fill="#6e6e6e"/>
+<text x="467.7" y="277" class="v">20.7 ms</text>
+<text x="108" y="297" class="n">AeroSpace</text>
+<path d="M118 286h336.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-336.4z" fill="#6e6e6e"/>
+<text x="466.4" y="297" class="v">20.7 ms</text>
+<text x="108" y="317" class="n">Rectangle</text>
+<path d="M118 306h388.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-388.9z" fill="#6e6e6e"/>
+<text x="518.9" y="317" class="v">23.8 ms</text>
+<path d="M117.5 223V323" stroke="#474747"/>
+<text x="0" y="358" class="h">Tile 12 windows</text>
+<text x="108" y="381" class="n b">Rektile</text>
+<path d="M118 370h339.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-339.0z" fill="#f03a4c"/>
+<text x="469.0" y="381" class="v b">20.8 ms</text>
+<text x="108" y="401" class="n">Spaceman</text>
+<path d="M118 390h405.3a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-405.3z" fill="#6e6e6e"/>
+<text x="535.3" y="401" class="v">24.8 ms</text>
+<text x="108" y="421" class="n">Spaceman Blood</text>
+<path d="M118 410h407.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-407.6z" fill="#6e6e6e"/>
+<text x="537.6" y="421" class="v">25.0 ms</text>
+<text x="108" y="441" class="n">AeroSpace</text>
+<path d="M118 430h369.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-369.1z" fill="#6e6e6e"/>
+<text x="499.1" y="441" class="v">22.6 ms</text>
+<text x="108" y="461" class="n">Rectangle</text>
+<path d="M118 450h501.5a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-501.5z" fill="#6e6e6e"/>
+<text x="631.5" y="461" class="v">30.7 ms</text>
+<path d="M117.5 367V467" stroke="#474747"/>
+<text x="0" y="502" class="h">Tile 6 windows of 6 apps</text>
+<text x="108" y="525" class="n b">Rektile</text>
+<path d="M118 514h103.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-103.0z" fill="#f03a4c"/>
+<text x="233.0" y="525" class="v b">6.5 ms</text>
+<text x="108" y="545" class="n">Spaceman</text>
+<path d="M118 534h153.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-153.0z" fill="#6e6e6e"/>
+<text x="283.0" y="545" class="v">9.5 ms</text>
+<text x="108" y="565" class="n">Spaceman Blood</text>
+<path d="M118 554h152.9a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-152.9z" fill="#6e6e6e"/>
+<text x="282.9" y="565" class="v">9.5 ms</text>
+<text x="108" y="585" class="n">AeroSpace</text>
+<path d="M118 574h144.8a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-144.8z" fill="#6e6e6e"/>
+<text x="274.8" y="585" class="v">9.0 ms</text>
+<text x="108" y="605" class="n">Rectangle</text>
+<path d="M118 594h424.4a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-424.4z" fill="#6e6e6e"/>
+<text x="554.4" y="605" class="v">26.0 ms</text>
+<path d="M117.5 511V611" stroke="#474747"/>
+<text x="0" y="646" class="h">Snap one window</text>
+<text x="108" y="669" class="n b">Rektile</text>
+<path d="M118 658h24.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-24.0z" fill="#f03a4c"/>
+<text x="154.0" y="669" class="v b">1.7 ms</text>
+<text x="108" y="689" class="n">Rectangle</text>
+<path d="M118 678h73.1a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-73.1z" fill="#6e6e6e"/>
+<text x="203.1" y="689" class="v">4.7 ms</text>
+<path d="M117.5 655V695" stroke="#474747"/>
+<text x="0" y="730" class="h">Switch workspaces and move windows</text>
+<text x="108" y="753" class="n b">Rektile</text>
+<path d="M118 742h99.2a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-99.2z" fill="#f03a4c"/>
+<text x="229.2" y="753" class="v b">6.3 ms</text>
+<text x="108" y="773" class="n">Spaceman</text>
+<path d="M118 762h568.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-568.0z" fill="#6e6e6e"/>
+<text x="698.0" y="773" class="v">34.7 ms</text>
+<text x="108" y="793" class="n">Spaceman Blood</text>
+<path d="M118 782h556.0a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-556.0z" fill="#6e6e6e"/>
+<text x="686.0" y="793" class="v">34.0 ms</text>
+<text x="108" y="813" class="n">AeroSpace</text>
+<path d="M118 802h192.6a4 4 0 0 1 4 4v6a4 4 0 0 1 -4 4h-192.6z" fill="#6e6e6e"/>
+<text x="322.6" y="813" class="v">11.9 ms</text>
+<path d="M117.5 739V819" stroke="#474747"/>
 </svg>

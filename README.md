@@ -60,7 +60,7 @@ match style {
 
 - **It takes almost no time.** The engine works out a new layout for 12 windows in about 0.3 µs on an M4 Pro. The rest of each action is macOS and your apps moving the windows.
 - **One engine everywhere.** The live desktop, the preview and the `rektile` command share the same Blood code. Swift calls it through a generated C header, and its tests also run on Linux.
-- **Tested on every push.** The engine has 147 tests. Thirteen of them use random input and run with 1,024 seeds each.
+- **Tested on every push.** The engine has 148 tests. Thirteen of them use random input and run with 1,024 seeds each.
 
 Blood is still pre-alpha, so Rektile pins the compiler version. The [engineering notes](docs/Engineering.md) explain how the two languages fit together.
 
@@ -80,10 +80,10 @@ Blood is still pre-alpha, so Rektile pins the compiler version. The [engineering
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/previews/latency-dark.svg">
-  <img alt="Median time per action. Tiling 6 windows takes Rektile 13.4 ms, AeroSpace 19.6 ms, Spaceman 21.2 ms and Rectangle 24.8 ms. Rektile is also fastest in the other five tasks." src="docs/previews/latency-light.svg" width="760">
+  <img alt="Median time per action. Tiling 6 windows takes Rektile 12.9 ms, AeroSpace 20.7 ms, Spaceman 21.6 ms, its beta in Blood 20.7 ms and Rectangle 23.8 ms. Rektile is also fastest in the other five tasks." src="docs/previews/latency-light.svg" width="760">
 </picture>
 
-In the same test, Rektile also used the least CPU time and memory in every task: 20 to 22% less memory than Rectangle, 29 to 31% less than Spaceman and 43 to 45% less than AeroSpace. With 12 windows, AeroSpace is close behind. These are controlled builds on one M4 Pro, not complete apps. [See the method, limits and raw data](docs/benchmarks/0.6.0/README.md).
+In the same test, Rektile also used the least CPU time and memory in every task: 17 to 20% less memory than Rectangle, 27 to 29% less than Spaceman, 41 to 43% less than AeroSpace and about half as much as the coming version of Spaceman in Blood. With 12 windows, AeroSpace is close behind. These are controlled builds on one M4 Pro, not complete apps. [See the method, limits and raw data](docs/benchmarks/0.7.0/README.md).
 
 | | Rektile | Spaceman 0.3.11 | AeroSpace 0.23.0 | Rectangle 2.0.7 |
 | --- | --- | --- | --- | --- |
