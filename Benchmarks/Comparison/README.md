@@ -1,6 +1,6 @@
 # Mac window manager benchmark
 
-[Current results](../../docs/benchmarks/0.5.0/README.md) · [0.4.12 with AeroSpace 0.23.0](../../docs/benchmarks/aerospace-0.23/README.md) · [0.4.12 results](../../docs/benchmarks/0.4.12/README.md) · [0.4.11 results](../../docs/benchmarks/0.4.11/README.md) · [0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.23.0-Beta](https://github.com/nikitabobko/AeroSpace/tree/fa7f7c087344477ddf13810760977c7b93fccb6b) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9) · [Spaceman 0.3.11](https://github.com/anomalyco/spaceman/tree/505f93bcf6797d69080195eef094ccfe0df5bff8)
+[Current results](../../docs/benchmarks/0.6.0/README.md) · [0.5.0 results](../../docs/benchmarks/0.5.0/README.md) · [0.4.12 with AeroSpace 0.23.0](../../docs/benchmarks/aerospace-0.23/README.md) · [0.4.12 results](../../docs/benchmarks/0.4.12/README.md) · [0.4.11 results](../../docs/benchmarks/0.4.11/README.md) · [0.4.10 results](../../docs/benchmarks/0.4.10/README.md) · [0.4.9 results](../../docs/benchmarks/three-way/README.md) · [AeroSpace 0.23.0-Beta](https://github.com/nikitabobko/AeroSpace/tree/fa7f7c087344477ddf13810760977c7b93fccb6b) · [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/78d51e5aee7859a84c5bf58d1f3556162832eca9) · [Spaceman 0.3.11](https://github.com/anomalyco/spaceman/tree/505f93bcf6797d69080195eef094ccfe0df5bff8)
 
 ## What runs
 
@@ -65,7 +65,7 @@ The timer starts immediately before writing to the command pipe. AppKit move/res
 ## Check the committed data without opening any windows
 
 ```sh
-python3 -B Benchmarks/Comparison/report.py docs/benchmarks/0.5.0/raw --out .build/compare/offline
+python3 -B Benchmarks/Comparison/report.py docs/benchmarks/0.6.0/raw --out .build/compare/offline
 python3 -B -m unittest discover -s Benchmarks -p 'test_*.py'
 ```
 

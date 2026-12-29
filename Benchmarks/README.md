@@ -1,6 +1,6 @@
 # Comparing window placement on a Mac
 
-For Rektile, Spaceman, AeroSpace and Rectangle, see the [protocol](Comparison/README.md) and the [measurements](../docs/benchmarks/0.5.0/README.md). The separate Raycast experiment below includes URL routing and uses a different timer.
+For Rektile, Spaceman, AeroSpace and Rectangle, see the [protocol](Comparison/README.md) and the [measurements](../docs/benchmarks/0.6.0/README.md). The separate Raycast experiment below includes URL routing and uses a different timer.
 
 This benchmark measures a request to position the focused window. The same foreground window receives both products’ [temporary custom commands](https://manual.raycast.com/window-management). Rektile’s app, native bridge, release optimizations, Accessibility writer and control flow are unchanged. A compile-time test scope restricts discovery to one parent process, selects manual placement with zero gaps, and disables global keys and pointer handling. No other windows may be managed by this build. Its bundle ID and URL scheme differ from the installed app.
 

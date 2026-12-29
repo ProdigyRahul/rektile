@@ -5,7 +5,8 @@ import csv
 from pathlib import Path
 
 TASKS = [("split", "2", "Tile 2 windows"), ("split", "6", "Tile 6 windows"), ("split", "12", "Tile 12 windows"),
-         ("snap", "1", "Snap one window"), ("workspace", "2", "Switch workspaces and move windows")]
+         ("apps", "6", "Tile 6 windows of 6 apps"), ("snap", "1", "Snap one window"),
+         ("workspace", "2", "Switch workspaces and move windows")]
 ORDER = ("Rektile", "Spaceman", "AeroSpace", "Rectangle")
 THEMES = {
     "light": dict(ink="#191919", soft="#666666", rule="#c2c2c2", accent="#c8142c", rest="#b5b5b5"),

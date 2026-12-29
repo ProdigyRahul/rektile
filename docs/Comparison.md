@@ -1,6 +1,6 @@
 # Rektile, Spaceman, AeroSpace and Rectangle
 
-Compared on 29 December 2026: Rektile 0.5.0, [Spaceman 0.3.11](https://github.com/anomalyco/spaceman/tree/v0.3.11), [AeroSpace 0.23.0-Beta](https://github.com/nikitabobko/AeroSpace/tree/v0.23.0-Beta) and the free [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/v2.0.7). All four are open source. If something here is wrong or out of date, please open an issue.
+Compared on 29 December 2026: Rektile 0.6.0, [Spaceman 0.3.11](https://github.com/anomalyco/spaceman/tree/v0.3.11), [AeroSpace 0.23.0-Beta](https://github.com/nikitabobko/AeroSpace/tree/v0.23.0-Beta) and the free [Rectangle 2.0.7](https://github.com/rxhanson/Rectangle/tree/v2.0.7). All four are open source. If something here is wrong or out of date, please open an issue.
 
 [Anomaly](https://anoma.ly/) makes both Spaceman and [Blood](https://blood-lang.org/), the language Rektile's engine is written in. Rektile is a separate project and is not affiliated with Anomaly.
 
@@ -30,6 +30,7 @@ Compared on 29 December 2026: Rektile 0.5.0, [Spaceman 0.3.11](https://github.co
 | **Placement** | | | | |
 | Halves, thirds, quarters and smaller | Yes, all 144 Rectangle actions | No | No | Yes |
 | Drag to a screen edge to snap | Yes, off by default | No | No | Yes |
+| Resizes snapped windows that share a border together | Yes, off by default | No | No | With shortcuts, off by default |
 | Suggests windows for the remaining space | Yes, off by default | No | No | Yes |
 | Custom placements | Yes | No | No | One specified size |
 | Saved multi-window layouts | Yes | Opens chosen apps with a workspace | No | No |
@@ -71,34 +72,37 @@ Rektile brings its own keymap and ready-made ones for AeroSpace, Rectangle, Spec
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="previews/latency-dark.svg">
-  <img alt="Median time per action. Rektile is fastest in all five tasks. The table below has the numbers." src="previews/latency-light.svg" width="760">
+  <img alt="Median time per action. Rektile is fastest in all six tasks. The table below has the numbers." src="previews/latency-light.svg" width="760">
 </picture>
 
-Same Mac, same test windows, 3,576 measured actions, all successful. Lower is better everywhere.
+Same Mac, same test windows, 4,344 measured actions, all successful. Lower is better everywhere.
 
 | Task | | Rektile | Spaceman | AeroSpace | Rectangle |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Tile 2 windows | Median / p95, ms | **6.7 / 10.1** | 10.0 / 14.1 | 9.2 / 12.1 | 10.1 / 13.7 |
-| | CPU per action, ms | **1.19** | 7.38 | 4.61 | 1.71 |
-| | Memory, MiB | **5.8** | 8.2 | 10.6 | 7.5 |
-| Tile 6 windows | Median / p95, ms | **13.4 / 19.6** | 21.2 / 26.5 | 19.3 / 24.4 | 24.5 / 29.8 |
-| | CPU per action, ms | **1.55** | 7.17 | 5.15 | 2.77 |
-| | Memory, MiB | **5.8** | 8.3 | 10.6 | 7.5 |
-| Tile 12 windows | Median / p95, ms | **21.8 / 28.4** | 24.5 / 33.7 | 22.5 / 30.8 | 31.2 / 41.6 |
-| | CPU per action, ms | **1.88** | 7.13 | 5.44 | 3.33 |
-| | Memory, MiB | **5.9** | 8.5 | 10.7 | 7.6 |
-| Snap one window | Median / p95, ms | **1.7 / 5.0** | — | — | 4.9 / 8.9 |
-| | CPU per action, ms | **0.99** | — | — | 1.98 |
-| | Memory, MiB | **5.7** | — | — | 7.5 |
-| Switch workspaces and move windows | Median / p95, ms | **6.9 / 12.7** | 35.4 / 51.4 | 12.1 / 17.3 | — |
-| | CPU per action, ms | **1.67** | 13.16 | 8.13 | — |
-| | Memory, MiB | **5.8** | 8.3 | 10.6 | — |
+| Tile 2 windows | Median / p95, ms | **7.1 / 9.6** | 10.5 / 13.9 | 9.6 / 13.7 | 10.4 / 14.8 |
+| | CPU per action, ms | **1.25** | 7.44 | 4.49 | 1.72 |
+| | Memory, MiB | **6.2** | 8.7 | 10.9 | 7.9 |
+| Tile 6 windows | Median / p95, ms | **13.4 / 21.3** | 21.2 / 27.9 | 19.6 / 25.6 | 24.8 / 30.9 |
+| | CPU per action, ms | **1.63** | 7.33 | 5.03 | 2.74 |
+| | Memory, MiB | **6.2** | 8.8 | 11.0 | 7.9 |
+| Tile 12 windows | Median / p95, ms | **23.5 / 34.0** | 26.5 / 37.5 | 25.5 / 36.0 | 34.6 / 48.5 |
+| | CPU per action, ms | **1.94** | 7.25 | 5.37 | 3.45 |
+| | Memory, MiB | **6.2** | 9.0 | 11.1 | 8.0 |
+| Tile 6 windows of 6 apps | Median / p95, ms | **6.7 / 10.9** | 9.3 / 12.8 | 9.1 / 11.7 | 26.8 / 34.1 |
+| | CPU per action, ms | **2.06** | 11.05 | 9.76 | 2.69 |
+| | Memory, MiB | **6.4** | 8.9 | 11.5 | 7.9 |
+| Snap one window | Median / p95, ms | **1.9 / 6.4** | — | — | 5.7 / 9.9 |
+| | CPU per action, ms | **1.18** | — | — | 2.16 |
+| | Memory, MiB | **6.2** | — | — | 7.9 |
+| Switch workspaces and move windows | Median / p95, ms | **7.0 / 12.8** | 39.4 / 53.6 | 12.2 / 16.7 | — |
+| | CPU per action, ms | **1.78** | 14.58 | 8.15 | — |
+| | Memory, MiB | **6.2** | 8.8 | 10.9 | — |
 
 A dash means the app has no comparable command.
 
 **Read these numbers with their limits.**
 
-- With 12 windows, Rektile and AeroSpace are equally fast. Each had the lower median in two of four rounds.
-- The test runs each window manager's own code in a small host that sees only the test windows, all from one app. Menu bars, global shortcuts and everyday apps are left out, so a full installation behaves differently. With its control window open, Rektile itself uses about 35 MB.
+- With 12 windows, AeroSpace is close behind. Rektile had the lower median in all four rounds, by 0.6 to 3.4 ms, but AeroSpace was faster at arranging them in columns.
+- The test runs each window manager's own code in a small host that sees only the test windows. Menu bars, global shortcuts and everyday apps are left out, so a full installation behaves differently. With its control window open, Rektile itself uses about 35 MB.
 - While idle, Rektile used about 0.1% of one core, more than AeroSpace and Rectangle. Rectangle does not watch for new windows to tile, so it has less to do.
-- It is one Mac with one display. The [full report](benchmarks/0.5.0/README.md) has the raw data, and you can [run the benchmark yourself](../Benchmarks/Comparison/README.md).
+- It is one Mac with one display. The [full report](benchmarks/0.6.0/README.md) has the raw data, and you can [run the benchmark yourself](../Benchmarks/Comparison/README.md).

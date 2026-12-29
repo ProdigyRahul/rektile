@@ -1,6 +1,6 @@
 # Window management on Apple M4 Pro
 
-The [current comparison](0.5.0/README.md) measures Rektile 0.5.0 against Spaceman 0.3.11, AeroSpace 0.23.0-Beta and Rectangle 2.0.7. The [feature comparison](../Comparison.md) covers everything else.
+The [current comparison](0.6.0/README.md) measures Rektile 0.6.0 against Spaceman 0.3.11, AeroSpace 0.23.0-Beta and Rectangle 2.0.7. The [feature comparison](../Comparison.md) covers everything else.
 
 The [previous comparison](aerospace-0.23/README.md) measures Rektile 0.4.12 against AeroSpace 0.23.0-Beta and Rectangle 2.0.7.
 
