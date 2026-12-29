@@ -39,14 +39,13 @@ struct PointerDrag {
     }
 }
 
+/// The part of the gestures that needs the main actor. `GestureTap` decides
+/// alone which events they are, so a busy main thread delays nobody else.
 @MainActor
-final class PointerGestures {
+final class PointerGestures: NSObject {
     private weak var controller: Controller?
-    private var port: CFMachPort?
-    private var source: CFRunLoopSource?
+    private var tap: GestureTap?
     private var drag: PointerDrag?
-    private var lastScroll: TimeInterval = 0
-    private var lastFrame: TimeInterval = 0
     private let footprint = WindowFootprint()
 
     func configure(_ owner: Controller) {
@@ -57,40 +56,41 @@ final class PointerGestures {
             // never sends it an event. Shortcut settings say so instead.
             owner.accessScope == .allApps
         else { return }
-        let events: [CGEventType] = [
-            .leftMouseDown, .leftMouseDragged, .leftMouseUp,
-            .rightMouseDown, .rightMouseDragged, .rightMouseUp, .scrollWheel,
-        ]
-        let mask = events.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << $1.rawValue) }
-        guard
-            let port = CGEvent.tapCreate(
-                tap: .cgSessionEventTap, place: .headInsertEventTap,
-                options: .defaultTap, eventsOfInterest: mask,
-                callback: { _, type, event, userInfo in
-                    guard let userInfo else { return Unmanaged.passUnretained(event) }
-                    let gestures = Unmanaged<PointerGestures>.fromOpaque(userInfo).takeUnretainedValue()
-                    let handled = MainActor.assumeIsolated { gestures.process(type, event) }
-                    return handled ? nil : Unmanaged.passUnretained(event)
-                }, userInfo: Unmanaged.passUnretained(self).toOpaque()),
-            let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
-        else {
+        guard let tap = GestureTap.create(receive: { [weak self] in self?.receive($0) }) else {
             owner.notify("Modifier drags are unavailable. Keyboard controls still work.")
             return
         }
         controller = owner
-        self.port = port
-        self.source = source
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: port, enable: true)
+        self.tap = tap
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(publish), name: name, object: nil)
+        }
+        follow(tap)
     }
 
     func stop() {
         cancel()
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-        if let port { CFMachPortInvalidate(port) }
-        source = nil
-        port = nil
+        NotificationCenter.default.removeObserver(self)
+        tap?.retire()
+        tap = nil
         controller = nil
+    }
+
+    /// Tell the tap about the layout, and again after every change to it.
+    private func follow(_ tap: GestureTap) {
+        guard tap === self.tap else { return }
+        withObservationTracking {
+            publish()
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in self?.follow(tap) }
+        }
+    }
+
+    @objc private func publish() {
+        guard let tap, let owner = controller else { return }
+        // Read all of it every time, or a change of the rest goes unnoticed.
+        let (scene, live, mode, recording) = (owner.engine, owner.isLive, owner.bindingMode, owner.recording)
+        tap.publish(live && mode == "main" && recording == nil && !NSApp.isActive ? scene : nil)
     }
 
     private func cancel() {
@@ -98,57 +98,27 @@ final class PointerGestures {
         drag = nil
     }
 
-    private func process(_ type: CGEventType, _ event: CGEvent) -> Bool {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+    /// The layout can have changed since the tap took the event. A press that
+    /// finds no window any more, or a release after a change, does nothing.
+    private func receive(_ signal: GestureFilter.Signal) {
+        guard let owner = controller, owner.isLive else { return }
+        switch signal {
+        case .press(let point, let resize):
             cancel()
-            if type == .tapDisabledByTimeout, let port { CGEvent.tapEnable(tap: port, enable: true) }
-            return false
-        }
-        guard let owner = controller, owner.isLive else { return false }
-        let now = TimeInterval(event.timestamp) / 1_000_000_000
-        if let drag {
-            let expectedUp: CGEventType = drag.resize ? .rightMouseUp : .leftMouseUp
-            let expectedMove: CGEventType = drag.resize ? .rightMouseDragged : .leftMouseDragged
-            if type == expectedUp {
-                cancel()
-                if let command = drag.command(at: event.location, revision: owner.revision) {
-                    owner.perform(command, activate: true)
-                }
-                return true
+            drag = PointerDrag(model: owner.engine, point: point, resize: resize, revision: owner.revision)
+        case .move(let point):
+            if let target = drag?.target(at: point, model: owner.engine, revision: owner.revision) {
+                footprint.show(target)
+            } else {
+                footprint.hide()
             }
-            if type == expectedMove {
-                if now - lastFrame >= 1.0 / 60 {
-                    lastFrame = now
-                    if let target = drag.target(
-                        at: event.location, model: owner.engine, revision: owner.revision)
-                    {
-                        footprint.show(target)
-                    } else {
-                        footprint.hide()
-                    }
-                }
-                return true
-            }
-            if type == .leftMouseDown || type == .rightMouseDown { cancel() } else { return false }
+        case .release(let point):
+            let command = drag?.command(at: point, revision: owner.revision)
+            cancel()
+            if let command { owner.perform(command, activate: true) }
+        case .cancel: cancel()
+        case .scroll(let next):
+            owner.perform("workspace --wrap-around " + (next ? "next" : "prev"), activate: true)
         }
-        guard !NSApp.isActive, owner.bindingMode == "main", owner.recording == nil,
-            event.flags.intersection([.maskControl, .maskCommand, .maskAlternate, .maskShift]) == [
-                .maskControl, .maskCommand,
-            ]
-        else { return false }
-        if type == .scrollWheel {
-            let delta = event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
-            guard delta != 0 else { return false }
-            if event.getIntegerValueField(.scrollWheelEventMomentumPhase) == 0 && now - lastScroll > 0.22 {
-                lastScroll = now
-                owner.perform("workspace --wrap-around " + (delta > 0 ? "prev" : "next"), activate: true)
-            }
-            return true
-        }
-        guard type == .leftMouseDown || type == .rightMouseDown else { return false }
-        drag = PointerDrag(
-            model: owner.engine, point: event.location, resize: type == .rightMouseDown,
-            revision: owner.revision)
-        return drag != nil
     }
 }
