@@ -17,6 +17,7 @@
 **Fixed**
 
 - Bringing an app to the front no longer fails when another process quits in the same moment.
+- Trackpad swipes and drags with ⌃⌘ start working again by themselves if macOS stops sending their events, for example after sleep.
 - Places for a dragged window no longer appear while you drag its border to resize it.
 - The last window of a tab group no longer keeps an empty row of tabs while the others float or are minimized, and tabs on the map stay below floating windows.
 

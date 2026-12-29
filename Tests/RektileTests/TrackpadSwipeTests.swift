@@ -64,6 +64,16 @@ struct TrackpadSwipeTests {
         #expect(!TrackpadSwipes.wanted(by: app))
     }
 
+    /// The port belongs to no tap, so macOS sends it nothing.
+    @Test func aClosedOrDisabledTapIsNoticed() throws {
+        let created = CFMachPortCreate(nil, { _, _, _, _ in }, nil, nil)
+        let port = try #require(created)
+        #expect(TrackpadSwipes.delivers(port, enabled: { _ in true }))
+        #expect(!TrackpadSwipes.delivers(port, enabled: { _ in false }))
+        CFMachPortInvalidate(port)
+        #expect(!TrackpadSwipes.delivers(port, enabled: { _ in true }))
+    }
+
     @Test func onlyRepeatedTimeoutsEndTheTap() {
         var timeouts = TapTimeouts()
         let start = ContinuousClock.now

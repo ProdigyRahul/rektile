@@ -56,6 +56,18 @@ final class TrackpadSwipes {
         CGEvent.tapEnable(tap: port, enable: true)
     }
 
+    /// macOS can turn a tap off, or close it, without telling it. Asked with
+    /// each repair scan, also after sleep.
+    func repair(_ owner: Controller) {
+        guard let port, !Self.delivers(port) else { return }
+        stop()
+        configure(owner)
+    }
+
+    static func delivers(
+        _ port: CFMachPort, enabled: (CFMachPort) -> Bool = { CGEvent.tapIsEnabled(tap: $0) }
+    ) -> Bool { CFMachPortIsValid(port) && enabled(port) }
+
     func stop() {
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         if let port { CFMachPortInvalidate(port) }

@@ -68,6 +68,10 @@ final class PointerGestures: NSObject {
         follow(tap)
     }
 
+    func repair(_ owner: Controller) {
+        if let tap, !tap.repair() { configure(owner) }
+    }
+
     func stop() {
         cancel()
         NotificationCenter.default.removeObserver(self)

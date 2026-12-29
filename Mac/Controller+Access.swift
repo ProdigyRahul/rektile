@@ -9,7 +9,11 @@ extension Controller {
     func refreshAccess() {
         guard persistent else { return }
         let scope = access.scope
-        guard scope != accessScope else { return }
+        guard scope != accessScope else {
+            gestures.repair(self)
+            swipes.repair(self)
+            return
+        }
         accessScope = scope
         gestures.configure(self)
         swipes.configure(self)

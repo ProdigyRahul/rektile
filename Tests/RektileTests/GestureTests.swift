@@ -155,4 +155,17 @@ struct GestureTests {
         for _ in 0..<100 where CFMachPortIsValid(input) { try await Task.sleep(for: .milliseconds(5)) }
         #expect(!CFMachPortIsValid(input))
     }
+
+    @Test func aTapThatMacOSClosedIsReplaced() async throws {
+        let tap = GestureTap { _ in }
+        let created = CFMachPortCreate(nil, { _, _, _, _ in }, nil, nil)
+        let port = try #require(created)
+        #expect(tap.start(port))
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(tap.repair(), "Its thread still listens")
+        CFMachPortInvalidate(port)
+        for _ in 0..<100 where tap.repair() { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(!tap.repair())
+        tap.retire()
+    }
 }

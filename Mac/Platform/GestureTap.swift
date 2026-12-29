@@ -105,6 +105,7 @@ final class GestureTap: @unchecked Sendable {
         var signals: [GestureFilter.Signal] = []
         var loop: CFRunLoop?
         var retired = false
+        var ended = false
     }
 
     private let shared = OSAllocatedUnfairLock(uncheckedState: Shared())
@@ -168,6 +169,30 @@ final class GestureTap: @unchecked Sendable {
         CFRunLoopWakeUp(loop)
     }
 
+    /// macOS can turn a tap off, or close it, without telling it. Asked with
+    /// each repair scan. False if only a new tap helps.
+    func repair() -> Bool {
+        let (loop, ended) = shared.withLockUnchecked { ($0.loop, $0.ended) }
+        guard !ended else { return false }
+        guard let loop else { return true }
+        CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) {
+            guard let port = self.port, !CGEvent.tapIsEnabled(tap: port) else { return }
+            self.resume(port)
+        }
+        CFRunLoopWakeUp(loop)
+        return true
+    }
+
+    /// Buttons may have been released while the tap was off.
+    private func resume(_ port: CFMachPort?) {
+        send(
+            filter.resume {
+                CGEventSource.buttonState(.combinedSessionState, button: $0 == .left ? .left : .right)
+            })
+        if let port { CGEvent.tapEnable(tap: port, enable: true) }
+        closeIfDone()
+    }
+
     private func run(_ source: CFRunLoopSource) {
         blood_thread_enter()
         defer { blood_thread_leave() }
@@ -177,6 +202,7 @@ final class GestureTap: @unchecked Sendable {
         closeIfDone()
         // Returns when closing the port has removed its only source.
         CFRunLoopRun()
+        shared.withLockUnchecked { ($0.loop, $0.ended) = (nil, true) }
     }
 
     private func closeIfDone() {
@@ -188,12 +214,7 @@ final class GestureTap: @unchecked Sendable {
     /// Whether to keep the event from the app. Runs on the tap's thread.
     func process(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            send(
-                filter.resume {
-                    CGEventSource.buttonState(.combinedSessionState, button: $0 == .left ? .left : .right)
-                })
-            if type == .tapDisabledByTimeout, let port { CGEvent.tapEnable(tap: port, enable: true) }
-            closeIfDone()
+            resume(type == .tapDisabledByTimeout ? port : nil)
             return false
         }
         let answer = filter.handle(type, event) { shared.withLock { $0.scene } }
