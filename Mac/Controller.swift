@@ -435,8 +435,15 @@ final class Controller {
         if let known = (primaryShortcuts + snapLayer.items).first(where: { $0.command == plain }) {
             return known.title
         }
-        let spacing = ["gap", "margin", "ratio", "smart", "solo-width"]
-        return spacing.contains(String(plain.prefix { $0 != " " })) ? "Spacing" : "Change"
+        let words = plain.split(separator: " ")
+        return switch words.first {
+        case "gap", "margin", "ratio", "smart", "solo-width": "Spacing"
+        case "grab": words.dropFirst().first == "resize" ? "Resize" : "Move"
+        case "swap", "beside", "place", "move-node-to-workspace": "Move"
+        case "group": "Group"
+        case "borrow": "Borrow"
+        default: "Change"
+        }
     }
 
     /// Keep the first deadline, so a burst of commands causes one write.

@@ -56,7 +56,7 @@ priv fn describe_action(action: str) -> (str, str) {
         "move-node-to-monitor" => ("Displays", if follow { "Move and follow $target" } else { "Send to display $target" })
         "focus" => ("Focus", "Focus $target")
         "group" if action == "group toggle" => ("Groups", "Group or ungroup")
-        "group" if action == "group leave" => ("Groups", "Take out of the group")
+        "group" if action == "group leave" => ("Groups", "Leave the group")
         "group" if action.starts_with("group join ") => ("Groups", "Group $target")
         "group" => ("Groups", if target == "next" { "Next tab" } else if target == "prev" { "Previous tab" } else { "Tab $target" })
         "pin" => ("Windows", "Pin or unpin across workspaces")

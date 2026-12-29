@@ -52,6 +52,12 @@ import Testing
         let model = TimelineModel(app, width: 1280)
         #expect(model.current == model.moments.count - 2 && model.selection == model.current)
         #expect(model.moments[1].title == "Grid" && model.moments.last?.title == "Columns")
+        for (command, title) in [
+            ("group with 3 --window-id 2", "Group"), ("group leave --window-id 2", "Leave the group"),
+            ("swap 1 2", "Move"), ("grab resize 1 1 9 9 --window-id 1", "Resize"), ("margin 4", "Spacing"),
+        ] {
+            #expect(app.title(of: .command(command)) == title)
+        }
         #expect(model.moments[0].desk.windows.map(\.frame) == start)
         // The strip slides to keep the neighbor of the selection in view.
         #expect(model.shown.contains(model.current + 1) && model.shown.count == 6 && model.command == nil)

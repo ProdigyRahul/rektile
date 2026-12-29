@@ -215,7 +215,7 @@
             try render("tabs-overview", width: Int(size.width), height: Int(size.height), panel: overview)
             overview.close()
             controller.perform("group leave")
-            for action in ["layout wide", "swap right", "layout columns", "float", "layout grid"] {
+            for action in ["layout wide", "layout columns", "float", "layout grid"] {
                 controller.perform(action)
             }
             for dark in [false, true] {

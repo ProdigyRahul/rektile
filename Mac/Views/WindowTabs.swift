@@ -87,7 +87,7 @@ struct TabStrip: View {
                 }
                 .buttonStyle(.plain)
                 .onHover { hovered = $0 ? tab.id : (hovered == tab.id ? nil : hovered) }
-                .contextMenu { Button("Take out of the group") { release(tab.id) } }
+                .contextMenu { Button("Leave the group") { release(tab.id) } }
                 .help(tab.name).accessibilityLabel(tab.name)
                 .accessibilityAddTraits(tab.front ? .isSelected : [])
             }
