@@ -198,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let next = try make()
         next.onDismiss = { [weak self, weak next] in
             if self?.panel === next { self?.panel = nil }
+            WindowLabel.releaseIcons()
         }
         panel = next
         return next

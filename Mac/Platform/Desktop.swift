@@ -114,6 +114,15 @@ struct WindowLabel: Equatable, Sendable, Identifiable {
 
     @MainActor static func clearIcons() { icons.removeAllObjects() }
 
+    /// Panels and the workspace indicator show icons as well. Keep
+    /// them only as long as a window is there to use them.
+    @MainActor static func releaseIcons() {
+        let shown = NSApplication.shared.windows.contains {
+            $0.isVisible && ($0 is ControlWindow || $0 is TransientPanel)
+        }
+        if !shown { clearIcons() }
+    }
+
     @MainActor var icon: NSImage? {
         let key = "\(pid)/\(bundleID)" as NSString
         if let cached = Self.icons.object(forKey: key) { return cached }

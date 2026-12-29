@@ -92,12 +92,18 @@ final class WorkspaceIndicator {
     func stop() {
         last = nil
         hiding?.cancel()
-        hiding = nil
-        panel?.orderOut(nil)
-        panel = nil
+        release()
     }
 
-    /// Always the same panel, filled in and placed low on the display.
+    private func release() {
+        hiding = nil
+        guard let panel else { return }
+        panel.orderOut(nil)
+        self.panel = nil
+        WindowLabel.releaseIcons()
+    }
+
+    /// The same panel for every switch, filled in and placed low on the display.
     func prepare(_ summary: WorkspaceSummary, on display: Display, primaryTop: CGFloat) -> NSPanel {
         let panel = panel ?? makePanel()
         self.panel = panel
@@ -136,7 +142,9 @@ final class WorkspaceIndicator {
                 guard !Task.isCancelled else { return }
             }
             panel.orderOut(nil)
-            self?.hiding = nil
+            // More switches often follow. Do not keep the panel for hours.
+            try? await Task.sleep(for: .seconds(30), tolerance: .seconds(10))
+            if !Task.isCancelled { self?.release() }
         }
     }
 
