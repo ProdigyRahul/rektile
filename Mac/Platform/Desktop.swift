@@ -211,6 +211,13 @@ struct DesktopSource {
     var windows: (CGPoint) -> [OnScreenWindow] = { OnScreenWindow.stack(at: $0) }
     var secureInput: () -> SecureInput? = { SecureInput.current() }
     var sessionIsVisible: () -> Bool = { Accessibility.sessionIsVisible }
+
+    /// The Mac itself. Swift 6.1 crashes if this is a default argument.
+    static var real: Self {
+        Self(
+            controlsPointer: true, registersGlobalKeys: true, focusEmptyWorkspace: { NSApp.activate() },
+            open: { bundleID in try await InstalledApplication.open(bundleID) })
+    }
 }
 
 extension Array where Element == Display {

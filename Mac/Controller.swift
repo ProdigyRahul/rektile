@@ -161,9 +161,7 @@ final class Controller {
 
     init(
         store: SettingsStore = .standard, support: URL = SettingsStore.support, persistent: Bool = true,
-        desktop: DesktopSource = .init(
-            controlsPointer: true, registersGlobalKeys: true, focusEmptyWorkspace: { NSApp.activate() },
-            open: InstalledApplication.open)
+        desktop: DesktopSource = .real
     ) throws {
         self.desktop = desktop
         self.store = store
