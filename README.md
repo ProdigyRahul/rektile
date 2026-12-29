@@ -65,8 +65,13 @@ Blood is still pre-alpha, so Rektile pins the compiler version. The [engineering
 
 ## Screenshots
 
+[![Five small pictures of earlier arrangements, with the second one selected](docs/previews/history.webp)](docs/previews/history.webp)
+
+**Undo with pictures.** Hold the undo key and pick the arrangement you want back.
+
 | | |
 | --- | --- |
+| [![Terminal and Notes share one tile with a tab for each](docs/previews/tabs.webp)](docs/previews/tabs.webp)<br>**Tabs.** Stack windows of any apps in one tile. | [![Four workspaces in miniature with the apps in them](docs/previews/all-workspaces.webp)](docs/previews/all-workspaces.webp)<br>**All workspaces.** See everything at once and drag windows between them. |
 | [![Search for windows and commands over a tiled workspace](docs/previews/quick-actions.webp)](docs/previews/quick-actions.webp)<br>**Quick Actions.** Find any window, layout or command. | [![Three windows snapped to quarters with the snapping controls below](docs/previews/snapping.webp)](docs/previews/snapping.webp)<br>**Snapping.** Place windows by hand, the Rectangle way. |
 | [![Shortcut settings with the AeroSpace keymap selected](docs/previews/keymaps.webp)](docs/previews/keymaps.webp)<br>**Keymaps.** Bring your AeroSpace, Rectangle or Omarchy keys. | [![Editor for a saved layout with four windows](docs/previews/saved-layouts.webp)](docs/previews/saved-layouts.webp)<br>**Saved layouts.** Put a whole set of windows in place at once. |
 

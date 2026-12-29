@@ -10,8 +10,8 @@
             let keys: [String]
             let text: String
             var hold = 1100
-            var panel = false
-            let run: @MainActor (Controller) -> Void
+            var run: @MainActor (Controller) -> Void = { _ in }
+            var panel: (@MainActor (Controller) -> TransientPanel)?
 
             static func press(_ keys: String..., text: String, command: String) -> Step {
                 Step(keys: ["⌃", "⌥"] + keys, text: text) { $0.perform(command) }
@@ -19,7 +19,7 @@
         }
 
         private static let tour: [Step] = [
-            Step(keys: [], text: "Three windows, already tiled", hold: 1400) { _ in },
+            Step(keys: [], text: "Three windows, already tiled", hold: 1400),
             Step(keys: [], text: "Open another and it finds a place", hold: 1400) {
                 $0.changePreviewCount(1)
             },
@@ -29,12 +29,23 @@
             .press("/", text: "Rows", command: "cycle"),
             .press("/", text: "Grid", command: "cycle"),
             .press("⇧", "H", text: "Move the window left", command: "move left"),
-            .press("⇧", "K", text: "Move it up", command: "move up"),
-            .press("Space", text: "Float it", command: "float"),
-            .press("Z", text: "Undo", command: "undo"),
+            Step(keys: [], text: "Stack two windows as tabs", hold: 1400) { $0.perform("group join right") },
+            .press("Space", text: "Float a window", command: "float"),
+            Step(
+                keys: ["⌃", "⌥", "Z"], text: "Hold to pick an earlier arrangement", hold: 2000,
+                panel: { history($0, back: 6) }),
+            Step(keys: [], text: "Let go to bring it back", hold: 1300) { $0.perform("undo 6") },
             .press("2", text: "Go to workspace 2", command: "workspace 2"),
-            Step(keys: ["⌃", "⌥", "P"], text: "Find any window or command", hold: 1800, panel: true) { _ in },
+            Step(
+                keys: ["⌃", "⌥", "P"], text: "Find any window or command", hold: 1800,
+                panel: { QuickPanel(controller: $0) }),
         ]
+
+        private static func history(_ controller: Controller, back steps: Int) -> TransientPanel {
+            let panel = TimelinePanel(controller: controller, modifiers: [], width: 1060)
+            panel.model.move(-steps)
+            return panel
+        }
 
         static func write(to directory: URL) throws {
             for dark in [false, true] {
@@ -52,8 +63,9 @@
             var arguments: [String] = []
             for (index, step) in tour.enumerated() {
                 step.run(controller)
+                if let problem = controller.message { throw SettingsError("\(step.text): \(problem)") }
                 let app = try Snapshots.capture(window, dark: dark, width: 1120, height: 630)
-                let panel = step.panel ? try capturePanel(controller, dark: dark) : nil
+                let panel = try step.panel.map { try capture($0(controller), dark: dark) }
                 let name = String(format: "%02d.png", index)
                 try save(
                     Stage(app: app, panel: panel, caption: (step.keys, step.text), dark: dark), scale: 1.4,
@@ -69,6 +81,7 @@
             let window = Snapshots.makeWindow(for: controller)
             defer { window.close() }
             func card(_ name: String, dark: Bool, panel: NSBitmapImageRep? = nil) throws {
+                if let problem = controller.message { throw SettingsError("\(name): \(problem)") }
                 let app = try Snapshots.capture(window, dark: dark, width: 1120, height: 630)
                 try save(
                     Stage(app: app, panel: panel, caption: nil, dark: dark), scale: 1.2,
@@ -78,11 +91,24 @@
             try card("workspace-dark", dark: true)
             controller.changePreviewCount(1)
             controller.perform("layout grid")
-            try card("quick-actions", dark: true, panel: try capturePanel(controller, dark: true))
+            try card(
+                "quick-actions", dark: true, panel: try capture(QuickPanel(controller: controller), dark: true))
             let editor = PlanEditor(
                 controller: controller, draft: try controller.captureLayout(name: "Writing"))
             try card(
                 "saved-layouts", dark: false, panel: try capture(editor, width: 610, height: 510, dark: false))
+            controller.resetPreview()
+            controller.changePreviewCount(1)
+            for action in ["layout tall", "layout wide", "layout center", "layout columns", "float"] {
+                controller.perform(action)
+            }
+            try card("history", dark: true, panel: try capture(history(controller, back: 3), dark: true))
+            controller.resetPreview()
+            for action in ["layout tall", "focus right", "group join down"] { controller.perform(action) }
+            try card("tabs", dark: false)
+            try card(
+                "all-workspaces", dark: true,
+                panel: try capture(OverviewPanel(controller: controller), dark: true))
             controller.resetPreview()
             try controller.selectProfile(.aerospace)
             controller.openSettings(.shortcuts)
@@ -94,12 +120,12 @@
             try card("snapping", dark: false)
         }
 
-        private static func capturePanel(_ controller: Controller, dark: Bool) throws -> NSBitmapImageRep {
-            let panel = QuickPanel(controller: controller)
+        private static func capture(_ panel: TransientPanel, dark: Bool) throws -> NSBitmapImageRep {
             panel.alphaValue = 0
             panel.orderFront(nil)
             defer { panel.close() }
-            return try Snapshots.capture(panel, dark: dark, width: 530, height: 394)
+            return try Snapshots.capture(
+                panel, dark: dark, width: Int(panel.frame.width), height: Int(panel.frame.height))
         }
 
         private static func capture(
