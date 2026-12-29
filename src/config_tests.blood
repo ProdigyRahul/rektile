@@ -16,9 +16,9 @@ test "valid preferences expand all presets into distinct, executable commands" {
 }
 
 test "preferences allow app routing, names and per-command overrides" {
-    let settings = preferences(r#"{"gap":6,"soloWidth":1600,"focusFollowsMouse":true,"swipeFingers":4,"workspaceIndicator":true,"floatNewWindows":true,"workspaces":[{"name":"Code","layout":"split"}],"rules":[{"bundleID":"com.apple.Safari","workspace":3}],"bindings":[{"command":"focus left","keys":"alt+ctrl+left"},{"command":"float","keys":"off"}]}"#)?
+    let settings = preferences(r#"{"gap":6,"soloWidth":1600,"focusFollowsMouse":true,"swipeFingers":4,"workspaceIndicator":true,"floatNewWindows":true,"peekWorkspaces":true,"workspaces":[{"name":"Code","layout":"split"}],"rules":[{"bundleID":"com.apple.Safari","workspace":3}],"bindings":[{"command":"focus left","keys":"alt+ctrl+left"},{"command":"float","keys":"off"}]}"#)?
     assert settings.config.solo_width == 1600 && settings.config.focus_mouse && settings.config.swipe_fingers == 4
-    assert settings.config.indicator && settings.config.float_new
+    assert settings.config.indicator && settings.config.float_new && settings.config.peek
     assert settings.config.workspaces[0].name == "Code"
     assert settings.config.workspaces[1].layout == "tall"
     assert settings.config.rules[0].workspace == .Some(3)
@@ -47,7 +47,7 @@ test "configuration fails closed on typos, duplicate rules and shortcut collisio
         r#"{"bindings":[{"command":"invalid","keys":"off"}]}"#,
         r#"{"soloWidth":479}"#, r#"{"soloWidth":7681}"#, r#"{"solo_width":900}"#, r#"{"focusFollowsMouse":1}"#,
         r#"{"swipeFingers":2}"#, r#"{"swipeFingers":5}"#, r#"{"swipeFingers":true}"#, r#"{"swipeFingers":-3}"#,
-        r#"{"workspaceIndicator":"yes"}"#, r#"{"floatNewWindows":0}"#,
+        r#"{"workspaceIndicator":"yes"}"#, r#"{"floatNewWindows":0}"#, r#"{"peekWorkspaces":350}"#,
         r#"{"workspaces":[{"ratio":90}]}"#, r#"{"workspaces":[{"layout":"banana"}]}"#
     ] {
         assert (try preferences(input)).is_err()

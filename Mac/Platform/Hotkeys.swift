@@ -75,12 +75,13 @@ final class Hotkeys {
     private var registrations: [EventHotKeyRef] = []
     private var actions: [UInt32: Shortcut] = [:]
     var onBinding: ((Shortcut) -> Void)?
-    var onCommand: ((String) -> Void)?
+    var onRelease: ((Shortcut) -> Void)?
 
     func replace(_ shortcuts: [Shortcut]) -> [String] {
         stop()
-        var spec = EventTypeSpec(
-            eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let spec = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+        }
         let result = InstallEventHandler(
             GetApplicationEventTarget(),
             { _, event, context in
@@ -90,17 +91,17 @@ final class Hotkeys {
                     event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                     nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
                 guard error == noErr else { return error }
+                let released = GetEventKind(event) == UInt32(kEventHotKeyReleased)
                 let registry = Unmanaged<Hotkeys>.fromOpaque(context).takeUnretainedValue()
                 return MainActor.assumeIsolated {
                     guard id.signature == Hotkeys.signature, let action = registry.actions[id.id] else {
                         return OSStatus(eventNotHandledErr)
                     }
-                    registry.onBinding?(action)
-                    registry.onCommand?(action.command)
+                    if released { registry.onRelease?(action) } else { registry.onBinding?(action) }
                     return noErr
                 }
             },
-            1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
+            spec.count, spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
         guard result == noErr else { return ["Global shortcuts"] }
 
         var conflicts: [String] = []

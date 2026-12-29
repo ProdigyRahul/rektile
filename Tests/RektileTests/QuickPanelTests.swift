@@ -138,7 +138,7 @@ extension QuickPanelTests {
         let key = Shortcut(
             command: "palette", title: "Quick actions", group: "Rektile", keys: "ctrl+alt+shift+cmd+grave")
         var received: [String] = []
-        hotkeys.onCommand = { received.append($0) }
+        hotkeys.onBinding = { received.append($0.command) }
         let conflicts = hotkeys.replace([key])
         try #require(conflicts.isEmpty)
 

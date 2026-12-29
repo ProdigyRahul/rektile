@@ -36,6 +36,8 @@ pub struct Config {
     pub indicator: bool = false
     @std.Json(rename: "floatNewWindows")
     pub float_new: bool = false
+    @std.Json(rename: "peekWorkspaces")
+    pub peek: bool = false
     pub modifier: str = "ctrl+alt"
     pub workspaces: Vec<WorkspaceConfig> = []
     pub rules: Vec<Rule> = []

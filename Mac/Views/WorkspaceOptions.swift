@@ -33,6 +33,18 @@ struct WorkspaceOptions: View {
             }
             .help("Shows the name and the apps for about a second")
         }
+        Divided {
+            SettingRow(
+                title: "Hold a workspace key to peek",
+                note: "Release the key to return. A short press switches as usual."
+            ) {
+                Toggle(
+                    "Hold a workspace key to peek",
+                    isOn: Binding(
+                        get: { controller.config.peekWorkspaces }, set: { controller.setPeek($0) })
+                ).labelsHidden()
+            }
+        }
     }
 
     private var hint: String? {

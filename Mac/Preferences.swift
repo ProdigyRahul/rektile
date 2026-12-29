@@ -63,6 +63,8 @@ struct Preferences: Encodable, Equatable, Sendable {
     var swipeFingers: Int
     var workspaceIndicator: Bool
     var floatNewWindows: Bool
+    /// Return to the previous workspace after a long press of a workspace key.
+    var peekWorkspaces: Bool
     var modifier: String
     var workspaces: [DeskSettings]
     var rules: [AppRule]
@@ -163,11 +165,12 @@ extension Preferences {
         var swipeFingers = 0
         var workspaceIndicator = false
         var floatNewWindows = false
+        var peekWorkspaces = false
         var modifier = ""
         var workspaces: [DeskSettings] = []
         var rules: [AppRule] = []
         var bindings: [KeyOverride] = []
-        try input.object(13) { name, value in
+        try input.object(14) { name, value in
             switch name {
             case "version": version = try value.integer()
             case "gap": gap = try value.integer()
@@ -178,6 +181,7 @@ extension Preferences {
             case "swipeFingers": swipeFingers = try value.integer()
             case "workspaceIndicator": workspaceIndicator = try value.bool()
             case "floatNewWindows": floatNewWindows = try value.bool()
+            case "peekWorkspaces": peekWorkspaces = try value.bool()
             case "modifier": modifier = try value.string()
             case "workspaces": workspaces = try value.array { try DeskSettings(reading: &$0) }
             case "rules": rules = try value.array { try AppRule(reading: &$0) }
@@ -189,8 +193,8 @@ extension Preferences {
         self.init(
             version: version, gap: gap, margin: margin, smart: smart, soloWidth: soloWidth,
             focusFollowsMouse: focusFollowsMouse, swipeFingers: swipeFingers,
-            workspaceIndicator: workspaceIndicator, floatNewWindows: floatNewWindows, modifier: modifier,
-            workspaces: workspaces, rules: rules,
+            workspaceIndicator: workspaceIndicator, floatNewWindows: floatNewWindows,
+            peekWorkspaces: peekWorkspaces, modifier: modifier, workspaces: workspaces, rules: rules,
             bindings: bindings)
     }
 }

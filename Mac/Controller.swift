@@ -81,6 +81,7 @@ final class Controller {
     @ObservationIgnored var placingFocus = false
     @ObservationIgnored var shortcutTask: Task<Void, Never>?
     @ObservationIgnored var pendingShortcuts: [Shortcut] = []
+    @ObservationIgnored var peek: Peek?
     @ObservationIgnored var saveTask: Task<Void, Never>?
     @ObservationIgnored var memoryTask: Task<Void, Never>?
     @ObservationIgnored let memoryURL: URL
@@ -147,9 +148,9 @@ final class Controller {
         } catch {
             initial = try .defaults()
             loadError = error.localizedDescription
+            issueURL = store.url
         }
         self.snapLayer = SnapLayer(items: [], skipped: [])
-            issueURL = store.url
         self.settings = initial
         self.savedConfig = initial.config
         self.engine = initial.config.makeEngine()
@@ -170,6 +171,7 @@ final class Controller {
         try showPreview()
         self.message = loadError ?? aero?.warnings.first
         hotkeys.onBinding = { [weak self] shortcut in self?.receiveShortcut(shortcut) }
+        hotkeys.onRelease = { [weak self] shortcut in self?.releaseShortcut(shortcut) }
         events.writes = server.writes
         events.hide = { [weak self] app in self?.handleHide(app) }
         events.space = { [weak self] in self?.changedSpace = true }
@@ -313,11 +315,11 @@ final class Controller {
         case "palette":
             onPalette?()
             return
-        case "show":
-            onShow?()
         case "overview":
             onOverview?()
             return
+        case "show":
+            onShow?()
             return
         case "reload":
             try reload()
@@ -337,17 +339,17 @@ final class Controller {
         if action == "undo" {
             guard let previous = history.undo(old) else { throw EngineError.unavailable }
             engine = previous
+            input.applyProfileOptions(to: &engine)
         } else if action == "redo" {
             guard let next = history.redo(old) else { throw EngineError.unavailable }
             engine = next
+            input.applyProfileOptions(to: &engine)
         } else {
             try engine.execute(action)
             if !changingValue && !action.hasPrefix("raise ") && !action.hasPrefix("focus ") {
-            input.applyProfileOptions(to: &engine)
                 history.record(old)
             }
         }
-            input.applyProfileOptions(to: &engine)
         followMonitor(from: old.currentScreen?.id)
         if old.selected != engine.selected || old.page != engine.page {
             focusRevision &+= 1

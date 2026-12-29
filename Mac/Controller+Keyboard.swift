@@ -14,7 +14,9 @@ extension Controller {
         // During a burst the requested selection is newer than AX. The
         // final placement will raise that selection when the burst ends.
         guard !placingFocus, binding.movesSelection else {
+            let before = engine
             trigger(binding, activate: true)
+            peek = Peek(binding, from: before, to: self)
             return
         }
         guard let pid = desktop.frontmost() else { return }
@@ -56,6 +58,53 @@ extension Controller {
         shortcutTask?.cancel()
         shortcutTask = nil
         pendingShortcuts.removeAll()
+    }
+}
+
+/// A workspace key that is still held, and the way back to where it was
+/// pressed. A short press switches as usual, without any delay.
+struct Peek {
+    static let shortest = Duration.milliseconds(350)
+    fileprivate let binding: Shortcut
+    fileprivate let origin: Engine
+    fileprivate let focus: UInt64
+    fileprivate let started = ContinuousClock.now
+
+    @MainActor fileprivate init?(_ binding: Shortcut, from origin: Engine, to controller: Controller) {
+        guard controller.config.peekWorkspaces, binding.then.isEmpty,
+            binding.command.hasPrefix("workspace"), origin.page != controller.engine.page
+        else { return nil }
+        self.binding = binding
+        self.origin = origin
+        focus = controller.focusRevision
+    }
+}
+
+extension Controller {
+    /// Go back after a long press, unless the user did something meanwhile.
+    func releaseShortcut(_ binding: Shortcut, held: Duration? = nil, clicked: Bool? = nil) {
+        guard let peek, peek.binding == binding else { return }
+        self.peek = nil
+        let duration = held ?? (.now - peek.started)
+        guard isLive, duration >= Peek.shortest, focusRevision == peek.focus,
+            !(clicked ?? Self.clicked(within: duration))
+        else { return }
+        let window = peek.origin.selected
+        let page = peek.origin.page
+        if engine.tiles.contains(where: { $0.id == window && $0.page == page && !$0.sleeping }) {
+            perform("raise \(window)", activate: true)
+        } else {
+            perform("workspace -- " + engine.key(page), activate: true)
+        }
+        // A glance does not count for the key to the last workspace.
+        engine.session.previous = peek.origin.session.previous
+    }
+
+    private static func clicked(within duration: Duration) -> Bool {
+        let seconds = duration / .seconds(1)
+        return [CGEventType.leftMouseDown, .rightMouseDown].contains {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) < seconds
+        }
     }
 }
 

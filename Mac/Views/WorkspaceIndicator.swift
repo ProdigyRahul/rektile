@@ -164,4 +164,8 @@ extension Controller {
     func setIndicator(_ enabled: Bool) {
         do { try editSettings { $0.workspaceIndicator = enabled } } catch { notify(error.localizedDescription) }
     }
+
+    func setPeek(_ enabled: Bool) {
+        do { try editSettings { $0.peekWorkspaces = enabled } } catch { notify(error.localizedDescription) }
+    }
 }

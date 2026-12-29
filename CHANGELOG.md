@@ -7,6 +7,7 @@
 - Show the number of windows in a workspace's layout icon, and list empty workspaces in one compact row.
 - Move the selected window to another workspace from the inspector.
 - See every workspace at once with **All workspaces**. Press a workspace's key to go there, click a window to focus it, or drag it to another workspace. It has no key until you record one, and it needs no screen recording permission.
+- Hold a workspace key to look at that workspace, and release it to return to the window you came from. A short press still switches, with no delay. Off by default.
 - Place the windows of different apps at the same time. An app that is slow or frozen no longer holds up the others.
 - Keep saved layouts and snapping settings when the AeroSpace file they were used with no longer loads. The next change used to erase them.
 - Number displays from left to right in saved layouts with every keymap.
