@@ -8,6 +8,7 @@ Usage
   rektile --version
   rektile preview LAYOUT COUNT [WIDTH HEIGHT]
   rektile check-config PATH | default-config | check-aerospace PATH
+  rektile completions zsh|bash|fish
   rektile status | windows | show | palette | overview | recent-windows | reload | pause | resume | undo [N] | redo [N] | timeline
   rektile enable on [--wait] | enable off | enable toggle
   rektile profile rektile|aerospace|personal|omarchy|rectangle|spectacle
@@ -140,6 +141,30 @@ priv fn launch_local(args: Vec<str>) -> u8
     if ok.is_some() { 0 } else { 1 }
 }
 
+priv fn socket_path(debug: bool) -> str needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    let folder = if debug { "Rektile Debug" } else { "Rektile" }
+    std.sys.Env.var("REKTILE_SOCKET") ?? "$home/Library/Application Support/$folder/control.sock"
+}
+
+/// Names of workspaces and layouts come from the app, if it is running.
+priv fn suggestions(before: [str]) -> Vec<str>
+    needs { std.sys.Env, std.sys.Stdio, std.sys.Unix, std.sys.Net, std.sys.Poll, std.sys.Clock } {
+    let list: Vec<str> = []
+    let question = match candidates(before) {
+        .Words(words) => return words
+        .Workspaces(words) => {
+            list = move words
+            "list-workspaces --all"
+        }
+        .Plans => "list-plans"
+    }
+    let answer: Option<str> = try request(socket_path(false), question)
+    let reply = std.json.decode<Reply>(answer ?? "") ?? Reply { ok: false }
+    for name in (reply.stdout ?? "").split("\n") { if !name.is_empty() { list.push(name.clone()) } }
+    list
+}
+
 priv fn quantity(n: u64, label: str) -> str {
     if n == 1 { "1 $label" } else { "$n ${label}s" }
 }
@@ -202,6 +227,19 @@ priv fn cli(args: Vec<str>) -> u8
         std.sys.Stdio.write_out("$result\n")?
         return 0
     }
+    if args[0] == "completions" {
+        let script: Option<str> = if args.len() == 2 { completion_script(args[1]) } else { .None }
+        let .Some(text) = script else {
+            std.sys.Stdio.eprintln("Expected completions zsh, bash or fish.")
+            return 2
+        }
+        std.sys.Stdio.write_out(text)?
+        return 0
+    }
+    if args[0] == "complete" {
+        for word in suggestions(args.slice(1, args.len())) { std.sys.Stdio.write_out("$word\n")? }
+        return 0
+    }
     let debug = args[0] == "--debug"
     let command = if debug { std.text.join(args.slice(1, args.len()), " ") } else { std.text.join(args, " ") }
     if !is_remote(command) {
@@ -214,10 +252,7 @@ priv fn cli(args: Vec<str>) -> u8
         command = std.json.encode(PipedRequest { action: command.clone(), stdin: move stdin })
         if command.len() > 65536 { return 2 }
     }
-    let home = std.sys.Env.var("HOME") ?? ""
-    let folder = if debug { "Rektile Debug" } else { "Rektile" }
-    let path = std.sys.Env.var("REKTILE_SOCKET") ?? "$home/Library/Application Support/$folder/control.sock"
-    let result = request(path, command) catch {
+    let result = request(socket_path(debug), command) catch {
         std.sys.IoError { kind: .TimedOut, .. } => {
             std.sys.Stdio.eprintln("Rektile did not reply within five seconds.")
             return 1

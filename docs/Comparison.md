@@ -44,7 +44,7 @@ Compared on 29 December 2026: Rektile 0.6.0, [Spaceman 0.3.11](https://github.co
 | Ready-made keymaps | Rektile, AeroSpace, Rectangle, Spectacle, Omarchy | Its own | Its own | Rectangle, Spectacle |
 | Shortcuts off in chosen apps | Yes | No | No | Yes, by ignoring the app |
 | Right ⌥ types while left ⌥ runs shortcuts | Yes, off by default | No | No | No |
-| Command line | Yes | Yes | Yes, with manual pages and shell completion | No, URL actions |
+| Command line | Yes, with shell completion | Yes | Yes, with manual pages and shell completion | No, URL actions |
 | Reacts to window events | Event stream for your scripts | No | Runs your commands | No |
 | App rules | Yes, without window titles | Yes, including window titles | Yes, including window titles | Ignore an app |
 | Drag a border to resize, a title bar to rearrange | Yes | Yes | Yes | No |

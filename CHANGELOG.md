@@ -12,6 +12,7 @@
 - Outline the window you are using, for a moment after each switch or all the time. The line lies around the window and never covers it. Off by default, in General.
 - Bring windows of different apps forward together if they are snapped side by side. Off by default, under Snapping → Options.
 - Keep floating windows above the tiles you are not using. The window you are using can still cover them. Off by default, in General.
+- Complete commands, snap actions, workspace names and saved layouts with the Tab key in zsh, bash and fish. See the guide for the line to add.
 
 **Better**
 

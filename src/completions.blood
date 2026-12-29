@@ -1,0 +1,77 @@
+namespace rektile
+
+/// What may follow the words that are already on the command line.
+priv enum Candidates {
+    Words(Vec<str>)
+    Workspaces(Vec<str>)
+    Plans
+}
+
+priv fn words_of(text: str) -> Vec<str> {
+    [word.clone() for word in text.split(" ") if !word.is_empty()]
+}
+
+priv const VERBS: str = "status windows show palette overview recent-windows timeline reload pause resume undo redo enable profile group borrow open-app scratchpad pin pseudo scrolling save-layout window-plan list-plans grid-overlay minimize-display snap list-apps list-monitors list-windows list-workspaces list-modes list-bindings workspace workspace-back-and-forth focus-back-and-forth move-node-to-workspace move-app-to-workspace move-node-to-monitor move-workspace-to-monitor focus-monitor summon-workspace join-with swap resize fullscreen balance-sizes flatten-workspace-tree mode reload-config subscribe layout focus move join promote send follow split cycle rotate grow shrink balance float zoom gap margin ratio smart solo-width raise place preview default-config check-config check-aerospace completions help"
+
+priv fn candidates(before: [str]) -> Candidates {
+    if before.is_empty() { return .Words(words_of(VERBS)) }
+    let last = before[before.len() - 1]
+    if last == "--window-id" { return .Words([]) }
+    if before.len() > 1 {
+        return .Words(if before[0] == "group" && last == "join" { words_of("left right up down") }
+            else if before[0] == "group" && last == "focus" { words_of("next prev") }
+            else if before[0] == "snap" || before[0] == "focus" || before[0] == "move" { words_of("--window-id") }
+            else { [] })
+    }
+    match before[0] {
+        "focus" => .Words(words_of("left right up down next prev app-next app-prev"))
+        "move" | "join" | "join-with" => .Words(words_of("left right up down"))
+        "swap" => .Words(words_of("left right up down"))
+        "layout" => .Words(words_of("tall wide center columns rows grid split accordion tiles floating tiling"))
+        "workspace" => .Workspaces(words_of("next prev back"))
+        "send" | "follow" | "summon-workspace" | "move-node-to-workspace" | "move-app-to-workspace" => .Workspaces([])
+        "window-plan" => .Plans
+        "snap" => .Words([name.clone() for name in SNAP_NAMES])
+        "group" => .Words(words_of("toggle leave join focus"))
+        "scratchpad" => .Words(words_of("move toggle restore"))
+        "scrolling" => .Words(words_of("toggle on off wider narrower"))
+        "split" => .Words(words_of("right down auto"))
+        "resize" => .Words(words_of("smart smart-opposite width height"))
+        "smart" | "fullscreen" => .Words(words_of("on off"))
+        "solo-width" => .Words(words_of("off"))
+        "enable" => .Words(words_of("on off toggle"))
+        "profile" => .Words(words_of("rektile aerospace personal omarchy rectangle spectacle"))
+        "focus-monitor" | "move-node-to-monitor" | "move-workspace-to-monitor" => .Words(words_of("left right up down next prev main"))
+        "list-windows" | "list-workspaces" => .Words(words_of("--all --focused --json --count --format"))
+        "list-apps" | "list-monitors" => .Words(words_of("--json --count --format"))
+        "subscribe" => .Words(words_of("--all --no-send-initial"))
+        "reload-config" => .Words(words_of("--dry-run"))
+        "preview" => .Words(words_of("tall wide center columns rows grid split accordion"))
+        "completions" => .Words(words_of("zsh bash fish"))
+        _ => .Words([])
+    }
+}
+
+/// A shell only passes on the words before the cursor. What may follow is
+/// decided here, so the three scripts never get out of date.
+priv fn completion_script(shell: str) -> Option<str> {
+    match shell {
+        "zsh" => .Some(r#"#compdef rektile
+_rektile() {
+  local -a found
+  found=("${(@f)$(rektile complete "${(@)words[2,CURRENT-1]}" 2>/dev/null)}")
+  compadd -a found
+}
+if [[ $funcstack[1] == _rektile ]]; then _rektile "$@"; else compdef _rektile rektile; fi
+"#)
+        "bash" => .Some(r#"_rektile() {
+  local before=("${COMP_WORDS[@]:1:COMP_CWORD-1}") IFS=$'\n'
+  COMPREPLY=($(compgen -W "$(rektile complete "${before[@]}" 2>/dev/null)" -- "${COMP_WORDS[COMP_CWORD]}"))
+}
+complete -F _rektile rektile
+"#)
+        "fish" => .Some(r#"complete -c rektile -f -a '(rektile complete (commandline -opc)[2..-1] 2>/dev/null)'
+"#)
+        _ => .None
+    }
+}

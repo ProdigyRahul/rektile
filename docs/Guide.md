@@ -145,6 +145,14 @@ rt="$HOME/Applications/Rektile.app/Contents/Helpers/rektile"
 "$rt" list-windows --all --format '%{app-name} %{workspace}'
 ```
 
+With `rektile` on your `PATH`, the Tab key completes commands, snap actions, workspace names and saved layouts. Add one line to the settings of your shell:
+
+```sh
+eval "$(rektile completions zsh)"    # ~/.zshrc, after compinit
+eval "$(rektile completions bash)"   # ~/.bash_profile
+rektile completions fish | source    # ~/.config/fish/config.fish
+```
+
 `preview`, `default-config`, `check-config PATH` and `check-aerospace PATH` run offline. The remaining desktop commands operate on the current mode of the running app. A successful command acknowledges a model update. Physical window changes run asynchronously. Commands return 0 for success, 1 for a connection or runtime failure and 2 for invalid input. Use `--debug` before a desktop command to address Rektile Debug.
 
 ## Configuration

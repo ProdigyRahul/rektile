@@ -1,0 +1,28 @@
+namespace rektile
+
+test "every completion of one word is a command that runs" {
+    let .Words(verbs) = candidates([]) else { assert false; return }
+    let offline: Vec<str> = ["preview", "default-config", "check-config", "check-aerospace", "completions", "help"]
+    let partial: Vec<str> = ["group", "resize", "list-windows", "list-workspaces", "list-apps", "list-monitors", "layout"]
+    for verb in verbs {
+        assert verb == "help" || verb.starts_with("list-") || HELP.contains(verb)
+        if offline.contains(verb) { continue }
+        let options: Vec<str> = match candidates([verb.clone()]) {
+            .Words(words) => words
+            .Workspaces(words) => words
+            .Plans => []
+        }
+        // These take more words after the one that is suggested.
+        if partial.contains(verb) { continue }
+        for option in options { assert is_remote("$verb $option") }
+    }
+}
+
+test "completions follow the words before the cursor" {
+    assert candidates(["group", "join"]) is .Words(directions) && directions.len() == 4
+    assert candidates(["snap"]) is .Words(actions) && actions.contains("left-half") && actions.len() == SNAP_NAMES.len()
+    assert candidates(["workspace"]) is .Workspaces(_) && candidates(["window-plan"]) is .Plans
+    assert candidates(["raise", "4"]) is .Words(rest) && rest.is_empty()
+    for shell in ["zsh", "bash", "fish"] { assert (completion_script(shell) ?? "").contains("rektile complete ") }
+    assert completion_script("tcsh").is_none()
+}
