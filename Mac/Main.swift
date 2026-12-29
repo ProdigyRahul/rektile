@@ -7,9 +7,17 @@ enum RektileMain {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         #if DEBUG
-            if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--snapshot" {
+            let arguments = CommandLine.arguments
+            if arguments.count == 3 && ["--snapshot", "--showcase"].contains(arguments[1]) {
                 app.finishLaunching()
-                do { try Snapshots.write(to: URL(fileURLWithPath: CommandLine.arguments[2])) } catch {
+                let directory = URL(fileURLWithPath: arguments[2])
+                do {
+                    if arguments[1] == "--snapshot" {
+                        try Snapshots.write(to: directory)
+                    } else {
+                        try Showcase.write(to: directory)
+                    }
+                } catch {
                     print(error)
                     exit(1)
                 }

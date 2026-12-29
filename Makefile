@@ -10,7 +10,7 @@ CLI := .build/rektile
 SWIFT_PATHS := Mac Tests Package.swift scripts/icon.swift Benchmarks/*.swift Benchmarks/Comparison/*.swift
 SWIFT_NATIVE := ./scripts/swift-native.sh
 
-.PHONY: bench-host bench-ax bench-ui bench-navigation setup check engine native cli app debug install run preview test test-ax test-navigation test-local test-ui test-install test-release stress bench lint format verify snapshots zip release clean
+.PHONY: bench-host bench-ax bench-ui bench-navigation setup check engine native cli app debug install run preview test test-ax test-navigation test-local test-ui test-install test-release stress bench lint format verify snapshots previews zip release clean
 
 setup:
 	./scripts/setup.sh
@@ -145,6 +145,19 @@ verify: lint test stress app debug
 snapshots: native
 	$(SWIFT_NATIVE) debug build
 	"$$(swift build --show-bin-path)/Rektile" --snapshot .build/previews
+
+# Redraw the README images. Needs img2webp and cwebp from Homebrew's webp.
+previews: native
+	$(SWIFT_NATIVE) debug build
+	mkdir -p .build/showcase
+	"$$(swift build --show-bin-path)/Rektile" --showcase .build/showcase
+	for theme in light dark; do \
+		(cd .build/showcase/demo-$$theme && img2webp -loop 0 -lossy -q 90 -m 6 $$(cat frames) \
+			-o ../../../docs/previews/demo-$$theme.webp) || exit 1; \
+	done
+	for image in .build/showcase/*.png; do \
+		cwebp -quiet -q 90 -m 6 "$$image" -o "docs/previews/$$(basename "$$image" .png).webp" || exit 1; \
+	done
 
 zip: app
 	./scripts/archive.sh

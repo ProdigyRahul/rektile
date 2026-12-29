@@ -9,45 +9,14 @@
         static func write(to directory: URL) throws {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let controller = try Controller(persistent: false)
-            let root = RootView(controller: controller)
-            let view = NSHostingView(rootView: root)
-            view.sizingOptions = []
-            let window = NSWindow(
-                contentRect: CGRect(x: 0, y: 0, width: 1120, height: 630),
-                styleMask: [.titled, .resizable, .closable, .miniaturizable, .fullSizeContentView],
-                backing: .buffered, defer: false)
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.contentView = view
-            window.isReleasedWhenClosed = false
-            window.alphaValue = 0
-            window.orderFront(nil)
+            let window = makeWindow(for: controller)
             defer { window.close() }
             func render(
                 _ name: String, dark: Bool = false, width: Int = 1120, height: Int = 630,
                 panel: NSPanel? = nil
             ) throws {
-                let window: NSWindow = panel ?? window
-                guard let view = window.contentView else { throw SettingsError("Missing content view.") }
-                window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-                window.setFrame(CGRect(x: 0, y: 0, width: width, height: height), display: true)
-                view.frame = CGRect(x: 0, y: 0, width: width, height: height)
-                view.layoutSubtreeIfNeeded()
-                RunLoop.main.run(until: Date().addingTimeInterval(0.36))
-                view.layoutSubtreeIfNeeded()
-                window.displayIfNeeded()
-                guard
-                    let rep = NSBitmapImageRep(
-                        bitmapDataPlanes: nil, pixelsWide: width * 2, pixelsHigh: height * 2,
-                        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-                else { throw SettingsError("Cannot create preview bitmap.") }
-                rep.size = view.bounds.size
-                view.cacheDisplay(in: view.bounds, to: rep)
-                guard let png = rep.representation(using: .png, properties: [:]) else {
-                    throw SettingsError("Cannot encode preview.")
-                }
-                try png.write(to: directory.appendingPathComponent(name + ".png"))
+                let rep = try capture(panel ?? window, dark: dark, width: width, height: height)
+                try save(rep, to: directory.appendingPathComponent(name + ".png"))
             }
             try render("workspace")
             let editor = NSPanel(
@@ -122,6 +91,51 @@
             try controller.selectProfile(.rectangle)
             controller.perform("snap tile-all")
             try render("rectangle", width: 1024, height: 576)
+        }
+
+        static func makeWindow(for controller: Controller) -> NSWindow {
+            let view = NSHostingView(rootView: RootView(controller: controller))
+            view.sizingOptions = []
+            let window = NSWindow(
+                contentRect: CGRect(x: 0, y: 0, width: 1120, height: 630),
+                styleMask: [.titled, .resizable, .closable, .miniaturizable, .fullSizeContentView],
+                backing: .buffered, defer: false)
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.contentView = view
+            window.isReleasedWhenClosed = false
+            window.alphaValue = 0
+            window.orderFront(nil)
+            return window
+        }
+
+        static func capture(
+            _ window: NSWindow, dark: Bool, width: Int, height: Int
+        ) throws -> NSBitmapImageRep {
+            guard let view = window.contentView else { throw SettingsError("Missing content view.") }
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            window.setFrame(CGRect(x: 0, y: 0, width: width, height: height), display: true)
+            view.frame = CGRect(x: 0, y: 0, width: width, height: height)
+            view.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.36))
+            view.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            guard
+                let rep = NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: width * 2, pixelsHigh: height * 2,
+                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+            else { throw SettingsError("Cannot create preview bitmap.") }
+            rep.size = view.bounds.size
+            view.cacheDisplay(in: view.bounds, to: rep)
+            return rep
+        }
+
+        static func save(_ rep: NSBitmapImageRep, to url: URL) throws {
+            guard let png = rep.representation(using: .png, properties: [:]) else {
+                throw SettingsError("Cannot encode preview.")
+            }
+            try png.write(to: url)
         }
     }
 #endif
