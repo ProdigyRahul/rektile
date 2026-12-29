@@ -5,6 +5,6 @@ Package {
     caps: [.Process, .Fs, .Env, .Stdio, .Net, .Clock]
     toolchain: "0.0.26"
     src: "src"
-    ffi: Ffi { symbols: ["rt_step", "rt_same_desks", "rt_same_screens", "rt_same_windows", "rt_validate", "rt_preferences", "rt_aero_profile", "rt_query", "rt_destination", "rt_chord", "rt_expression", "rt_snap_bindings", "rt_snap_edge", "rt_snap_glyph", "rt_window_rule", "rt_native_action", "rt_implicit_move", "rt_pointer_window", "rt_swipe", "rt_pauses_in_secure_input", "rt_custom_frame", "rt_split_display", "rt_capture_frame", "rt_window_plan", "rt_duplicate_placement"] }
+    ffi: Ffi { symbols: ["rt_step", "rt_same_desks", "rt_same_screens", "rt_same_windows", "rt_validate", "rt_preferences", "rt_aero_profile", "rt_query", "rt_destination", "rt_chord", "rt_expression", "rt_snap_bindings", "rt_snap_edge", "rt_snap_glyph", "rt_snap_shares", "rt_window_rule", "rt_native_action", "rt_implicit_move", "rt_pointer_window", "rt_swipe", "rt_pauses_in_secure_input", "rt_custom_frame", "rt_split_display", "rt_capture_frame", "rt_window_plan", "rt_duplicate_placement"] }
     deps: [Dep { name: "toml", source: .Blood }]
 }

@@ -1,0 +1,111 @@
+namespace rektile
+
+/// No divider makes a window narrower or lower than this.
+priv const LINKED_SPAN: i64 = 120
+/// Apps round their size, to a whole row of text for example, so windows that
+/// belong together may stand a little further apart than the gap.
+priv const LINKED_SLACK: i64 = 16
+
+@derive(Copy)
+priv struct Border { client: u64, far: bool }
+
+priv fn border(r: Rect, across: bool, far: bool) -> i64 {
+    let start = if across { r.x } else { r.y }
+    if far { start + (if across { r.w } else { r.h }) } else { start }
+}
+
+priv fn moved_border(r: Rect, across: bool, far: bool, by: i64) -> Rect {
+    if across { return if far { Rect { w: r.w + by, ..r } } else { Rect { x: r.x + by, w: r.w - by, ..r } } }
+    if far { Rect { h: r.h + by, ..r } } else { Rect { y: r.y + by, h: r.h - by, ..r } }
+}
+
+/// Whether two windows stand side by side, or one above the other.
+priv fn faces(a: Rect, b: Rect, across: bool) -> bool {
+    border(a, !across, false) < border(b, !across, true) && border(b, !across, false) < border(a, !across, true)
+}
+
+/// Move the borders that meet the one the user dragged by as much. This
+/// follows the whole line, so a half next to two quarters moves both. It
+/// stops where one of the windows would become too small.
+priv fn drag_border(mut m: Model, i: u64, before: Rect, across: bool, far: bool, by: i64) {
+    let page = m.clients[i].page
+    let gap = gap_for(m, page, across)
+    let line: Vec<Border> = [Border { client: i, far }]
+    let next = 0u64
+    while next < line.len() {
+        let item = line[next]
+        next += 1
+        let own = if item.client == i { before } else { m.clients[item.client].home }
+        let at = border(own, across, item.far)
+        for j in 0..m.clients.len() {
+            let other = m.clients[j]
+            if other.page != page || other.snap.page == 0 || other.sleeping || other.state.concealed { continue }
+            let known = false
+            for seen in line { if seen.client == j { known = true; break } }
+            if known || !faces(own, other.home, across) { continue }
+            let there = border(other.home, across, !item.far)
+            let space = if item.far { there - at } else { at - there }
+            if space < 0 - 4 || space > gap + LINKED_SLACK { continue }
+            line.push(Border { client: j, far: !item.far })
+        }
+    }
+    if line.len() == 1 { return }
+    let least = std.i64.MIN
+    let most = std.i64.MAX
+    for item in line {
+        let r = if item.client == i { before } else { m.clients[item.client].home }
+        let size = border(r, across, true) - border(r, across, false)
+        let own = if across { m.clients[item.client].min_width } else { m.clients[item.client].min_height }
+        let room = size - std.num.min(size, std.num.max(own.to_i64(), LINKED_SPAN))
+        if item.far { least = std.num.max(least, 0 - room) } else { most = std.num.min(most, room) }
+    }
+    let step = std.num.clamp(by, least, most)
+    for item in line {
+        let r = m.clients[item.client].home
+        let shift = if item.client == i { step - by } else { step }
+        m.clients[item.client].home = moved_border(r, across, item.far, shift)
+        m.clients[item.client].snap.code = 146
+    }
+}
+
+/// `snap resized LEFT TOP RIGHT BOTTOM` says how far each border moved.
+priv fn drag_borders(mut m: Model, i: u64, args: [str]) -> bool {
+    let moved: Vec<i64> = []
+    for arg in args {
+        let n = std.num.parse_i64(arg) ?? std.i64.MAX
+        if distance(n, 0) > 1000000 { return false }
+        moved.push(n)
+    }
+    if moved.len() != 4 || (moved[0] != 0 && moved[2] != 0) || (moved[1] != 0 && moved[3] != 0) { return false }
+    let now = m.clients[i].home
+    let before = Rect { x: now.x - moved[0], y: now.y - moved[1],
+        w: now.w + moved[0] - moved[2], h: now.h + moved[1] - moved[3] }
+    if !before.valid() { return false }
+    for side in 0..4 {
+        if moved[side] != 0 { drag_border(mut m, i, before, side % 2 == 0, side >= 2, moved[side]) }
+    }
+    true
+}
+
+/// A repeated shortcut that makes a snapped window wider or higher moves the
+/// line as well. The window stays in its cycle of sizes.
+priv fn follow_line(mut m: Model, i: u64, before: Rect) {
+    let now = m.clients[i].home
+    let state = m.clients[i].snap
+    let left = now.x - before.x
+    let top = now.y - before.y
+    let right = left + now.w - before.w
+    let bottom = top + now.h - before.h
+    if (left != 0 && right != 0) || (top != 0 && bottom != 0) { return }
+    for (across, far, by) in [(true, false, left), (true, true, right), (false, false, top), (false, true, bottom)] {
+        if by != 0 { drag_border(mut m, i, before, across, far, by) }
+    }
+    m.clients[i].snap = state
+}
+
+/// Whether a placement is one of several that share the display, so that
+/// another window can take the rest. Moving or scaling a window is not.
+@export("rt_snap_shares")
+pub fn snap_shares(code: u32) -> bool {
+    code <= 19 || (code >= 38 && code <= 50) || (code >= 53 && code <= 115) || code == 147
+}

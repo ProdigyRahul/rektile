@@ -192,6 +192,8 @@ pub struct SnapOptions {
     pub once: bool = false
     pub cross: bool = false
     pub same_size: bool = false
+    /// Resizing a snapped window also resizes the ones beside it.
+    pub linked: bool = false
     pub row_limit: u8 = 0
     pub column_limit: u8 = 0
     pub stage: i16 = 0

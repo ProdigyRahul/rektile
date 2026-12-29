@@ -1,4 +1,5 @@
 import AppKit
+import RektileBlood
 import SwiftUI
 
 extension Controller {
@@ -17,11 +18,15 @@ extension Controller {
         return (tile.frame.rect, others)
     }
 
-    /// Wait for the snap itself. It raises its window, which would take the
-    /// keyboard from the suggestions again.
-    func suggestWindows() {
+    /// Only a key, a menu or a drag may lead here. A script or a link that
+    /// places several windows must not have the keyboard taken away.
+    func suggestWindows(after action: String = "snap ") {
+        guard action.hasPrefix("snap ") else { return }
         suggesting?.cancel()
-        guard input.suggestsWindows == true, isLive, openSpace != nil else { return }
+        guard input.suggestsWindows == true, isLive, let code = engine.selectedTile?.snap.code,
+            action.hasPrefix("snap fill") || rt_snap_shares(code), openSpace != nil
+        else { return }
+        // The snap raises its window, which would take the keyboard again.
         let (placement, current) = (writeTask, revision)
         suggesting = Task { [weak self] in
             await placement?.value

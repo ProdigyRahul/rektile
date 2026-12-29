@@ -277,6 +277,7 @@ final class Controller {
         if !automatic { logoutUntil = nil }
         do {
             try dispatch(action, activate: activate)
+            if !automatic { suggestWindows(after: action) }
             return true
         } catch {
             if !activate || (error as? EngineError) != .unavailable { notify(error.localizedDescription) }
@@ -377,7 +378,6 @@ final class Controller {
         if isLive {
             let changedFocus = old.page != engine.page || old.selected != engine.selected
             apply(focus: activate || changedFocus || action == "zoom" || engine.effective == .accordion)
-            if action.hasPrefix("snap ") { suggestWindows() }
         }
         rememberSoon()
         onChange?()

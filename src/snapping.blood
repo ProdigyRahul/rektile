@@ -42,7 +42,8 @@ priv fn release_snap(mut m: Model, i: u64, args: [str]) -> bool {
     if item.snap.page == 0 || !item.floating { return false }
     if args[0] == "resized" {
         m.clients[i].snap.code = 146
-        return args.len() == 1
+        if args.len() == 1 || !m.policy.snap.linked { return args.len() == 1 || args.len() == 5 }
+        return drag_borders(mut m, i, args[1..args.len()])
     }
     if args.len() != 3 || item.snap.code >= 146 { return false }
     let x = std.num.parse_i64(args[1]) ?? std.i64.MAX
@@ -314,6 +315,8 @@ priv fn snap_run(mut m: Model, req: Request, id: u64) -> bool {
             }
         }
     }
+    let before = m.clients[i].home
     stage_snap(mut m, i, code, turns, frame)
+    if m.policy.snap.linked && repeated { follow_line(mut m, i, before) }
     true
 }

@@ -12,6 +12,7 @@ struct SnapPreferences: Codable, Sendable, Equatable {
     var stageInset: Int16?
     var crossDisplay: Bool?
     var sameSizeStack: Bool?
+    var linked: Bool?
     var rowLimit: UInt8?
     var columnLimit: UInt8?
     var gap: UInt32 = 0
@@ -21,7 +22,8 @@ struct SnapPreferences: Codable, Sendable, Equatable {
         .init(
             width: width, height: height, step: UInt16(clamping: step), percent: UInt8(clamping: percent),
             once: once,
-            cross: crossDisplay == true, same_size: sameSizeStack == true, row_limit: rowLimit ?? 3,
+            cross: crossDisplay == true, same_size: sameSizeStack == true, linked: linked == true,
+            row_limit: rowLimit ?? 3,
             column_limit: columnLimit ?? 3, stage: stageInset ?? 0)
     }
 

@@ -371,17 +371,27 @@ extension Controller {
 
     /// A snapped window that is dragged away gets its earlier size back.
     private func handleSnapped(result: Inventory, prior: Engine) throws -> Bool {
-        guard let start = draggedFrom, start.window == result.active, let point = dragPath?.end,
+        guard let start = draggedFrom, start.window == result.active, let path = dragPath,
             let tile = engine.tiles.first(where: { $0.id == start.window }), tile.floating, tile.snap.page != 0,
             let now = result.seen.first(where: { $0.id == tile.id })?.frame.rect
         else { return false }
         let moved = Self.dragged(from: start.frame, to: now)
         if moved && now.approximatelyEquals(start.frame, tolerance: 20) { return true }
-        let action = moved ? "release \(Int(point.x)) \(Int(point.y))" : "resized"
+        var action = "resized"
+        if moved {
+            action = "release \(Int(path.end.x)) \(Int(path.end.y))"
+        } else if let borders = Self.draggedBorders(from: start.frame, to: now, along: path) {
+            action += borders.map { " \($0)" }.joined()
+        }
+        let old = engine
         do { try engine.execute("snap \(action) --window-id \(tile.id)") } catch EngineError.unavailable {
             return true
         }
-        if moved { history.record(prior) }
+        // Resizing one window needs no undo step. Moving its neighbors does.
+        let linked = zip(old.tiles, engine.tiles).contains {
+            $0.id != tile.id && $0.frame.rect != $1.frame.rect
+        }
+        if moved || linked { history.record(prior) }
         return true
     }
 

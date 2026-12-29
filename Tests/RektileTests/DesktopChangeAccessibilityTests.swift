@@ -481,4 +481,44 @@ extension AccessibilityTests {
         #expect(app.engine.selectedTile?.frame.rect == first.frame.rect)
         await session.end()
     }
+
+    @Test @MainActor func draggingALineResizesTheSnappedWindowsBesideIt() async throws {
+        let session = try await Session()
+        let app = session.app
+        try app.selectProfile(.rectangle)
+        try app.changeSnapping {
+            var snap = $0.snapping
+            snap.linked = true
+            $0.snap = snap
+        }
+        let ids = app.engine.visibleTiles.map(\.id)
+        try #require(ids.count == 3)
+        for (id, place) in zip(ids, ["top-right", "bottom-right", "left-half"]) {
+            try app.dispatch("raise \(id)", activate: true)
+            try app.dispatch("snap \(place)", activate: true)
+            await app.writeTask?.value
+        }
+        await app.refreshTask?.value
+        let half = try #require(app.engine.selectedTile).frame.rect
+        let element = try #require(
+            session.windows.first { $0.snapshot()?.rect.approximatelyEquals(half) == true })
+        var dragged = half
+        dragged.size.width += 60
+        #expect(element.place(dragged, from: half))
+        app.isDragging = true
+        app.dragPath = (CGPoint(x: half.maxX, y: half.midY), CGPoint(x: dragged.maxX, y: half.midY))
+        app.scheduleScan(.frame, immediately: true)
+        #expect(try await session.eventually { !app.isDragging })
+        await app.writeTask?.value
+        #expect(app.engine.selectedTile?.frame.rect == dragged)
+        for id in ids.prefix(2) {
+            let frame = try #require(app.engine.tiles.first { $0.id == id }).frame.rect
+            #expect(abs(frame.minX - dragged.maxX) <= 2)
+            #expect(session.shown().contains { $0.approximatelyEquals(frame, tolerance: 2) })
+        }
+        try app.dispatch("undo", activate: false)
+        await app.writeTask?.value
+        #expect(app.engine.selectedTile?.frame.rect == half)
+        await session.end()
+    }
 }

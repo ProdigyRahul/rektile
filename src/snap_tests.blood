@@ -286,3 +286,84 @@ test "fill takes the largest space that snapped windows leave free" {
     assert !m.command("snap fill --window-id 4")
     assert m.command("snap restore --window-id 3") && m.clients[2].frame.w == 500
 }
+
+priv fn pull_snapped(mut m: Model, id: u64, left: i64, top: i64, right: i64, bottom: i64) -> bool {
+    let seen = [Observation { id: c.id, app: c.app, frame: c.frame, min_width: c.min_width } for c in m.clients]
+    for i in 0..seen.len() {
+        let r = seen[i].frame
+        if seen[i].id == id {
+            seen[i].frame = Rect { x: r.x + left, y: r.y + top, w: r.w - left + right, h: r.h - top + bottom }
+        }
+    }
+    m.observe(seen, id)
+    m.command("snap resized $left $top $right $bottom --window-id $id")
+}
+
+priv fn linked_fixture() -> Model {
+    let m = Model.new(Rect { w: 1600, h: 1000 })
+    m.policy = Policy { manual: true, snap: SnapOptions { linked: true } }
+    m.session.gap = 10
+    m.session.margin = 0
+    let seen: Vec<Observation> = []
+    for id in 1u64..5 { seen.push(Observation { id, frame: Rect { x: 100, y: 100, w: 500, h: 400 } }) }
+    m.observe(seen, 1)
+    assert m.command("snap left-half --window-id 1")
+    assert m.command("snap top-right --window-id 2") && m.command("snap bottom-right --window-id 3")
+    m
+}
+
+test "dragging the line between snapped windows resizes every window along it" {
+    let m = linked_fixture()
+    assert pull_snapped(mut m, 1, 0, 0, 100, 0)
+    assert m.clients[0].frame == Rect { x: 0, y: 0, w: 895, h: 1000 }
+    assert m.clients[1].frame == Rect { x: 905, y: 0, w: 695, h: 495 }
+    assert m.clients[2].frame == Rect { x: 905, y: 505, w: 695, h: 495 }
+    // The other side of the same line moves the quarter below it too.
+    assert pull_snapped(mut m, 2, -200, 0, 0, 0)
+    assert m.clients[0].frame.w == 695 && m.clients[1].frame.x == 705 && m.clients[2].frame.x == 705
+    // A corner moves both lines. The half is as high as the display.
+    assert pull_snapped(mut m, 2, 50, 0, 0, 80)
+    assert m.clients[1].frame == Rect { x: 755, y: 0, w: 845, h: 575 }
+    assert m.clients[2].frame == Rect { x: 755, y: 585, w: 845, h: 415 }
+    assert m.clients[0].frame == Rect { x: 0, y: 0, w: 745, h: 1000 }
+    assert m.clients[3].frame == Rect { x: 100, y: 100, w: 500, h: 400 }
+    assert m.command("snap restore --window-id 3") && m.clients[2].frame.w == 500
+}
+
+test "a line between snapped windows stops at the smallest size and can be turned off" {
+    let m = linked_fixture()
+    m.clients[2].min_width = 600
+    assert pull_snapped(mut m, 1, 0, 0, 700, 0)
+    assert m.clients[2].frame.w == 600 && m.clients[1].frame.w == 600 && m.clients[0].frame.w == 990
+    // The border at the edge of the display has nobody beside it.
+    assert pull_snapped(mut m, 1, 40, 0, 0, 0)
+    assert m.clients[0].frame.x == 40 && m.clients[1].frame.w == 600
+    assert !m.command("snap resized 1 0 1 0 --window-id 1") && !m.command("snap resized 1 0 --window-id 1")
+    let before = m.clients[1].frame
+    m.policy.snap.linked = false
+    assert pull_snapped(mut m, 1, 0, 0, -90, 0)
+    assert m.clients[1].frame == before
+}
+
+test "only placements that share the display ask for more windows" {
+    for name in ["left-half", "top-right", "first-third", "last-fourth", "top-left-sixth", "bottom-right-sixteenth"] {
+        assert snap_shares((snap_code(name) ?? 999).to_u32())
+    }
+    for name in ["maximize", "larger", "center", "restore", "move-left", "next-display", "tile-all", "halve-width-left"] {
+        assert !snap_shares((snap_code(name) ?? 0).to_u32())
+    }
+}
+
+test "a repeated size moves the line between snapped windows and keeps its cycle" {
+    let m = linked_fixture()
+    assert m.command("snap left-half --window-id 1")
+    let wide = m.clients[0].frame.w
+    assert wide > 1000 && m.clients[1].frame.x == wide + 10 && m.clients[2].frame.x == wide + 10
+    assert m.clients[1].frame.w == 1600 - wide - 10 && m.clients[0].snap.turns == 1
+    assert m.command("snap left-half --window-id 1") && m.clients[0].frame.w < 600
+    assert m.clients[1].frame.x == m.clients[0].frame.w + 10
+    // A window that goes elsewhere takes nobody along.
+    let others = (m.clients[1].frame, m.clients[2].frame)
+    for name in ["maximize", "left-half", "top-left"] { assert m.command("snap $name --window-id 1") }
+    assert (m.clients[1].frame, m.clients[2].frame) == others
+}

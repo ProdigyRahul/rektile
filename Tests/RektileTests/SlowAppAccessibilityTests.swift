@@ -150,7 +150,11 @@ extension AccessibilityTests {
         }
         #expect(try await session.eventually { app.engine.visibleTiles.count == 3 && app.engine.selected != 0 })
         await app.writeTask?.value
-        try app.dispatch("snap left-half", activate: true)
+        // A script that places windows is not asked.
+        _ = app.reply(to: "snap right-half")
+        await app.writeTask?.value
+        #expect(app.suggesting == nil && panel == nil)
+        #expect(app.perform("snap left-half", activate: true))
         #expect(try await session.eventually { panel?.isVisible == true })
         // Neither the raised window nor a scan may take it away again.
         try await Task.sleep(for: .milliseconds(500))
