@@ -6,6 +6,7 @@ struct Display: Sendable, Identifiable {
     let bounds: CGRect
     let usable: CGRect
     var builtIn = false
+    var dockAtRight = false
 
     var workArea: WorkArea { WorkArea(id: id, area: Frame(usable), page: 0) }
 
@@ -25,8 +26,45 @@ struct Display: Sendable, Identifiable {
                 id: number.uint64Value, name: screen.localizedName,
                 bounds: accessibilityRect(screen.frame, primaryTop: primaryTop),
                 usable: accessibilityRect(screen.visibleFrame, primaryTop: primaryTop),
-                builtIn: CGDisplayIsBuiltin(number.uint32Value) != 0)
+                builtIn: CGDisplayIsBuiltin(number.uint32Value) != 0,
+                dockAtRight: screen.visibleFrame.maxX < screen.frame.maxX - 1)
         }
+    }
+}
+
+extension Array where Element == Display {
+    /// The screen edge that hidden windows are moved to, one point short of
+    /// disappearing. macOS pushes a window back out from under a Dock on
+    /// the right, so then they go to the left edge.
+    func parking(_ size: CGSize) -> CGPoint {
+        guard let right = self.max(by: { $0.bounds.maxX < $1.bounds.maxX }),
+            let left = self.min(by: { $0.bounds.minX < $1.bounds.minX })
+        else { return .zero }
+        let edge = right.dockAtRight ? left : right
+        // AppKit keeps a title bar above the Dock. Requesting the
+        // physical bottom edge instead forces a clamp and makes the
+        // preflight record stale before the first move has completed.
+        return CGPoint(
+            x: right.dockAtRight ? left.bounds.minX - size.width + 1 : right.bounds.maxX - 1,
+            y: Swift.max(edge.usable.minY, edge.usable.maxY - 32))
+    }
+
+    /// A frame to give back to a window. Its display may be gone, or an app
+    /// may have opened the window where Rektile had hidden it.
+    func reachable(_ frame: CGRect, or fallback: CGRect) -> CGRect {
+        func shows(_ rect: CGRect) -> Bool {
+            contains {
+                let part = $0.bounds.intersection(rect)
+                return !part.isNull && part.width >= 80 && part.height >= 40
+            }
+        }
+        if isEmpty || shows(frame) { return frame }
+        if shows(fallback) { return fallback }
+        let area = self[0].usable
+        let size = CGSize(
+            width: Swift.min(frame.width, area.width), height: Swift.min(frame.height, area.height))
+        return CGRect(
+            origin: CGPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2), size: size)
     }
 }
 
@@ -44,7 +82,9 @@ struct ApplicationInfo: Sendable, Equatable {
             else { return nil }
             return ApplicationInfo(
                 pid: app.processIdentifier, name: app.localizedName ?? "Window",
-                bundleID: app.bundleIdentifier ?? "", launched: app.launchDate?.timeIntervalSince1970 ?? 0,
+                bundleID: app.bundleIdentifier ?? "",
+                launched: app.launchDate?.timeIntervalSince1970
+                    ?? Accessibility.startTime(app.processIdentifier),
                 hidden: app.isHidden)
         }.sorted { $0.pid < $1.pid }
     }

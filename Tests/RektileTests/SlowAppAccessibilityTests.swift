@@ -14,7 +14,9 @@ extension AccessibilityTests {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let bounds: CGRect
 
-        init(departed: @escaping (pid_t) -> Bool = { _ in false }) async throws {
+        let originals: [CGRect]
+
+        init(dockAtRight: Bool = false, departed: @escaping (pid_t) -> Bool = { _ in false }) async throws {
             try #require(Accessibility.trusted)
             fixture.executableURL = URL(
                 fileURLWithPath: try #require(ProcessInfo.processInfo.environment["REKTILE_FIXTURE"]))
@@ -29,12 +31,14 @@ extension AccessibilityTests {
             }
             windows = try #require(ax.windows).filter(\.movableWindow)
             try #require(windows.count == 3)
+            originals = windows.compactMap { $0.snapshot()?.rect }
             let info = ApplicationInfo(
                 pid: pid, name: "Fixture", bundleID: "fixture", launched: 1, hidden: false)
             let real = try #require(Display.connected().first)
             bounds = real.bounds
             let desk = Display(
-                id: real.id, name: "Test", bounds: real.bounds, usable: real.usable.insetBy(dx: 20, dy: 30))
+                id: real.id, name: "Test", bounds: real.bounds, usable: real.usable.insetBy(dx: 20, dy: 30),
+                dockAtRight: dockAtRight)
             let desktop = DesktopSource(
                 displays: { [desk] }, applications: { [info] }, frontmost: { pid }, departed: departed,
                 activate: { _ in })

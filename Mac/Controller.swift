@@ -82,6 +82,8 @@ final class Controller {
     @ObservationIgnored var frontPID: pid_t?
     @ObservationIgnored var previousPID: pid_t?
     @ObservationIgnored var returnedFocus: UInt64 = 0
+    /// The selected window, once macOS has reported it as focused.
+    @ObservationIgnored var confirmedFocus: UInt64 = 0
     @ObservationIgnored var wantsFocus = false
     @ObservationIgnored var refreshInventory = true
     @ObservationIgnored var refreshApplications = true
@@ -417,7 +419,7 @@ final class Controller {
         mode = .paused
         Task { [weak self] in
             guard let self else { return }
-            let errors = await self.server.restore(keepIdentities: true)
+            let errors = await self.server.restore(keepIdentities: true, displays: self.displays)
             self.busy = false
             if !errors.isEmpty { self.notify("Couldn’t restore \(errors.sorted().joined(separator: ", ")).") }
             self.onChange?()
@@ -428,7 +430,7 @@ final class Controller {
         stopMonitoring()
         saveTask?.cancel()
         flush()
-        if !isPreview { _ = await server.restore() }
+        if !isPreview { _ = await server.restore(displays: displays) }
     }
 
     func registerShortcuts() {

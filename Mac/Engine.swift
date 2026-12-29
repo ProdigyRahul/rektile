@@ -103,6 +103,8 @@ struct Engine {
     private var gapRules: [AeroProfile.GapOverride] = []
     private var monitorGaps: [UInt64: rektile_MonitorGaps] = [:]
     private var monitorLabels: [UInt8] = []
+    /// The workspace each disconnected display was showing.
+    private var lastPages: [UInt64: UInt64] = [:]
     private(set) var groups: [rektile_Branch] = []
     var pages: [UInt64] { names.indices.map { UInt64($0 + 1) } }
     func key(_ page: UInt64) -> String {
@@ -233,10 +235,21 @@ struct Engine {
         _ observations: [ObservedWindow], areas: [WorkArea], active: UInt64 = 0
     ) throws {
         var next = self
+        for screen in screens where !areas.contains(where: { $0.id == screen.id }) {
+            next.lastPages[screen.id] = screen.page
+        }
         next.screens = areas.map { area in
             var copy = area
             if let local = monitorGaps[area.id] { copy.gaps = local }
-            copy.page = screens.first(where: { $0.id == area.id })?.page ?? 0
+            if let current = screens.first(where: { $0.id == area.id }) {
+                copy.page = current.page
+            } else if let page = next.lastPages.removeValue(forKey: area.id),
+                !screens.contains(where: { $0.page == page })
+            {
+                copy.page = page
+            } else {
+                copy.page = 0
+            }
             return copy
         }
         try next.step(observations: observations, active: active, command: [])

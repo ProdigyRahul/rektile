@@ -71,14 +71,33 @@ priv fn admit(mut m: Model, move client: Client, at_root: bool) {
     m.clients.push(move item)
 }
 
+/// A visible floating window owns its frame. Anything else shows a frame
+/// that the layout or the parking corner gave it.
+priv fn placed_by_hand(m: Model, item: Client) -> bool {
+    item.floating && !item.state.concealed && !item.sleeping && m.screen(item.page).is_some() &&
+        m.desks[item.page - 1].zoomed != item.id
+}
+
+/// Dragging a floating window to another display moves it to the workspace
+/// shown there. Otherwise it would be pushed back to the display it left.
+priv fn follow_displays(mut m: Model) {
+    if m.screens.len() < 2 { return }
+    let moved: Vec<(u64, u64)> = []
+    for item in m.clients {
+        if !placed_by_hand(m, item) { continue }
+        let near = m.screens[m.closest(item.home)]
+        if near.page != item.page && near.page != 0 && near.area.intersection(item.home) > 0 {
+            moved.push((item.id, near.page))
+        }
+    }
+    for (id, page) in moved { let _ = stage_transfer(mut m, id, page, false) }
+}
+
 priv fn update_seen(mut m: Model, pos: u64, obs: Observation) -> bool {
     let item = m.clients[pos]
     let refit = (item.snap.code == 125 || item.snap.code == 126) &&
         (item.min_width != obs.min_width || item.min_height != obs.min_height)
-    if item.floating && !item.state.concealed && !item.sleeping && !obs.sleeping &&
-        m.screen(item.page).is_some() && m.desks[item.page - 1].zoomed != item.id {
-        m.clients[pos].home = obs.frame
-    }
+    if !obs.sleeping && placed_by_hand(m, item) { m.clients[pos].home = obs.frame }
     m.clients[pos].sleeping = obs.sleeping
     m.clients[pos].min_width = obs.min_width
     m.clients[pos].min_height = obs.min_height
@@ -99,6 +118,7 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
         } else { true }
         if stable {
             for i in 0..seen.len() { if update_seen(mut m, i, seen[i]) { refit = true } }
+            follow_displays(mut m)
             if refit { refit_snap_grids(mut m) }
             if active != 0 { let _ = m.focus(active) }
             m.arrange()
@@ -131,6 +151,7 @@ pub fn Model.observe(mut m: Model, seen: [Observation], active: u64) {
             min_width: obs.min_width, min_height: obs.min_height
         }, false)
     }
+    follow_displays(mut m)
     if refit { refit_snap_grids(mut m) }
     // A rule that assigns a new app to another desk must not steal focus.
     if active != 0 && m.index(active) is .Some(index) {

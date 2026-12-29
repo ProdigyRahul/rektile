@@ -55,6 +55,9 @@ actor WindowServer {
         var resumeFrame: CGRect?
         var requested: CGRect?
         var adjusted: CGRect?
+        var requestedAt = ContinuousClock.now
+        /// How often the app undid the same frame right after accepting it.
+        var bounces = 0
         var lowerWidth: Int32 = 0
         var lowerHeight: Int32 = 0
 
@@ -92,15 +95,16 @@ actor WindowServer {
             self.last = snapshot
         }
 
-        func restore() -> Bool {
+        func restore(on displays: [Display]) -> Bool {
             guard movedByRektile || parked != nil else { return true }
+            let home = displays.reachable(original, or: managedFrame)
             guard var current = element.snapshot() else { return false }
             if parked?.minimized == true && current.minimized {
                 guard element.setFlag(kAXMinimizedAttribute, false) else { return false }
                 current = element.snapshot() ?? current
             }
             guard !current.fullscreen else { return parked == nil }
-            let result = element.place(original, from: current.rect)
+            let result = element.place(home, from: current.rect)
             if result {
                 movedByRektile = false
                 parked = nil
@@ -132,13 +136,13 @@ actor WindowServer {
         self.pendingRecovery = journal.read()
     }
 
-    private func recover(_ app: ApplicationInfo, _ window: AXUIElement, _ snapshot: WindowSnapshot)
-        -> WindowSnapshot
-    {
+    private func recover(
+        _ app: ApplicationInfo, _ window: AXUIElement, _ snapshot: WindowSnapshot, on displays: [Display]
+    ) -> WindowSnapshot {
         guard let i = pendingRecovery.firstIndex(where: { $0.matches(app, snapshot) }) else { return snapshot }
         let marker = pendingRecovery[i]
         if marker.minimized && !window.setFlag(kAXMinimizedAttribute, false) { return snapshot }
-        if window.place(marker.original, from: snapshot.rect) {
+        if window.place(displays.reachable(marker.original, or: marker.original), from: snapshot.rect) {
             pendingRecovery.remove(at: i)
             return window.snapshot() ?? snapshot
         }
@@ -172,7 +176,9 @@ actor WindowServer {
             id: entry.id, name: owner.name, bundleID: owner.bundleID, pid: owner.pid)
     }
 
-    func scan(apps: [ApplicationInfo], frontmost: pid_t?, rules: [AppRule]) -> Inventory {
+    func scan(apps: [ApplicationInfo], frontmost: pid_t?, rules: [AppRule], displays: [Display] = [])
+        -> Inventory
+    {
         var inventory = Inventory()
         var retained: [UInt64: Tracked] = [:]
         retained.reserveCapacity(entries.count)
@@ -189,7 +195,7 @@ actor WindowServer {
             let previousForPID = byPID[app.pid] ?? []
             let old = previousForPID.first?.owner.launched == app.launched ? previousForPID : []
             if rule?.behavior == .ignore {
-                for entry in old { _ = entry.restore() }
+                for entry in old { _ = entry.restore(on: displays) }
                 continue
             }
             let application = AXUIElement.application(app.pid)
@@ -226,7 +232,10 @@ actor WindowServer {
             let indexed =
                 old.count > 4
                 ? Dictionary(old.map { ($0.element, $0) }, uniquingKeysWith: { first, _ in first }) : nil
-            let focused = frontmost == app.pid ? application.focusedWindow : nil
+            var focused = frontmost == app.pid ? application.focusedWindow : nil
+            if let sheet = focused, !windows.contains(where: { CFEqual($0, sheet) }) {
+                focused = sheet.parentWindow
+            }
             for window in windows {
                 AXUIElementSetMessagingTimeout(window, 0.12)
                 var previous = indexed == nil ? old.first { CFEqual($0.element, window) } : indexed?[window]
@@ -260,7 +269,7 @@ actor WindowServer {
                     previous = tile
                 }
                 let before = previous?.last.rect
-                if !pendingRecovery.isEmpty { state = recover(app, window, state) }
+                if !pendingRecovery.isEmpty { state = recover(app, window, state, on: displays) }
                 let entry: Tracked
                 if let previous {
                     entry = previous
@@ -357,6 +366,18 @@ actor WindowServer {
             return true
         }
         if !current.approximatelyEquals(frame) {
+            // Some apps accept a frame and undo it a moment later. Accept
+            // what such an app insists on instead of asking forever.
+            let again = entry.parked == nil && entry.requested == frame
+            entry.bounces = again && .now - entry.requestedAt < .seconds(1) ? entry.bounces + 1 : 0
+            entry.requestedAt = .now
+            let resized = !current.offsetBy(dx: frame.minX - current.minX, dy: frame.minY - current.minY)
+                .approximatelyEquals(frame)
+            if entry.bounces > (resized ? 3 : 8) {
+                entry.adjusted = current
+                entry.resumeFrame = nil
+                return true
+            }
             writes.set(element)
             defer { writes.set(nil) }
             entry.movedByRektile = true
@@ -371,6 +392,15 @@ actor WindowServer {
                 placed = element.place(frame, from: current, visible: visible)
             }
             measured = measured ?? element.snapshot()
+            // macOS can limit a window to the height of the display that it
+            // is leaving. Once it has arrived, the full size fits.
+            if tiled, let visible, !visible.contains(current), let short = measured?.rect,
+                visible.contains(short.origin),
+                frame.width - short.width > 24 || frame.height - short.height > 24
+            {
+                placed = element.place(frame, from: short, visible: visible)
+                measured = element.snapshot()
+            }
             // A busy app can apply a request after its reply timed out. Trust
             // the measured frame, and record it even if the request failed.
             let arrived =
@@ -418,13 +448,7 @@ actor WindowServer {
         _ model: Engine, displays: [Display], focus: Bool, frontmostOnEmpty: pid_t? = nil, repair: Bool = false
     ) -> Report {
         var report = Report()
-        guard !Task.isCancelled, let edge = displays.max(by: { $0.bounds.maxX < $1.bounds.maxX }) else {
-            return report
-        }
-        // AppKit keeps a title bar above the Dock. Requesting the
-        // physical bottom edge instead forces a clamp and makes the
-        // preflight record stale before the first move has completed.
-        let corner = CGPoint(x: edge.bounds.maxX - 1, y: max(edge.usable.minY, edge.usable.maxY - 32))
+        guard !Task.isCancelled, !displays.isEmpty else { return report }
         let visible = model.visiblePages
         var hiding: [(Tracked, ParkedFrame)] = []
         var arranging: [(Int, Tracked)] = []
@@ -443,6 +467,7 @@ actor WindowServer {
                 }
                 continue
             }
+            let corner = displays.parking(entry.last.rect.size)
             if let prior = entry.parked {
                 if prior.minimized && entry.last.minimized { continue }
                 if !prior.minimized && entry.last.rect.approximatelyEquals(prior.parked)
@@ -497,11 +522,11 @@ actor WindowServer {
         return report
     }
 
-    @discardableResult func restore(keepIdentities: Bool = false) -> Set<String> {
+    @discardableResult func restore(keepIdentities: Bool = false, displays: [Display] = []) -> Set<String> {
         var refused: Set<String> = []
         for entry in entries.values {
             let frame = entry.managedFrame
-            if entry.restore() {
+            if entry.restore(on: displays) {
                 entry.suspended = keepIdentities
                 entry.resumeFrame = keepIdentities ? frame : nil
             } else {
@@ -579,11 +604,13 @@ extension WindowServer {
         guard entries.values.contains(where: { $0.owner.pid == pid && !$0.suspended }),
             let focused = AXUIElement.application(pid).focusedWindow
         else { return nil }
-        return entries.values.first {
-            $0.owner.pid == pid && !$0.suspended && $0.absentSince == nil && $0.parked == nil
-                && !$0.last.fullscreen
-                && !$0.last.minimized && CFEqual($0.element, focused)
-        }?.id
+        func visible(_ window: AXUIElement) -> UInt64? {
+            entries.values.first {
+                $0.owner.pid == pid && !$0.suspended && $0.absentSince == nil && $0.parked == nil
+                    && !$0.last.fullscreen && !$0.last.minimized && CFEqual($0.element, window)
+            }?.id
+        }
+        return visible(focused) ?? focused.parentWindow.flatMap(visible)
     }
 
     func isFocused(_ id: UInt64) -> Bool {

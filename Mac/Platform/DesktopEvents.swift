@@ -16,6 +16,8 @@ final class DesktopEvents: NSObject {
     private var observers: [pid_t: AXObserver] = [:]
     /// Applications that did not accept every notification request.
     private(set) var unobserved: Set<pid_t> = []
+    /// Each attempt can block for the timeout, so do not repeat it at once.
+    private var retry: [pid_t: ContinuousClock.Instant] = [:]
     private var timer: Timer?
     var writes: FrameWrites?
     var change: ((Reason) -> Void)?
@@ -56,7 +58,8 @@ final class DesktopEvents: NSObject {
             observers[pid] = nil
         }
         unobserved.formIntersection(live)
-        for app in apps where observers[app.pid] == nil {
+        retry = retry.filter { live.contains($0.key) }
+        for app in apps where observers[app.pid] == nil && retry[app.pid].map({ $0 < .now }) != false {
             var observer: AXObserver?
             let error = AXObserverCreate(
                 app.pid,
@@ -91,12 +94,18 @@ final class DesktopEvents: NSObject {
                 kAXWindowMiniaturizedNotification, kAXWindowDeminiaturizedNotification,
                 kAXWindowMovedNotification, kAXWindowResizedNotification,
             ]
+            var answered = true
             for name in notifications {
                 let status = AXObserverAddNotification(
                     observer, element, name as CFString, Unmanaged.passUnretained(self).toOpaque())
                 if status != .success && status != .notificationAlreadyRegistered { unobserved.insert(app.pid) }
-                if status == .cannotComplete || status == .apiDisabled { break }
+                if status == .cannotComplete || status == .apiDisabled {
+                    answered = false
+                    break
+                }
             }
+            retry[app.pid] = answered ? nil : .now + .seconds(3)
+            guard answered else { continue }
             CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
             observers[app.pid] = observer
         }

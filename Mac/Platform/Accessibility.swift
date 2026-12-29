@@ -27,12 +27,21 @@ enum Accessibility {
             && session[kCGSessionOnConsoleKey as String] as? Bool != false
     }
 
-    /// Whether the process is still there and not on its way out.
-    static func isRunning(_ pid: pid_t) -> Bool {
+    private static func process(_ pid: pid_t) -> proc_bsdinfo? {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-        return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size
-            && info.pbi_status != UInt32(SZOMB) && info.pbi_flags & UInt32(PROC_FLAG_INEXIT) == 0
+        return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? info : nil
+    }
+
+    /// Whether the process is still there and not on its way out.
+    static func isRunning(_ pid: pid_t) -> Bool {
+        guard let info = process(pid) else { return false }
+        return info.pbi_status != UInt32(SZOMB) && info.pbi_flags & UInt32(PROC_FLAG_INEXIT) == 0
+    }
+
+    /// Identifies a process that macOS has no launch date for.
+    static func startTime(_ pid: pid_t) -> TimeInterval {
+        process(pid).map { TimeInterval($0.pbi_start_tvsec) } ?? 0
     }
 }
 
@@ -72,11 +81,16 @@ extension AXUIElement {
 
     var windows: [AXUIElement]? { attribute(kAXWindowsAttribute) as? [AXUIElement] }
 
-    var focusedWindow: AXUIElement? {
-        guard let value = attribute(kAXFocusedWindowAttribute), CFGetTypeID(value) == AXUIElementGetTypeID()
-        else {
-            return nil
-        }
+    var focusedWindow: AXUIElement? { element(kAXFocusedWindowAttribute) }
+
+    /// The window that a sheet is attached to.
+    var parentWindow: AXUIElement? {
+        guard attribute(kAXRoleAttribute) as? String == kAXSheetRole else { return nil }
+        return element(kAXParentAttribute)
+    }
+
+    private func element(_ key: String) -> AXUIElement? {
+        guard let value = attribute(key), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return (value as! AXUIElement)
     }
 
@@ -203,6 +217,12 @@ extension AXUIElement {
         }
         if let visible, changingSize, let placed = resizeOnce(target, from: actual, in: visible) {
             return placed
+        }
+        // Shrinking a window parked at the left edge would take it off the
+        // screen altogether, and macOS then ignores the new size.
+        if actual.maxX <= target.minX + 2, visible?.contains(actual.origin) != true {
+            let moved = position(target.origin)
+            return resize(target.size) && moved
         }
         var sized = !changingSize
         if changingSize && (actual.width > target.width || actual.height > target.height) {

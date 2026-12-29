@@ -19,6 +19,53 @@ import Testing
     #expect(moved(tile, .init(x: 100, y: 50), .init(x: 100, y: 50)) == nil)
 }
 
+@Test func hiddenWindowsStayClearOfADockOnTheRight() {
+    let left = Display(
+        id: 1, name: "Left", bounds: CGRect(x: -1200, y: 0, width: 1200, height: 800),
+        usable: CGRect(x: -1200, y: 25, width: 1200, height: 775))
+    func main(dock: CGFloat) -> Display {
+        Display(
+            id: 2, name: "Main", bounds: CGRect(x: 0, y: 0, width: 1800, height: 1100),
+            usable: CGRect(x: 0, y: 30, width: 1800 - dock, height: 1070), dockAtRight: dock > 0)
+    }
+    let size = CGSize(width: 700, height: 500)
+    #expect([left, main(dock: 0)].parking(size) == CGPoint(x: 1799, y: 1068))
+    #expect([left, main(dock: 90)].parking(size) == CGPoint(x: -1899, y: 768))
+}
+
+@Test func aRestoredWindowIsAlwaysWithinReach() {
+    let screen = Display(
+        id: 1, name: "Main", bounds: CGRect(x: 0, y: 0, width: 1800, height: 1100),
+        usable: CGRect(x: 0, y: 30, width: 1800, height: 1000))
+    let good = CGRect(x: 200, y: 90, width: 600, height: 400)
+    let gone = CGRect(x: 2600, y: 90, width: 600, height: 400)
+    let corner = CGRect(x: 1799, y: 998, width: 600, height: 400)
+    #expect([screen].reachable(good, or: gone) == good)
+    #expect([screen].reachable(corner, or: good) == good)
+    #expect([screen].reachable(gone, or: corner) == CGRect(x: 600, y: 330, width: 600, height: 400))
+    #expect([Display]().reachable(gone, or: good) == gone)
+}
+
+@Test func aDisplayGetsItsWorkspaceBack() throws {
+    let area = { (id: UInt64) in
+        WorkArea(id: id, area: Frame(CGRect(x: Double(id) * 1000, y: 0, width: 1000, height: 800)), page: 0)
+    }
+    var engine = Engine()
+    try engine.observe([], areas: [area(1), area(2)])
+    try engine.execute("focus-monitor right")
+    try engine.execute("workspace 5")
+    try engine.execute("focus-monitor left")
+    #expect(engine.screens.map(\.page) == [1, 5])
+    try engine.observe([], areas: [area(1)])
+    try engine.observe([], areas: [area(1), area(2)])
+    #expect(engine.screens.map(\.page) == [1, 5])
+    // Another display may show it by now.
+    try engine.observe([], areas: [area(1)])
+    try engine.execute("workspace 5")
+    try engine.observe([], areas: [area(1), area(2)])
+    #expect(engine.screens[0].page == 5 && engine.screens[1].page != 5)
+}
+
 /// Windows can leave an app's list without closing.
 extension AccessibilityTests {
     @MainActor private func order(_ app: Controller) -> [UInt64] { app.engine.visibleTiles.map(\.id) }
@@ -93,6 +140,54 @@ extension AccessibilityTests {
             await app.writeTask?.value
             #expect(app.engine.page == page)
         }
+        await session.end()
+    }
+
+    @Test @MainActor func windowsReturnFromTheLeftEdge() async throws {
+        let session = try await Session(dockAtRight: true)
+        let app = session.app
+        for _ in 0..<2 {
+            try app.dispatch("workspace 2", activate: false)
+            await app.writeTask?.value
+            #expect(
+                session.windows.allSatisfy { $0.snapshot().map { $0.rect.maxX <= 1 && !$0.minimized } == true })
+            try app.dispatch("workspace 1", activate: false)
+            await app.writeTask?.value
+            #expect(session.arranged())
+        }
+        try app.dispatch("workspace 2", activate: false)
+        await app.writeTask?.value
+        await app.shutDown()
+        for (window, frame) in zip(session.windows, session.originals) {
+            #expect(window.snapshot()?.rect.approximatelyEquals(frame) == true)
+        }
+        await session.end()
+    }
+
+    @Test @MainActor func choosingAnotherWindowOfTheAppRevealsIt() async throws {
+        let session = try await Session()
+        let app = session.app
+        let moved = app.engine.selected
+        try app.dispatch("move-node-to-workspace 2", activate: true)
+        await app.writeTask?.value
+        #expect(try await session.eventually { app.confirmedFocus == app.engine.selected })
+        #expect(app.engine.page == 1 && app.engine.selected != moved)
+        let parked = try #require(
+            session.windows.first { $0.snapshot().map { $0.rect.minX > session.bounds.maxX - 8 } == true })
+        #expect(parked.raise())
+        #expect(try await session.eventually { app.engine.page == 2 && app.engine.selected == moved })
+        await app.writeTask?.value
+        #expect(session.arranged())
+        await session.end()
+    }
+
+    @Test @MainActor func aSheetCountsAsItsWindow() async throws {
+        let session = try await Session()
+        try session.send("h")
+        let application = AXUIElement.application(session.fixture.processIdentifier)
+        #expect(try await session.eventually { application.focusedWindow?.parentWindow != nil })
+        let focused = await session.app.server.visibleFocus(in: session.fixture.processIdentifier)
+        #expect(focused != nil && focused == session.app.engine.selected)
         await session.end()
     }
 

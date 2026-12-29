@@ -93,6 +93,8 @@ extension Controller {
                 return
             }
             if let focused, focused == engine.selected {
+                confirmedFocus = focused
+                returnedFocus = 0
                 wantsFocus = false
                 activatedPID = nil
                 return
@@ -106,7 +108,7 @@ extension Controller {
         }
         let result = await server.scan(
             apps: apps, frontmost: frontmost,
-            rules: config.rules.filter { ($0.workspace ?? 0) <= engine.names.count })
+            rules: config.rules.filter { ($0.workspace ?? 0) <= engine.names.count }, displays: screens)
         guard isLive, !Task.isCancelled else { return }
         guard currentRevision == revision else {
             scheduleScan(.structure)
@@ -122,6 +124,15 @@ extension Controller {
             // can macOS picking the next app after one quit or was hidden.
             if let pid = activatedPID, pid == frontmost, result.parkedFocus != 0,
                 result.labels[result.parkedFocus]?.pid == pid, !(previousPID.map(desktop.departed) ?? false)
+            {
+                activeID = result.parkedFocus
+            }
+            // Leaving a window that is still there for a hidden one of the
+            // same app is a choice too, from its Window menu for example.
+            if activeID == 0, wantsFocus, result.parkedFocus != 0, frontmost == frontPID,
+                confirmedFocus != 0, confirmedFocus == prior.selected,
+                result.labels[confirmedFocus]?.pid == frontmost,
+                result.seen.contains(where: { $0.id == confirmedFocus && !$0.sleeping })
             {
                 activeID = result.parkedFocus
             }
@@ -151,6 +162,7 @@ extension Controller {
             let areas = ordered.map(\.workArea)
             try routeNewWindows(&observed, labels: result.labels, areas: areas, screens: screens)
             try engine.observe(observed, areas: areas, active: activeID)
+            confirmedFocus = result.active == engine.selected ? result.active : 0
             if labels != result.labels { labels = result.labels }
             if nativeFocus != result.nativeFocus { nativeFocus = result.nativeFocus }
             if fullscreen != result.fullscreen { fullscreen = result.fullscreen }
@@ -244,12 +256,13 @@ extension Controller {
             abs(moved.frame.rect.width - tile.frame.rect.width) < 4,
             abs(moved.frame.rect.height - tile.frame.rect.height) < 4,
             !moved.frame.rect.approximatelyEquals(tile.frame.rect, tolerance: 20),
-            let top = NSScreen.screens.first?.frame.maxY
+            // The pointer may already have moved on since the drop.
+            let point = dragPath?.end
         else { return }
-        let mouse = NSEvent.mouseLocation
-        let point = CGPoint(x: mouse.x, y: top - mouse.y)
         let old = engine
-        if let screen = engine.screens.first(where: { $0.area.rect.contains(point) && $0.page != engine.page })
+        // Its menu bar and Dock belong to a display too.
+        if let display = displays.first(where: { $0.bounds.contains(point) }),
+            let screen = engine.screens.first(where: { $0.id == display.id && $0.page != engine.page })
         {
             try engine.execute("move-node-to-workspace --focus-follows-window -- " + engine.key(screen.page))
         } else if let target = engine.visibleTiles.first(where: {

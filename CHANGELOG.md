@@ -7,6 +7,13 @@
 - Stay on the current workspace after an app quits or is hidden, or one of its windows closes, and return the keyboard to a visible window.
 - Hold the layout while an app is briefly unresponsive instead of closing the gap and opening it again.
 - Drag a window border to resize a tile. Its neighbor takes up the difference, in every layout with a divider there, and undo restores it.
+- Follow a floating or snapped window to the display you drag it to. It used to jump back.
+- Show the workspace of a hidden window when you pick that window from its app's menu.
+- Give a reconnected display the workspace it was showing before.
+- Restore windows inside the connected displays when you pause or quit, even if their original display is gone.
+- Hide windows at the left edge when the Dock is on the right, where macOS pushed them back into view.
+- Accept the size an app insists on instead of asking for the same size forever, and ask again when a taller display cut a window short.
+- Treat a window with an open sheet as focused, and keep watching an app that was too busy when it was first found.
 - Build with Blood 0.0.26. That release refuses to open a project that asks for an older compiler, so `make setup` failed on a Mac with the current Blood.
 - Release the project under the MIT license, with a shorter README, a user guide, and contributing and security guidelines.
 - Compare features and performance with the current AeroSpace 0.23.0-Beta and Rectangle 2.0.7.

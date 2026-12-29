@@ -45,6 +45,7 @@ struct Fixture {
                 tab?.tabbingMode = .preferred
                 windows[0].addTabbedWindow(tab!, ordered: .above)
                 windows[0].tabGroup?.selectedWindow = tab
+            case 104: windows[0].beginSheet(makeWindow(3))  // h
             case 115:  // s
                 let group = windows[0].tabGroup
                 group?.selectedWindow = group?.selectedWindow === tab ? windows[0] : tab
