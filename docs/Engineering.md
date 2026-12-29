@@ -6,16 +6,18 @@ The [Blood package](../package.blood) owns geometry, layout selection, constrain
 
 | Area | Main files |
 | --- | --- |
-| Policy and membership | `src/model.blood`, `src/windows.blood`, `src/workspaces.blood` |
+| Policy and membership | `src/model.blood`, `src/windows.blood`, `src/workspaces.blood`, `src/loans.blood` |
+| Which windows to raise | `src/lifting.blood`, `Mac/Platform/FloatLifting.swift` |
 | Geometry and fitting | `src/geometry.blood`, `src/layout.blood`, `src/constraints.blood` |
 | Nested trees, monitors and profiles | `src/tree*.blood`, `src/monitors.blood`, `src/aero_*.blood` |
 | Snapping and saved layouts | `src/snap*.blood`, `src/placement.blood`, `src/window_plans.blood` |
 | Groups, scratch, mouse and trackpad gestures | `src/groups.blood`, `src/overlay.blood`, `src/dwindle.blood`, `src/pointer.blood`, `src/swipe.blood` |
-| Commands and CLI | `src/commands.blood`, `src/actions.blood`, `src/main.blood` |
+| Commands and CLI | `src/commands.blood`, `src/actions.blood`, `src/main.blood`, `src/completions.blood` |
 | Settings and keys | `src/config.blood`, `src/shortcuts.blood` |
 | C interface | `src/bridge.blood`, `Bridge/module.modulemap`, `Mac/Engine.swift` |
 | Desktop and recovery | `Mac/Platform/` |
 | Native app | `Mac/Main.swift`, `Mac/Controller*.swift`, `Mac/Views/` |
+| Undo and its pictures | `Mac/History.swift`, `Mac/Views/Timeline.swift` |
 
 Use `blood guide`, `blood guide std` and `blood guide ffi` for the support matrix and the compiler's actual signatures. Blood is pre-alpha, and each release can raise the oldest project version it opens. Upgrade the pin in `package.blood` and `package.lock` together, then run `make verify` and compare `make bench`.
 
@@ -50,6 +52,12 @@ Each resize makes the target app lay out and draw its window. Placement sends th
 The app avoids private Space APIs and does not require changes to System Integrity Protection. Activation, native fullscreen, transient sheets and minimum-size handling vary between apps. An AX failure is not proof that a window closed. Treat timeouts and hidden windows conservatively.
 
 While any process holds Secure Input, macOS does not match a Carbon hotkey that types a visible character and has neither Control nor Command. The key goes to the focused app instead. This was measured on macOS 26.7 with synthetic key events while a second process held it. Skipped: section sign, J, 7, minus, slash, grave, keypad 1 and keypad plus alone, J and 7 with Shift, and section sign and keypad 1 with Shift, Option or both. Delivered: every tested combination with Control or Command, and Left Arrow, Home, Return, Tab, Space, Escape, Delete, Forward Delete, keypad Enter and F20 alone. Other keys are assumed to behave like their group. Option with Space, Return or Tab was not measured and counts as unaffected. The session dictionary named the app in front, not the background process that held it, so the interface presents the name as a report.
+
+Raising a window of an app in the background with `AXRaise` puts it right below the focused window and does not activate its app. This was measured on macOS 26. Raising a window of the focused app would move the keyboard, so `src/lifting.blood` decides which windows to raise and `WindowServer.lift` leaves out that app. It happens once macOS has confirmed the focus and again 120 ms later, because an app can report its new focus before its window has moved up. An app that comes to the front anyway loses the keyboard again and is left alone from then on.
+
+The focus outline is a panel ordered right below the focused window by its window number, so it never covers content and never takes a click.
+
+Undo keeps up to 40 copies of the engine value with the time and the title of the change, in memory only. Before an earlier arrangement returns, `Engine.adopting(windowsOf:)` brings it up to date with the windows that are open now. A change of displays clears the history.
 
 Global shortcuts use Carbon hotkey registration. No keystroke tap is installed. The local control server checks the peer UID, private directory ownership and permissions. Each connection carries one command of at most 4,096 UTF-8 bytes. A JSON envelope for a piped command is capped at 65,536 bytes and the stdin data at 32,768 bytes. Requests normally end at write-side EOF. Subscriptions send a newline and keep the connection open for events. No command received through the socket can run a shell.
 
