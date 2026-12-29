@@ -189,7 +189,7 @@ private struct DisplayMap: View {
 }
 
 /// A frosted pane: the blurred wallpaper behind it, a tint and the app.
-private struct MapTile: View {
+struct MapTile: View {
     let label: WindowLabel?
     let frame: CGRect
     let canvas: CGSize

@@ -197,6 +197,34 @@ extension QuickPanelTests {
 }
 
 extension QuickPanelTests {
+    @Test func composingAWordKeepsThePanelOpen() throws {
+        _ = NSApplication.shared
+        let controller = try Controller(persistent: false)
+        let panel = QuickPanel(controller: controller)
+        defer { panel.close() }
+        panel.alphaValue = 0
+        panel.orderFront(nil)
+        let field = NSTextView(frame: CGRect(x: 0, y: 0, width: 50, height: 20))
+        panel.contentView?.addSubview(field)
+        #expect(panel.makeFirstResponder(field))
+        func escape() throws {
+            panel.sendEvent(
+                try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                        windowNumber: panel.windowNumber, context: nil, characters: "",
+                        charactersIgnoringModifiers: "", isARepeat: false, keyCode: 53)))
+        }
+        field.setMarkedText(
+            "に", selectedRange: NSRange(location: 1, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: 0))
+        try escape()
+        #expect(panel.isVisible)
+        field.unmarkText()
+        try escape()
+        #expect(!panel.isVisible)
+    }
+
     @Test func dismissedPanelsReleaseTheirOwnerOnce() throws {
         _ = NSApplication.shared
         let controller = try Controller(persistent: false)

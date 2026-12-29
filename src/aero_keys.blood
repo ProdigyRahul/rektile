@@ -66,6 +66,7 @@ priv fn describe_action(action: str) -> (str, str) {
         "macos-native-fullscreen" => ("Windows", "Toggle macOS fullscreen")
         "close" => ("Windows", "Close window")
         "palette" => ("Rektile", "Quick actions")
+        "overview" => ("Rektile", "All workspaces")
         "shortcuts" => ("Rektile", "Show shortcuts")
         "show" => ("Rektile", "Show Rektile")
         "launch" => ("Applications", "Open $target")

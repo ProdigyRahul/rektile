@@ -12,8 +12,14 @@ struct Sidebar: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.trailing, 10).frame(height: 52)
             search
-            Text("Workspaces").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted)
-                .padding(.horizontal, 10).padding(.top, 20).padding(.bottom, 6)
+            HStack {
+                Text("Workspaces").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted)
+                Spacer()
+                SymbolButton(symbol: "square.grid.2x2", title: "All workspaces", size: 22) {
+                    controller.perform("overview")
+                }
+            }
+            .padding(.leading, 10).padding(.trailing, 6).padding(.top, 16).padding(.bottom, 4)
             ScrollViewReader { scroll in
                 ScrollView {
                     LazyVStack(spacing: 2) {
@@ -72,7 +78,7 @@ struct Sidebar: View {
     ) -> some View {
         let selected = controller.section == .settings && controller.settingsTab == tab
         return Button {
-            controller.record(nil)
+            if controller.recording != nil { controller.record(nil) }
             controller.openSettings(tab)
         } label: {
             HStack(spacing: 9) {

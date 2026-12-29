@@ -108,6 +108,11 @@ final class ActionSearch {
                     command: action, title: layout.title, detail: "Layout",
                     shortcut: shortcuts.first(where: { $0.command == action })?.keys ?? "", layout: layout))
         }
+        choices.append(
+            ActionItem(
+                command: "overview", title: "All workspaces",
+                shortcut: shortcuts.first(where: { $0.command == "overview" })?.keys ?? "",
+                icon: "square.grid.2x2"))
         let actions = controller.input.includesSnapKeys ? shortcuts : shortcuts + controller.snapLayer.items
         var included = Set(choices.map(\.command))
         for item in actions {
@@ -224,6 +229,7 @@ struct QuickActions: View {
                             }
                         }.padding(9)
                     }
+                    .scrollIndicators(.hidden)
                     .onChange(of: search.selection) { _, selected in reader.scrollTo(selected) }
                     .onChange(of: search.query) { _, _ in reader.scrollTo(0, anchor: .top) }
                 }
@@ -238,76 +244,36 @@ struct QuickActions: View {
 }
 
 @MainActor
-final class QuickPanel: NSPanel {
+final class QuickPanel: TransientPanel {
     private let search: ActionSearch
     private weak var manager: Controller?
-    var onDismiss: (() -> Void)?
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
 
     init(controller: Controller) {
         search = ActionSearch(controller)
         manager = controller
-        super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 530, height: 394),
-            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        title = "Quick actions"
-        isOpaque = false
-        backgroundColor = .clear
-        isReleasedWhenClosed = false
+        super.init(title: "Quick actions", size: CGSize(width: 530, height: 394))
         hasShadow = true
-        level = .floating
-        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         contentView = NSHostingView(
-            rootView: QuickActions(search: search) { [weak self] item in
-                self?.choose(item)
-            })
+            rootView: QuickActions(search: search) { [weak self] in self?.choose($0) })
     }
 
     func present() {
-        let screen =
-            NSScreen.screens.first {
-                let number = $0.deviceDescription[.init("NSScreenNumber")] as? NSNumber
-                return number?.uint64Value == manager?.currentDisplay?.id
-            } ?? NSScreen.main
-        if let area = screen?.visibleFrame {
+        if let area = manager?.currentScreen?.visibleFrame {
             setFrameOrigin(
                 NSPoint(x: area.midX - frame.width / 2, y: area.minY + (area.height - frame.height) * 0.64))
         }
         makeKeyAndOrderFront(nil)
     }
 
-    override func orderOut(_ sender: Any?) {
-        let dismiss = onDismiss
-        onDismiss = nil
-        super.orderOut(sender)
-        dismiss?()
-    }
-
-    override func resignKey() {
-        super.resignKey()
-        if isVisible { orderOut(nil) }
-    }
-
-    override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown && event.modifierFlags.intersection([.control, .command, .option]).isEmpty {
-            switch event.keyCode {
-            case 126:
-                search.advance(-1)
-                return
-            case 125:
-                search.advance(1)
-                return
-            case 36, 76:
-                choose(search.selected)
-                return
-            case 53:
-                orderOut(nil)
-                return
-            default: break
-            }
+    override func handle(_ event: NSEvent) -> Bool {
+        switch event.keyCode {
+        case 126: search.advance(-1)
+        case 125: search.advance(1)
+        case 36, 76: choose(search.selected)
+        case 53: orderOut(nil)
+        default: return false
         }
-        super.sendEvent(event)
+        return true
     }
 
     private func choose(_ item: ActionItem?) {

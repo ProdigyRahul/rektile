@@ -63,6 +63,7 @@ pub fn defaults(modifier: str) -> Vec<Shortcut> {
         result.push(Shortcut { group: "Workspaces", title: "Send to workspace $n", command: "send $n", keys: "$modifier+shift+$n" })
     }
     result.push(Shortcut { group: "Rektile", title: "Quick actions", command: "palette", keys: "$modifier+p" })
+    result.push(Shortcut { group: "Rektile", title: "All workspaces", command: "overview", keys: "off" })
     result.push(Shortcut { group: "Rektile", title: "Show Rektile", command: "show", keys: "$modifier+return" })
     result.push(Shortcut { group: "Rektile", title: "Pause and restore windows", command: "pause", keys: "$modifier+shift+p" })
     result

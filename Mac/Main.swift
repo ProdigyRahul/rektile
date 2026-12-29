@@ -56,8 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var controller: Controller?
     private var window: ControlWindow?
     private var menu: StatusMenu?
-    private var quickPanel: QuickPanel?
-    private var gridPanel: GridPanel?
+    private var panel: TransientPanel?
     private var terminating = false
     private var hasApplicationMenu = false
     #if REKTILE_BENCHMARK
@@ -101,34 +100,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.menu = menu
             manager.onShow = { [weak self] in self?.showWindow() }
             manager.onPalette = { [weak self, weak manager] in
-                guard let self, let manager else { return }
-                if self.quickPanel?.isVisible == true {
-                    self.quickPanel?.orderOut(nil)
-                    return
-                }
-                self.installApplicationMenu()
-                let panel = QuickPanel(controller: manager)
-                panel.onDismiss = { [weak self, weak panel] in
-                    if self?.quickPanel === panel { self?.quickPanel = nil }
-                }
-                self.quickPanel = panel
-                panel.present()
+                guard let manager else { return }
+                self?.toggle(QuickPanel.self) { QuickPanel(controller: manager) }?.present()
+            }
+            manager.onOverview = { [weak self, weak manager] in
+                guard let manager else { return }
+                self?.toggle(OverviewPanel.self) { OverviewPanel(controller: manager) }?.present()
             }
             manager.onGrid = { [weak self, weak manager] in
-                guard let self, let manager else { return }
-                if self.gridPanel?.isVisible == true {
-                    self.gridPanel?.orderOut(nil)
-                    return
+                guard let manager else { return }
+                do { try self?.toggle(GridPanel.self) { try GridPanel(controller: manager) }?.present() } catch
+                {
+                    manager.notify(error.localizedDescription)
                 }
-                self.installApplicationMenu()
-                do {
-                    let panel = try GridPanel(controller: manager)
-                    panel.onDismiss = { [weak self, weak panel] in
-                        if self?.gridPanel === panel { self?.gridPanel = nil }
-                    }
-                    self.gridPanel = panel
-                    panel.present()
-                } catch { manager.notify(error.localizedDescription) }
             }
             let subscriptions = control.subscriptions
             subscriptions.controller = manager
@@ -201,6 +185,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowDidResignKey(_ notification: Notification) {
         if controller?.recording != nil { controller?.record(nil) }
+    }
+
+    /// Closes the panel if it is open already. Otherwise returns a new one.
+    private func toggle<Panel: TransientPanel>(_ kind: Panel.Type, make: () throws -> Panel) rethrows -> Panel?
+    {
+        let open = panel
+        panel = nil
+        open?.orderOut(nil)
+        if open is Panel { return nil }
+        installApplicationMenu()
+        let next = try make()
+        next.onDismiss = { [weak self, weak next] in
+            if self?.panel === next { self?.panel = nil }
+        }
+        panel = next
+        return next
     }
 
     private func showWindow() {

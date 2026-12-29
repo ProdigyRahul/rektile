@@ -39,6 +39,7 @@ final class Controller {
     var editingPlan: WindowPlan?
     var onShow: (() -> Void)?
     var onPalette: (() -> Void)?
+    var onOverview: (() -> Void)?
     var onGrid: (() -> Void)?
     @ObservationIgnored var focusRevision: UInt64 = 0
     var onBinding: ((Shortcut) -> Void)?
@@ -314,6 +315,9 @@ final class Controller {
             return
         case "show":
             onShow?()
+        case "overview":
+            onOverview?()
+            return
             return
         case "reload":
             try reload()

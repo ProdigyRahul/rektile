@@ -94,26 +94,32 @@ struct GridOverlay: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack {
-                Color.black.opacity(0.28)
+                Color.black.opacity(0.34)
                 Canvas { context, size in
                     let w = size.width / CGFloat(selection.columns)
                     let h = size.height / CGFloat(selection.rows)
-                    for row in 0..<selection.rows {
-                        for column in 0..<selection.columns {
-                            let rect = CGRect(x: CGFloat(column) * w, y: CGFloat(row) * h, width: w, height: h)
-                                .insetBy(dx: 3, dy: 3)
-                            let tile = Path(roundedRect: rect, cornerRadius: 9)
-                            context.fill(tile, with: .color(.black.opacity(0.2)))
-                            context.stroke(tile, with: .color(.white.opacity(0.46)), lineWidth: 1)
+                    func rect(_ x: Int, _ y: Int, _ width: Int, _ height: Int) -> CGRect {
+                        CGRect(
+                            x: CGFloat(x) * w, y: CGFloat(y) * h, width: CGFloat(width) * w,
+                            height: CGFloat(height) * h
+                        ).insetBy(dx: 4, dy: 4)
+                    }
+                    let start = selection.start
+                    for y in 0..<selection.rows {
+                        for x in 0..<selection.columns {
+                            let inside =
+                                (start.x..<start.x + selection.width).contains(x)
+                                && (start.y..<start.y + selection.height).contains(y)
+                            if inside { continue }
+                            let cell = Path(roundedRect: rect(x, y, 1, 1), cornerRadius: 10)
+                            context.fill(cell, with: .color(.white.opacity(0.12)))
                         }
                     }
-                    let selected = CGRect(
-                        x: CGFloat(selection.start.x) * w, y: CGFloat(selection.start.y) * h,
-                        width: CGFloat(selection.width) * w, height: CGFloat(selection.height) * h
-                    ).insetBy(dx: 3, dy: 3)
-                    let region = Path(roundedRect: selected, cornerRadius: 10)
-                    context.fill(region, with: .color(Ink.mark.opacity(0.36)))
-                    context.stroke(region, with: .color(.white), lineWidth: 2.5)
+                    // One shape for the window, not a tint over its cells.
+                    let region = rect(start.x, start.y, selection.width, selection.height)
+                    let window = Path(roundedRect: region, cornerRadius: 12)
+                    context.fill(window, with: .color(Ink.mark.opacity(0.5)))
+                    context.stroke(window, with: .color(.white), lineWidth: 2)
                 }
                 .contentShape(Rectangle())
                 .gesture(
@@ -158,25 +164,14 @@ struct GridOverlay: View {
 }
 
 @MainActor
-final class GridPanel: NSPanel {
+final class GridPanel: TransientPanel {
     private weak var controller: Controller?
     let selection: GridSelection
-    var onDismiss: (() -> Void)?
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
 
     init(controller: Controller) throws {
         selection = try GridSelection(controller)
         self.controller = controller
-        super.init(
-            contentRect: CGRect(x: 0, y: 0, width: 840, height: 500),
-            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        isReleasedWhenClosed = false
-        level = .floating
-        title = "Grid overlay"
-        isOpaque = false
-        backgroundColor = .clear
-        collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        super.init(title: "Grid overlay", size: CGSize(width: 840, height: 500))
         contentView = NSHostingView(
             rootView: GridOverlay(
                 selection: selection,
@@ -194,36 +189,21 @@ final class GridPanel: NSPanel {
         makeKeyAndOrderFront(nil)
     }
 
-    override func orderOut(_ sender: Any?) {
-        let dismiss = onDismiss
-        onDismiss = nil
-        super.orderOut(sender)
-        dismiss?()
-    }
-
-    override func resignKey() {
-        super.resignKey()
-        if isVisible { orderOut(nil) }
-    }
-
-    override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown && event.modifierFlags.intersection([.control, .command, .option]).isEmpty {
-            let extend = event.modifierFlags.contains(.shift)
-            switch event.keyCode {
-            case 123: selection.move(dx: -1, dy: 0, extending: extend)
-            case 124: selection.move(dx: 1, dy: 0, extending: extend)
-            case 125: selection.move(dx: 0, dy: 1, extending: extend)
-            case 126: selection.move(dx: 0, dy: -1, extending: extend)
-            case 24, 27:
-                let delta = event.keyCode == 24 ? 1 : -1
-                selection.adjust(columns: extend ? 0 : delta, rows: extend ? delta : 0)
-            case 36, 76: commit()
-            case 53: orderOut(nil)
-            default: super.sendEvent(event)
-            }
-            return
+    override func handle(_ event: NSEvent) -> Bool {
+        let extend = event.modifierFlags.contains(.shift)
+        switch event.keyCode {
+        case 123: selection.move(dx: -1, dy: 0, extending: extend)
+        case 124: selection.move(dx: 1, dy: 0, extending: extend)
+        case 125: selection.move(dx: 0, dy: 1, extending: extend)
+        case 126: selection.move(dx: 0, dy: -1, extending: extend)
+        case 24, 27:
+            let delta = event.keyCode == 24 ? 1 : -1
+            selection.adjust(columns: extend ? 0 : delta, rows: extend ? delta : 0)
+        case 36, 76: commit()
+        case 53: orderOut(nil)
+        default: return false
         }
-        super.sendEvent(event)
+        return true
     }
 
     private func commit() {

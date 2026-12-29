@@ -37,6 +37,16 @@
             panel.orderFront(nil)
             try render("quick-actions", width: 530, height: 394, panel: panel)
             panel.close()
+            for dark in [false, true] {
+                let overview = OverviewPanel(controller: controller)
+                overview.alphaValue = 0
+                overview.orderFront(nil)
+                let size = overview.frame.size
+                try render(
+                    dark ? "overview-dark" : "overview", dark: dark, width: Int(size.width),
+                    height: Int(size.height), panel: overview)
+                overview.close()
+            }
             let grid = try GridPanel(controller: controller)
             grid.alphaValue = 0
             grid.orderFront(nil)
